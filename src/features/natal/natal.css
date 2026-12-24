@@ -5,7 +5,18 @@
 }
 .natal-pompom { animation: natal-pompom 1.3s ease-in-out infinite alternate; }
 
-[data-waves='paused'] .natal-pompom { animation-play-state: paused; }
+/* The lights: one slow rhythm in three phases, a third of a cycle apart, so some bulbs are always lit and the
+   shimmer travels along the string instead of blinking. */
+@keyframes natal-brilho {
+  from { opacity: 1; }
+  to { opacity: 0.12; }
+}
+.natal-brilho { animation: natal-brilho 2.1s ease-in-out infinite alternate; }
+.natal-brilho-1 { animation-delay: -1.4s; }
+.natal-brilho-2 { animation-delay: -2.8s; }
+
+[data-waves='paused'] .natal-pompom,
+[data-waves='paused'] .natal-brilho { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
-  .natal-pompom { animation: none; }
+  .natal-pompom, .natal-brilho { animation: none; }
 }
