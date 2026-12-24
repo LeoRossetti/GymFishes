@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { reseed, rnd, type P } from '../math'
 import { Duo } from './duo'
+import { EDGES } from './edges.fixture'
 
 const water = { left: 0, top: 150, right: 393, bottom: 640 }
 const target = { x: 200, y: 400 }
@@ -27,6 +28,30 @@ describe('left alone', () => {
     expect(xs.reduce((a, b) => Math.min(a, b))).toBeGreaterThan(water.left - 0.7 * size)
     expect(xs.reduce((a, b) => Math.max(a, b))).toBeLessThan(water.right + 0.7 * size)
   }, 20_000)
+
+  it.each([110, 146, 236])('at %i px nothing of the two leaves the glass, whatever they do and wherever they are touched', (size) => {
+    for (const y of [150, 400, 640]) {
+      const duo = make(size, { x: 200, y })
+      const { cat, fish } = duo
+      let [least, t] = [Infinity, 0]
+      run(duo, 100, (now) => {
+        if (Math.floor(now / 6) > t) {
+          t++
+          if (t % 3 === 0) duo.tap(cat.pos.x, cat.pos.y)
+          else if (t % 3 === 1) duo.tap(rnd(0, 393), rnd(150, 640))
+          else duo.tap(fish.pos.x, fish.pos.y)
+          if (t % 5 === 0) duo.eat()
+        }
+        for (const [p, part] of EDGES) {
+          const at = cat.at(p, part)
+          least = Math.min(least, at.x - water.left, water.right - at.x, at.y - water.top, water.bottom - at.y)
+        }
+        const half = fish.size * 0.4
+        least = Math.min(least, fish.pos.x - half - water.left, water.right - fish.pos.x - half)
+      })
+      expect(least).toBeGreaterThan(0)
+    }
+  }, 30_000)
 
   it('swims in from the side the first time, Fred after her', () => {
     const duo = new Duo({ water, size: 110, target })

@@ -51,6 +51,7 @@ export class Fish {
   private beat = 0
   private age = 0
   private stay = 9
+  private whole = false
   private gait = { burst: false, left: 0.6 }
   private flight = 0
   private limp = false
@@ -118,7 +119,7 @@ export class Fish {
 
   private inside({ x, y }: P): P {
     const { water: { left, right, top, bottom } } = this.cat
-    return { x: clamp(x, left + this.size * 0.45, right - this.size * 0.45), y: clamp(y, top + this.size * 0.4, bottom - this.size * 0.4) }
+    return { x: clamp(x, left + this.size * 0.6, right - this.size * 0.6), y: clamp(y, top + this.size * 0.62, bottom - this.size * 0.45) }
   }
   private target(): P {
     const { cat, size } = this
@@ -149,8 +150,10 @@ export class Fish {
       if (this.notice <= 0) { this.follows = cat.dir; this.gait = { burst: true, left: 0.4 } }
     }
     const want = this.flight > 0 ? this.fly(dt) : this.hold ? this.keep(this.hold(), dt) : this.cruise(dt)
-    this.pos.y = this.inside(this.pos).y
-    if (this.flight > 0) this.pos.x = this.inside(this.pos).x
+    const free = this.inside(this.pos)
+    // on his way in from the side he is not held yet
+    this.whole ||= free.x === this.pos.x
+    this.pos = this.whole ? free : { x: this.pos.x, y: free.y }
 
     const pace = this.vel.x / size
     this.dir = this.face ?? (Math.abs(pace) > 1.1 ? (pace > 0 ? 1 : -1) : this.follows)

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { reseed, type Water } from '../math'
 import { Cat } from './cat'
+import { EDGES } from './edges.fixture'
 
 const water: Water = { left: 0, top: 150, right: 393, bottom: 640 }
 const make = (at = { x: 200, y: 400 }, size = 110) => new Cat({ water, size, at })
@@ -8,6 +9,10 @@ const swim = (cat: Cat, seconds: number, each?: () => void) => {
   for (let t = 0; t < seconds; t += 1 / 60) { cat.update(1 / 60); each?.() }
 }
 beforeEach(() => reseed(7))
+
+/** px from the outermost point of her to the nearest side of the glass. */
+const room = (cat: Cat) =>
+  Math.min(...EDGES.map(([p, part]) => cat.at(p, part).x).flatMap((x) => [x - water.left, water.right - x]))
 
 describe('Nina swims', () => {
   it('goes where she is told, facing the way she goes', () => {
@@ -36,24 +41,34 @@ describe('Nina swims', () => {
     expect(cat.turn.tail).toBeCloseTo(-1, 2)
   })
 
-  it('leaves a zoomies through one side and comes back through the other, to where she was', () => {
-    const cat = make()
+  it.each([110, 146, 200])('shoots from wall to wall in a zoomies, %d px long, and never leaves the picture', (size) => {
+    const cat = make(undefined, size)
     cat.play('zoomies')
     const xs: number[] = []
-    swim(cat, 4.4, () => xs.push(cat.pos.x))
-    expect(Math.max(...xs)).toBeGreaterThan(water.right)
-    expect(Math.min(...xs)).toBeLessThan(water.left)
-    expect(Math.abs(cat.pos.x - 200)).toBeLessThan(40)
+    let turns = 0
+    let [dir, out] = [cat.dir, Infinity]
+    swim(cat, 4.4, () => {
+      xs.push(cat.pos.x)
+      if (cat.dir !== dir) [dir, turns] = [cat.dir, turns + 1]
+      out = Math.min(out, room(cat))
+    })
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(0.75 * (393 - 1.1 * size))
+    expect(turns).toBeGreaterThan(0)
+    expect(out).toBeGreaterThan(0)
   })
 
-  it('stays inside when the water is wide: a dash, not a lap', () => {
-    const cat = new Cat({ water: { ...water, right: 1400 }, size: 110, at: { x: 300, y: 400 } })
-    cat.play('zoomies')
-    const xs: number[] = []
-    swim(cat, 4.4, () => xs.push(cat.pos.x))
-    expect(Math.min(...xs)).toBeGreaterThan(290)
-    expect(Math.max(...xs)).toBeGreaterThan(550)
-    expect(Math.max(...xs)).toBeLessThan(1400)
+  it('makes room for her tail when she turns at a wall', () => {
+    const cat = make({ x: 200, y: 400 }, 146)
+    cat.goal = { x: 380, y: 400 }
+    swim(cat, 4)
+    let [out, was] = [room(cat), cat.pos.x]
+    cat.goal = { x: 100, y: 400 }
+    swim(cat, 2, () => {
+      out = Math.min(out, room(cat))
+      expect(Math.abs(cat.pos.x - was)).toBeLessThan(9)
+      was = cat.pos.x
+    })
+    expect(out).toBeGreaterThan(0)
   })
 
   it('grows to a new size instead of popping to it', () => {

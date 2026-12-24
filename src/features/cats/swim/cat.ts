@@ -3,13 +3,17 @@ import { MODES, ninaPose, ninaThrust, type NinaMode } from '../nina/modes'
 import { blendPose, movesOf, react, STILL } from '../nina/pose'
 import { local, worlds, type Moves, type Pose } from '../nina/rig'
 import { groupOf, JOINTS, type NinaRun } from '../nina/sheets'
-import { ANCHOR, turnFrames, type Group, type Turn } from '../nina/turn'
+import { ANCHOR, spanOf, turnFrames, type Group, type Turn } from '../nina/turn'
 
 /** Her cruising speed, in her own units a second. */
 const PACE = 62
-/** The dash of a zoomies through wide water, in lengths of her. */
-const DASH = 3.2
+/** The dash of a zoomies at full gallop: how much of the water she crosses in a second. */
+const DASH = 0.8
+/** What she takes of the water from her shoulders, her units: to the nose, up to the hat, down to the paws. */
+const [NOSE, UP, DOWN] = [72, 70, 62]
 const EYE: Pt = [127, 38]
+/** In the middle when there is no room. */
+const within = (v: number, a: number, b: number) => (a > b ? (a + b) / 2 : clamp(v, a, b))
 
 /** Nina in the water: where she is, which way she faces and what she is doing, from one frame to the next. */
 export class Cat {
@@ -31,7 +35,8 @@ export class Cat {
   private soft = { wide: 0, arm: 0, tilt: 0, look: 0, lx: 0, ly: 0 }
   private touched = 99
   private leap = { to: { x: 0, y: 0 }, left: 0 }
-  private run = 0
+  /** Whole in the glass, and kept there; not yet while she swims in from the side. */
+  private whole = false
   private pitch = 0
   private shown: Pose = STILL
   private from: Pose = STILL
@@ -58,6 +63,8 @@ export class Cat {
     this.from = this.shown = STILL
     this.turn = { skull: this.dir, trunk: this.dir, tail: this.dir }
     this.pose(STILL)
+    this.whole = at.x > this.water.left && at.x < this.water.right
+    this.stay()
     this.put()
   }
 
@@ -69,21 +76,30 @@ export class Cat {
     this.fadeFor = mode === 'float' || this.mode === 'float' ? 0.75 : 0.35
     this.mode = mode
     this.t = from
-    // round the glass if it is narrow; through wide water only a dash, toward the longer side
-    const { left, right } = this.water
-    const wide = right - left > 5 * this.size
-    this.run = wide ? DASH * this.size : right - left + 170 * this.k
-    if (mode === 'zoomies' && wide) this.dir = this.pos.x < (left + right) / 2 ? 1 : -1
   }
   flick() { this.touched = 0 }
   /** One spring through the water, all four feet at once. */
   hop(to: P) { this.leap = { to: this.inside(to), left: 0.42 } }
   get arrived() { return !this.goal || Math.hypot(this.goal.x - this.pos.x, this.goal.y - this.pos.y) < 9 * this.k }
-  /** The lowest and highest she can be and still have all of her in the water. */
+  /** Where a place in the water has to be for all of her to fit, nose first. */
   inside({ x, y }: P): P {
     const { left, right, top, bottom } = this.water
-    const lane = (v: number, a: number, b: number) => (a > b ? (a + b) / 2 : clamp(v, a, b))
-    return { x: lane(x, left + 60 * this.k, right - 60 * this.k), y: lane(y, top + 58 * this.k, bottom - 50 * this.k) }
+    return { x: within(x, left + NOSE * this.k, right - NOSE * this.k), y: within(y, top + UP * this.k, bottom - DOWN * this.k) }
+  }
+  /** How far left and how far right her shoulders can be, turned as she is now. */
+  private get walls(): [number, number] {
+    const { left, right } = spanOf(this.turn)
+    return [this.water.left + left * this.k, this.water.right - right * this.k]
+  }
+  /** All of her stays in the glass. */
+  private stay() {
+    const x = within(this.pos.x, ...this.walls)
+    // tipped, she is taller at both ends
+    const tip = (Math.abs(this.pitch) / 57) * 40 * this.k
+    const { top, bottom } = this.water
+    const y = within(this.pos.y, top + UP * this.k + tip, bottom - DOWN * this.k - tip)
+    this.whole ||= x === this.pos.x
+    if (this.whole) this.pos = { x, y }
   }
 
   /** A point of the water in her own box, as if she were not tipping. */
@@ -125,6 +141,7 @@ export class Cat {
     const skull = toward(turn.skull, dir, dt / 0.24)
     const trunk = ease(turn.trunk, skull, dt, 0.11)
     this.turn = { skull, trunk, tail: ease(turn.tail, trunk, dt, 0.13) }
+    this.stay()
     this.put()
   }
   private put() {
@@ -158,7 +175,7 @@ export class Cat {
   }
 
   private steer(dt: number) {
-    const { pos, vel, goal, k, leap, water } = this
+    const { pos, vel, goal, k, leap, turn } = this
     const push = ninaThrust(this.t, this.mode)
     if (leap.left > 0) {
       leap.left -= dt
@@ -166,9 +183,12 @@ export class Cat {
       this.vel = { x: ((x - pos.x) / dt) * 0.3, y: ((y - pos.y) / dt) * 0.3 }
       this.pos = { x, y }
     } else if (this.mode === 'zoomies') {
-      pos.x += (this.dir * this.run * Math.max(0, push - 0.15) * dt) / (2.9 * 1.9)
-      const out = this.dir > 0 ? pos.x - 104 * k - water.right : water.left - pos.x - 104 * k
-      if (out > 0) pos.x -= this.dir * this.run
+      // from wall to wall: she brakes for the glass, whips round and goes on where her face points
+      const [a, b] = this.walls
+      const ahead = this.dir > 0 ? b - pos.x : pos.x - a
+      const pace = Math.max(0, push - 0.15) / 2.9
+      if (pace > 0.3 && ahead < 0.06 * this.size && turn.skull === this.dir) this.dir = this.dir > 0 ? -1 : 1
+      pos.x += turn.skull * DASH * (this.water.right - this.water.left) * pace * clamp(ahead / (0.4 * this.size), 0.25, 1) * dt
       vel.x = ease(vel.x, 0, dt, 0.2)
       vel.y = ease(vel.y, 0, dt, 0.2)
     } else {
