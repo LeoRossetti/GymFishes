@@ -198,8 +198,8 @@ and each tab is a 26px icon over its name; the four icons are one family, the fi
 
 **What the three water tabs share** (`screens/group.ts`, `ui/Placar`, `ui/Waterside`)
 
-- **Placar:** both names in their colours and both amounts, 50px, the one ahead 1.2 times bigger; 38px once a total
-  is longer than six characters, smaller again past seven, so four-digit totals fit at 320px. One sentence under
+- **Placar:** both names in their colours and both amounts, 48px, the one ahead 1.2 times bigger; 38px once a total
+  is longer than six characters and 33px past seven, so four-digit totals fit at 320px. One sentence under
   them says who is ahead ("Ana está 250 ml na frente") or who won. The sync pill (§14) takes its own centred line
   under it and no room otherwise. Alone in the group there is one amount and no sentence.
 - **Water:** the biome of your own fish. A fish swims at the depth of what its owner drank: the more, the deeper.

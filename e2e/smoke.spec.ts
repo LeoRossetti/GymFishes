@@ -21,9 +21,12 @@ async function dismissCelebration(page: Page) {
   await expect(dialog).toBeHidden()
 }
 
-/** Collapsed entry rows showing 500 ml — tubes and pills have no aria-expanded. */
+/** Collapsed registers of 500 ml in the day's list — the last register's own line is not a list item. */
 const rows500 = (page: Page) =>
-  page.getByRole('button', { expanded: false }).filter({ hasText: '500 ml' })
+  page.getByRole('listitem').getByRole('button', { expanded: false }).filter({ hasText: '500 ml' })
+
+/** "Você: 1,25 L", the way the placar is read out. */
+const meuTotal = (page: Page) => page.getByRole('group', { name: /^Você: (\d+ ml|\d+(,\d+)? L)$/ })
 
 test('entrar → registrar 500 ml → Hoje → Ranking → recarregar → limpar', async ({ page }) => {
   test.skip(!email || !password, 'Defina E2E_EMAIL e E2E_PASSWORD em .env.local')
@@ -33,6 +36,8 @@ test('entrar → registrar 500 ml → Hoje → Ranking → recarregar → limpar
   await page.getByLabel('Senha').fill(password!)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible()
+  // the day arrives after the screen does; counting earlier would miss registers already there
+  await page.waitForLoadState('networkidle')
   const before = await rows500(page).count()
 
   await page.getByRole('button', { name: 'Registrar água' }).click()
@@ -43,12 +48,11 @@ test('entrar → registrar 500 ml → Hoje → Ranking → recarregar → limpar
 
   await page.getByRole('link', { name: 'Ranking' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Ranking' })).toBeVisible()
-  const minhaLinha = page.getByRole('listitem').filter({ hasText: 'Você' })
-  await expect(minhaLinha).toContainText(/\d+ ml|\d+(,\d+)? L/)
+  await expect(meuTotal(page)).toBeVisible()
 
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: 'Ranking' })).toBeVisible()
-  await expect(minhaLinha).toContainText(/\d+ ml|\d+(,\d+)? L/)
+  await expect(meuTotal(page)).toBeVisible()
 
   // Leave the account as we found it, so the run is idempotent.
   await page.getByRole('link', { name: 'Hoje' }).click()
