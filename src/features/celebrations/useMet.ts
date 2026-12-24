@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
+import { loadNina } from '@/features/cats/living'
 import { isMystery, type FishId } from '@/features/fish/catalog'
 import { isDrawn, loadArt } from '@/features/fish/svg'
-
-export const loadNina = () => import('@/features/cats/NinaEFred')
 
 /** ms between the dive and the moment a new fish shows itself. A mystery is worth a longer look. */
 const waitFor = (fish: FishId) => (isMystery(fish) ? 1600 : 1100)

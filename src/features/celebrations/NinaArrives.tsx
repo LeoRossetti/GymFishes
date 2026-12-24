@@ -1,10 +1,8 @@
-import { lazy, Suspense, useRef } from 'react'
+import { Suspense, useRef } from 'react'
+import { LivingNina } from '@/features/cats/living'
 import type { NinaHandle } from '@/features/cats/NinaEFred'
 import { isNatal } from '@/features/natal/natal'
 import { useWorldTap } from '@/features/world/shot'
-import { loadNina } from './useMet'
-
-const NinaEFred = lazy(() => loadNina().then((m) => ({ default: m.NinaEFred })))
 
 /** Nina and Fred swim in from the side and stay, in the screen's free water. She answers a finger like everybody. */
 export function NinaArrives({ top, bottom, still }: { top: number; bottom: number; still: boolean }) {
@@ -13,7 +11,7 @@ export function NinaArrives({ top, bottom, still }: { top: number; bottom: numbe
   const width = Math.min(430, window.innerWidth)
   return (
     <Suspense>
-      <NinaEFred
+      <LivingNina
         ref={nina}
         water={{ left: 0, top, right: width, bottom }}
         size={Math.min(250, width * 0.6, (bottom - top) / 0.9)}

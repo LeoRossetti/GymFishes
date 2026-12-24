@@ -1,6 +1,7 @@
 // Nina (with Fred) in the water: she is not a mesh but an SVG over the canvas, and swims by herself. This gives her the
 // water, the depth, the finger and the food that every other fish gets from the shoal.
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { LivingNina } from '@/features/cats/living'
 import type { NinaHandle } from '@/features/cats/NinaEFred'
 import { habitatOf } from '@/features/fish/catalog'
 import { isNatal } from '@/features/natal/natal'
@@ -9,8 +10,6 @@ import { depthY } from './depth'
 import type { Cat } from './sides'
 import { onFeed, type Shot, type Swimmer } from './shot'
 import { sizeOf } from './size'
-
-const NinaEFred = lazy(() => import('@/features/cats/NinaEFred').then((m) => ({ default: m.NinaEFred })))
 
 /** Her corner of the Aquário, px of the panorama: near where the river is first seen. */
 const CORNER = { left: 300, right: 960 }
@@ -70,7 +69,7 @@ export function Nina({ shot, swimmer, width, still, pets, x }: { shot: Shot; swi
       style={{ width: roams ? right : width, opacity: ghost ? 0.45 : shadow ? 0.34 : undefined, filter: shadow ? 'brightness(0)' : undefined }}
     >
       <Suspense>
-        <NinaEFred ref={nina} water={area} size={size} target={goal} place={roams || ghost ? goal : undefined} still={still || asleep} hats={isNatal()} />
+        <LivingNina ref={nina} water={area} size={size} target={goal} place={roams || ghost ? goal : undefined} still={still || asleep} hats={isNatal()} />
       </Suspense>
     </div>
   )
