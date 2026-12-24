@@ -45,6 +45,28 @@ describe('useShot', () => {
   })
 })
 
+describe('a sheet over a screen', () => {
+  const sheet: Shot = { ...hoje, bottom: 400 }
+
+  it('holds the water while it is open, whatever the screen below does, and gives it back', () => {
+    const screen = renderHook(({ ml }) => useShot({ ...hoje, cast: [{ key: 'me', fish: 'tambaqui', ml }] }), {
+      initialProps: { ml: 1250 },
+    })
+    const over = renderHook(() => useShot(sheet))
+    screen.rerender({ ml: 1500 })
+    expect(currentShot()).toEqual(sheet)
+    over.unmount()
+    expect(currentShot()?.cast[0]?.ml).toBe(1500)
+  })
+
+  it('stays when the screen below is the one that leaves', () => {
+    const screen = renderHook(() => useShot(hoje))
+    renderHook(() => useShot(sheet))
+    screen.unmount()
+    expect(currentShot()).toEqual(sheet)
+  })
+})
+
 describe('taps and food', () => {
   it('hands a tap on a fish to the screen, and stops when the screen leaves', () => {
     const tapped = vi.fn()

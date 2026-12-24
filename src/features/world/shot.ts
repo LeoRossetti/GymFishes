@@ -10,6 +10,8 @@ export type Swimmer = {
   colour?: string
   /** How deep it swims, as water drunk; `null` roams its whole biome. */
   ml: number | null
+  /** px from nose to tail; the species' own size at that place if left out. */
+  size?: number
   /** See-through: where you would land. */
   ghost?: boolean
   /** Far away and dark: a locked fish. */
@@ -47,6 +49,8 @@ const shots = channel<[]>()
 const taps = channel<[key: string | null, x: number, y: number]>()
 const meals = channel<[key: string]>()
 
+/** Every mounted `useShot`, the newest last: a sheet over a screen has the water until it closes. */
+const held: { shot: Shot }[] = []
 let shot: Shot | null = null
 let written = ''
 
@@ -68,13 +72,27 @@ function show(next: Shot): void {
 
 /** For tests: an empty sea. */
 export function clearShot(): void {
+  held.length = 0
   shot = null
   written = ''
 }
 
 /** The screen's only way in. The last view stays when a screen leaves, so the next one glides from it. */
 export function useShot(next: Shot): void {
-  useLayoutEffect(() => show(next))
+  const slot = useRef({ shot: next }).current
+  useLayoutEffect(() => {
+    held.push(slot)
+    return () => {
+      const at = held.indexOf(slot)
+      if (at >= 0) held.splice(at, 1)
+      const top = held.at(-1)
+      if (top) show(top.shot)
+    }
+  }, [slot])
+  useLayoutEffect(() => {
+    slot.shot = next
+    if (held.at(-1) === slot) show(next)
+  })
 }
 
 /** A tap on the water: the key of the fish under the finger, or `null`. */
