@@ -79,8 +79,9 @@ export type Swimmer = {
   puff: number
   pop: number
   mouth: number
-  /** The hems, still on their way round after a turn; the tail fan, closing in a glide. */
+  /** The hems, still on their way round after a turn; the tail fin, bent back as the tail itself comes round; the tail fan, closing in a glide. */
   drag: number
+  sweep: number
   close: number
   gaze: [number, number]
   lid: number
@@ -99,7 +100,7 @@ export function newSwimmer(x: number, y: number, z: number, dir: 1 | -1, size: n
   return {
     x, y, z, vx: 0, vy: 0, speed: 0, heading, spin: 0, goal: heading, turn: { seconds: 1, bend: 0.5, bank: 0, arch: 0 }, climb: 0, lean: 0, pose: newPose(heading), length, size,
     clock: rnd.between(0, 60), seed: rnd.between(0, 100), beating: true, rhythm: rnd.between(0.3, 1.5), kink: 0, pulse: rnd.between(0.92, 1.09), row: rnd.between(0, 6), scull: 0.5, brake: 0,
-    flowPhase: rnd.between(0, 6), stir: 0, breathPhase: rnd.between(0, 6), fold: 0, puff: 0, pop: 0, mouth: 0, drag: 0, close: 0, gaze: [0, 0], lid: 0, reach: 0, toss: 0,
+    flowPhase: rnd.between(0, 6), stir: 0, breathPhase: rnd.between(0, 6), fold: 0, puff: 0, pop: 0, mouth: 0, drag: 0, sweep: 0, close: 0, gaze: [0, 0], lid: 0, reach: 0, toss: 0,
   }
 }
 
@@ -115,7 +116,8 @@ const yawAt = (s: Swimmer, joint: number) => s.pose.yaw[joint]!
 /** Some turn wide, some flip; frightened, all of them flip. */
 function newTurn(sp: Species, hurry: boolean, rnd: Random): Turn {
   const pace = hurry ? 0.55 : rnd.chance(0.25) ? rnd.between(0.62, 0.75) : rnd.between(0.9, 1.25)
-  return { seconds: Math.max(0.36, sp.turn.seconds * pace), bend: sp.turn.bend * rnd.between(0.88, 1.12), bank: sp.turn.bank * rnd.between(0.6, 1.2), arch: sp.turn.arch * rnd.between(-0.5, 1) }
+  // quicker than this it is no turn to the eye, only a flicker from one side to the other
+  return { seconds: Math.max(hurry ? 0.5 : 0.66, sp.turn.seconds * pace), bend: sp.turn.bend * rnd.between(0.88, 1.12), bank: sp.turn.bank * rnd.between(0.6, 1.2), arch: sp.turn.arch * rnd.between(-0.5, 1) }
 }
 
 /** The most it looks our way, radians: about three quarters. Past this its side has to pass for a face, and the mouth slides across it. */
@@ -149,14 +151,12 @@ export function reach({ pose, length }: Swimmer): readonly [number, number] {
   return [left * length, right * length]
 }
 
-/** How far the tail may hang behind the head, radians, by how far the head is past facing us (or away): it is through before the head is in full side view. */
-const WHIP = [[0, 1.5], [0.35, 1.25], [0.7, 0.92], [1, 0.6], [1.57, 0.6]] as const
-function slack(past: number): number {
-  if (past < 0) return Math.PI
-  const i = Math.max(1, WHIP.findIndex(([at]) => at >= past))
-  const [[a, from], [b, to]] = [WHIP[i - 1]!, WHIP[i]!]
-  return from + ((to - from) * (past - a)) / (b - a)
-}
+/**
+ * How far the tail may hang behind the head, radians, by how far the head is past pointing away from us (below 0: not
+ * yet). A deep C while it goes round, nearly straight by the time the head is in side view. One smooth hill: at a step
+ * in it the whole back would jump.
+ */
+const slack = (past: number) => 0.6 + 0.6 * Math.exp(-((past / 0.8) ** 2))
 
 /** One moment of swimming. `depth` is the tank's half-depth in px. */
 export function swim(s: Swimmer, sp: Species, d: Drive, dt: number, depth: number, rnd: Random): void {
@@ -225,11 +225,13 @@ export function swim(s: Swimmer, sp: Species, d: Drive, dt: number, depth: numbe
   // never folded flat on itself: near a half turn the tail comes along
   const torn = Math.abs(yawAt(s, 0) - yawAt(s, JOINTS - 1))
   const wait = seconds * s.turn.bend * (0.4 + 0.6 * bend) * clamp((3 - torn) / 0.6, 0, 1)
-  // through, it snaps into line: what still trails is only the cloth
-  const through = Math.cos(yawAt(s, 0)) * Math.cos(yawAt(s, JOINTS - 1)) > 0 && bend < 0.8
-  const pass = 1 - Math.exp((-dt * (JOINTS - 1)) / (through ? sp.follow * 0.45 : sp.follow + Math.max(0, wait - sp.follow) * Math.max(bend, curled)))
+  // through, it falls into line, sooner and sooner: what still trails is only the cloth
+  const through = clamp(3 * Math.cos(yawAt(s, 0)) * Math.cos(yawAt(s, JOINTS - 1)), 0, 1) * clamp((1 - bend) * 3, 0, 1)
+  const late = sp.follow + Math.max(0, wait - sp.follow) * Math.max(bend, curled)
+  const pass = 1 - Math.exp((-dt * (JOINTS - 1)) / (late + (sp.follow * 0.45 - late) * through))
   const { yaw, pitch } = s.pose
   s.toss = ease(s.toss, d.toss, dt, 0.035)
+  const was = yaw[JOINTS - 1]!
   yaw[0] = s.heading + s.toss
   pitch[0] = s.climb
   for (let j = JOINTS - 1; j > 0; j--) {
@@ -237,10 +239,17 @@ export function swim(s: Swimmer, sp: Species, d: Drive, dt: number, depth: numbe
     pitch[j] = pitch[j]! + (pitch[j - 1]! - pitch[j]!) * pass
   }
 
+  // the head pulls the back after it: softly, so that it starts moving before it has to
   const lag = yaw[0]! - yaw[JOINTS - 1]!
   const swept = yaw[0]! * Math.sign(lag) - Math.PI / 2
-  const most = slack(swept - Math.round(swept / Math.PI) * Math.PI)
-  if (Math.abs(lag) > most) for (let j = 1; j < JOINTS; j++) yaw[j] = yaw[0]! - (yaw[0]! - yaw[j]!) * (most / Math.abs(lag))
+  const soft = 0.06 * seconds
+  const most = Math.max(0.15, slack(swept - Math.round(swept / Math.PI) * Math.PI) - Math.max(0, s.spin * Math.sign(lag)) * soft)
+  if (Math.abs(lag) > most) {
+    const pulled = (1 - most / Math.abs(lag)) * (1 - Math.exp(-dt / soft))
+    for (let j = 1; j < JOINTS; j++) yaw[j] = yaw[j]! + (yaw[0]! - yaw[j]!) * pulled
+  }
+
+  s.sweep = ease(s.sweep, clamp((0.3 * seconds * (yaw[JOINTS - 1]! - was)) / Math.max(dt, 1e-3), -1.6, 1.6), dt, 0.06 * seconds)
 
   // where that takes it: it goes where the front of its body points
   const course = yaw[1]!
