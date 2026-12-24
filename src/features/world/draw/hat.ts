@@ -167,12 +167,15 @@ export function newHats(g: Gl) {
   /** The hat this fish wears now. `who`: whose swing it is; `speed` in lengths a second. */
   function on(who: object, fish: DrawnFish, speed: number, dt: number, time: number): Worn {
     const fit = HAT_FIT[fish]
-    const slope = (-fit.rotate * Math.PI) / 180
+    const worn = (-fit.rotate * Math.PI) / 180
     return {
       x: fit.x,
       draw(scene: Scene, b: Body, spine: Spine, look: Look) {
         const knot = Math.round((fit.x / 160) * COLS)
         const [yaw, own, roll] = [spine.yaw[knot] ?? 0, spine.pitch[knot] ?? 0, look.pose.roll]
+        // it is worn aslant, seen from the side; from behind it sits level, or we would look up into it
+        const turned = Math.min(1, Math.max(0, (Math.abs(Math.sin(yaw)) - 0.35) / 0.55))
+        const slope = worn * (1 - turned * turned * (3 - 2 * turned))
         const pitch = own + slope
         const swell = 1 + look.puff * Math.exp(-(((fit.x - b.puff[0]) / b.puff[1]) ** 2))
         const o = project(spine, b.axis, roll, fit.x, b.axis + (fit.y - b.axis) * swell)
