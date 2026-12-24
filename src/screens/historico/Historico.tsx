@@ -50,7 +50,7 @@ export function Historico() {
 
   return (
     <Waterside
-      water={{ biome, cast, floorMl: Math.max(GLASS_ML, ...people.map((p) => p.ml)), ticks: [1000, 2000] }}
+      water={{ biome, cast, fullMl: Math.max(GLASS_ML, ...people.map((p) => p.ml)), ticks: [1000, 2000] }}
       shorePx={370}
       onSwipe={step}
       head={

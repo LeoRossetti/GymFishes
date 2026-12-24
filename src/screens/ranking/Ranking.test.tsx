@@ -50,7 +50,8 @@ const routed = () => (
 )
 const side = (name: string) => screen.getByRole('group', { name })
 const button = (name: string) => screen.getByRole('button', { name })
-const depth = (key: string) => currentShot()?.cast.find((s) => s.key === key)?.ml ?? NaN
+/** How high on the scale, 0 to 1. */
+const height = (key: string) => (currentShot()?.cast.find((s) => s.key === key)?.ml ?? NaN) / (currentShot()?.fullMl ?? NaN)
 
 describe('Ranking', () => {
   beforeEach(() => {
@@ -84,11 +85,12 @@ describe('Ranking', () => {
     expect(screen.getByText('Você está 2,5 L na frente')).toBeInTheDocument()
   })
 
-  it('the leader swims deeper', async () => {
+  it('the leader swims on top of the scale', async () => {
     renderWithProviders(routed())
-    expect(depth('u1')).toBeGreaterThan(depth('u2'))
+    expect(height('u1')).toBe(1)
+    expect(height('u2')).toBeLessThan(1)
     await userEvent.click(button('Semana'))
-    expect(depth('u2')).toBeGreaterThan(depth('u1'))
+    expect(height('u2')).toBeGreaterThan(height('u1'))
   })
 
   it('a finished week has a winner', async () => {

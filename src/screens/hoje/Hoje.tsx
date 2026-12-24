@@ -2,6 +2,7 @@ import { useOutletContext } from 'react-router'
 import type { ShellContext } from '@/app/AppShell'
 import { useCelebrations } from '@/features/celebrations/CelebrationProvider'
 import { useGroupData } from '@/features/group/useGroupData'
+import { GLASS_ML } from '@/lib/calendar'
 import { dayKey } from '@/lib/dates'
 import { formatDateLong } from '@/lib/format'
 import { totalsForDay } from '@/lib/rankings'
@@ -15,11 +16,9 @@ import { DayLedger } from './DayLedger'
 import { LAST_PX, LastRegister } from './LastRegister'
 import { SyncPill } from './SyncPill'
 
-/** The water is 2 L deep; a day past it makes it deeper, so the fish keep their distance. */
-const DEEP_ML = 2000
 const TICKS = [1000, 2000]
 
-/** Today: who drank how much, both fish at their depth, and the day's registers ashore (Mergulho §4.1). */
+/** Today: who drank how much, both fish at their level, and the day's registers ashore (Mergulho §4.1). */
 export function Hoje() {
   const { userId, groupId, members, entries } = useGroupData()
   const { openRegister, covered = false } = useOutletContext<ShellContext>()
@@ -35,7 +34,7 @@ export function Hoje() {
   return (
     <Waterside
       shorePx={LAST_PX}
-      water={{ biome, cast, floorMl: Math.max(DEEP_ML, ...people.map((p) => p.ml)), ticks: TICKS }}
+      water={{ biome, cast, fullMl: Math.max(GLASS_ML, ...people.map((p) => p.ml)), ticks: TICKS }}
       head={
         <>
           <h1 className="sr-only">{STRINGS.hoje.titulo}</h1>

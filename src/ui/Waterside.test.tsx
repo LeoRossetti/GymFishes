@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearShot, currentShot } from '@/features/world/shot'
 import { Waterside } from './Waterside'
 
-const water = { biome: 'mar', cast: [{ key: 'u1', fish: 'guppy', ml: 500 }], floorMl: 2000 } as const
+const water = { biome: 'mar', cast: [{ key: 'u1', fish: 'guppy', ml: 500 }], fullMl: 2000 } as const
 
 function setup(onSwipe?: (delta: -1 | 1) => void) {
   render(
@@ -37,7 +37,7 @@ describe('Waterside', () => {
   it('shows its swimmers in the water', () => {
     setup()
     expect(currentShot()?.cast.map((s) => s.key)).toEqual(['u1'])
-    expect(currentShot()?.floorMl).toBe(2000)
+    expect(currentShot()?.fullMl).toBe(2000)
   })
 
   it('takes the fish up with it when the shore is pulled over the water, as long as there is water left', () => {

@@ -43,7 +43,7 @@ export const STRINGS = {
   hoje: {
     titulo: 'Hoje',
     vazio: 'Nenhum registro hoje',
-    convite: 'Beba água e seu peixe mergulha',
+    convite: 'Beba água e seu peixe sobe',
     /** After a name: "Ana bebeu 500 ml às 15:10". */
     bebeu: (volume: string, hora: string) => `bebeu ${volume} às ${hora}`,
     voce: 'Você',

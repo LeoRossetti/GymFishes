@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { aimAt, homeOf, MOUTH, newCamera, PANORAMA, settleCamera, steer } from './camera'
-import { depthsOf, depthY } from './depth'
+import { depthsOf, depthY, mlAt } from './depth'
 import { backdropOf } from './scenery'
 import type { Shot, Swimmer } from './shot'
 
@@ -8,7 +8,7 @@ const pair = (me: number, ana: number): Swimmer[] => [
   { key: 'me', fish: 'tambaqui', ml: me },
   { key: 'ana', fish: 'betta', ml: ana },
 ]
-const hoje = (me: number, ana: number, o: Partial<Shot> = {}): Shot => ({ biome: 'rio', top: 170, bottom: 620, floorMl: 2000, cast: pair(me, ana), ...o })
+const hoje = (me: number, ana: number, o: Partial<Shot> = {}): Shot => ({ biome: 'rio', top: 170, bottom: 620, fullMl: 2000, cast: pair(me, ana), ...o })
 const run = (cam: ReturnType<typeof newCamera>, shot: Shot, seconds: number, each: () => void = () => {}) => {
   for (let i = 0; i < seconds * 60; i++) {
     steer(cam, aimAt(shot), 1 / 60)
@@ -17,37 +17,33 @@ const run = (cam: ReturnType<typeof newCamera>, shot: Shot, seconds: number, eac
 }
 
 describe('where the water is', () => {
-  it('starts at the surface: nothing drunk shows the waterline under the placar', () => {
-    expect(depthsOf(hoje(0, 0)).surface).toBe(170)
+  it('has nothing drunk at the bottom and 2 L on top', () => {
+    const y = (ml: number) => depthY(ml, hoje(0, 0))
+    expect(y(0)).toBeGreaterThan(y(1000))
+    expect(y(1000)).toBeCloseTo((y(0) + y(2000)) / 2, 5)
   })
 
-  it('dives as they drink: the surface leaves over the top, the sand comes up from below', () => {
-    const [early, late] = [depthsOf(hoje(250, 250)), depthsOf(hoje(1900, 2000))]
-    expect(late.surface).toBeLessThan(early.surface)
-    expect(early.floor).toBeGreaterThan(620)
-    expect(late.floor).toBe(620)
+  it('is the same scale whatever they drank', () => expect(depthY(500, hoje(0, 1500))).toBe(depthY(500, hoje(1900, 250))))
+
+  it('always shows the whole column', () => {
+    const v = depthsOf(hoje(250, 1900))
+    expect([v.surface, v.floor]).toEqual([170, 620])
   })
 
-  it.each([[0, 2000], [0, 0], [250, 500], [1250, 1500], [2000, 2000], [1000, 1900]])('%d and %d ml are both whole in the free water', (me, ana) => {
-    const shot = hoje(me, ana)
-    for (const ml of [me, ana]) {
-      expect(depthY(ml, shot)).toBeGreaterThanOrEqual(170 + 40)
-      expect(depthY(ml, shot)).toBeLessThanOrEqual(620 - 40)
-    }
+  it('leaves a whole fish over the top mark, and a fish with its name under the lowest', () => {
+    const v = depthsOf(hoje(0, 0))
+    expect(v.full - 170).toBeCloseTo(54, 0)
+    expect(620 - v.zero).toBeCloseTo(82, 0)
   })
 
-  it.each([[1250, 1300], [100, 150], [1950, 2000], [500, 2600]])('%d against %d ml: the one who drank more is clearly deeper', (me, ana) => {
-    const shot = hoje(me, ana, { floorMl: Math.max(2000, ana) })
-    expect(depthY(ana, shot) - depthY(me, shot)).toBeGreaterThanOrEqual(56)
+  it('shrinks that room in little water', () => {
+    const v = depthsOf(hoje(0, 0, { top: 200, bottom: 320 }))
+    expect(v.zero - v.full).toBeGreaterThan(70)
   })
 
-  it('says clearly who leads a whole month too, and in little water', () => {
-    const month = hoje(38_000, 39_500, { floorMl: 39_500 })
-    expect(depthY(39_500, month) - depthY(38_000, month)).toBeGreaterThanOrEqual(56)
-    const low = hoje(1250, 1300, { top: 180, bottom: 380 })
-    expect(depthY(1300, low) - depthY(1250, low)).toBeGreaterThanOrEqual(40)
-    expect(depthY(1300, low)).toBeLessThanOrEqual(380 - 20)
-  })
+  it('keeps whoever is past the top of the scale at its end', () => expect(depthY(9000, hoje(0, 0))).toBe(depthsOf(hoje(0, 0)).full))
+
+  it('finds the amount of a height', () => expect(mlAt(depthY(1300, hoje(0, 0)), hoje(0, 0))).toBeCloseTo(1300, 5))
 
   it('shows all of it, surface to sand, where everyone roams', () => {
     const v = depthsOf(hoje(0, 0, { cast: [{ key: 'a', fish: 'neon', ml: null }] }))
@@ -104,9 +100,10 @@ describe('the camera', () => {
 
   it('rests: once there it says so', () => {
     const cam = newCamera(aimAt(hoje(0, 0)))
-    run(cam, hoje(1000, 1000), 0.1)
+    const small = hoje(0, 0, { bottom: 440 })
+    run(cam, small, 0.1)
     expect(cam.still).toBe(false)
-    run(cam, hoje(1000, 1000), 4)
+    run(cam, small, 4)
     expect(cam.still).toBe(true)
   })
 

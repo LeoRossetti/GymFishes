@@ -72,7 +72,7 @@ function Tank({ userId, groupId, variant, entries }: Props) {
     biome,
     top,
     bottom: comes && sheetHeight ? Math.min(bottom, window.innerHeight - sheetHeight) : bottom,
-    floorMl: FLOOR_ML,
+    fullMl: FLOOR_ML,
     cast: collection.all.filter((f) => !f.secret).map(swimmer),
     scroll,
   })

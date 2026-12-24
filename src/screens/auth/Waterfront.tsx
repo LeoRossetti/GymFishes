@@ -17,7 +17,7 @@ type Props = {
 /** Before the app has a day to show: open water with the starters in it, and one thing to do on the shore. */
 export function Waterfront({ title, cast = EVERYONE, children }: Props) {
   const { headRef, shoreRef, top, bottom } = useFreeWater()
-  useShot({ biome: 'rio', top, bottom, floorMl: 2000, cast })
+  useShot({ biome: 'rio', top, bottom, fullMl: 2000, cast })
   return (
     <div className="flex min-h-full shrink-0 grow flex-col">
       <div ref={headRef} className={title ? 'px-5 pt-5 pb-3' : 'pt-5'}>

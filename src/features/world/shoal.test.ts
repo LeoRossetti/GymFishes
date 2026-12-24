@@ -13,8 +13,8 @@ const W = 393
 const body = boxed(140, 32, 30)
 const me: Swimmer = { key: 'me', fish: 'tambaqui', ml: 1000 }
 const ana: Swimmer = { key: 'ana', fish: 'betta', ml: 1500 }
-const hoje = (o: Partial<Shot> = {}): Shot => ({ biome: 'rio', top: 170, bottom: 620, floorMl: 2000, cast: [me, ana], ...o })
-const aquario = (scroll: number, cast: Swimmer[]): Shot => ({ biome: 'rio', top: 90, bottom: 700, floorMl: 2000, cast, scroll })
+const hoje = (o: Partial<Shot> = {}): Shot => ({ biome: 'rio', top: 170, bottom: 620, fullMl: 2000, cast: [me, ana], ...o })
+const aquario = (scroll: number, cast: Swimmer[]): Shot => ({ biome: 'rio', top: 90, bottom: 700, fullMl: 2000, cast, scroll })
 /** On the page of the panorama that begins at `left`. */
 const roams = (key: string, fish: Swimmer['fish'], left = 0): Swimmer => ({ key, fish, ml: null, tank: { left, right: left + W, lift: 68 } })
 
@@ -38,11 +38,11 @@ function water(first: Shot, ready: (s: Swimmer) => typeof body | null = () => bo
 }
 
 describe('the cast', () => {
-  it('swims whole inside the free water, the one who drank more deeper', () => {
+  it('swims whole inside the free water, the one who drank more higher', () => {
     const w = water(hoje())
     w.live(20, () => {
       const [a, b] = [w.of('me').mind.s, w.of('ana').mind.s]
-      expect(b.y).toBeGreaterThan(a.y)
+      expect(b.y).toBeLessThan(a.y)
       for (const { x, y } of [a, b]) {
         expect(x - w.cam.x).toBeGreaterThan(30)
         expect(x - w.cam.x).toBeLessThan(W - 30)
@@ -56,7 +56,7 @@ describe('the cast', () => {
     const w = water(hoje())
     w.live(2)
     const was = w.of('me')
-    const next = hoje({ biome: 'mar', floorMl: 40_000, cast: [{ ...me, ml: 38_000 }, { ...ana, ml: 21_000 }] })
+    const next = hoje({ biome: 'mar', fullMl: 40_000, cast: [{ ...me, ml: 38_000 }, { ...ana, ml: 21_000 }] })
     w.show(next)
     let last = was.mind.s.x - w.cam.x
     w.live(3, () => {
@@ -104,7 +104,7 @@ describe('the cast', () => {
     w.show(hoje({ cast: [me, ana, { key: 'ghost', fish: 'tambaqui', ml: 1900, ghost: true }] }))
     expect(Math.abs(w.of('ghost').mind.s.x - w.of('me').mind.s.x)).toBeLessThan(2)
     w.live(2.5)
-    expect(w.of('ghost').mind.s.y).toBeGreaterThan(w.of('ana').mind.s.y)
+    expect(w.of('ghost').mind.s.y).toBeLessThan(w.of('ana').mind.s.y)
   })
 
   it('grows and shrinks smoothly to the size a screen asks for', () => {
@@ -286,6 +286,31 @@ describe('two at nearly the same depth', () => {
     expect(under(true)).toBeLessThan(under(false) * 0.7)
   })
 
+  it('those that never stop lean apart, the one who drank more over the other, and never far from what they drank', () => {
+    for (const [one, two] of [[1250, 1300], [1300, 1300], [1300, 1250], [0, 0], [2000, 2000]] as const) {
+      const shot = hoje({ cast: [{ ...me, fish: 'shark', ml: one }, { ...ana, fish: 'tuna', ml: two }] })
+      const w = water(shot, () => boxed(140, 28, 24))
+      const [a, b] = [w.of('me').mind.band!.y, w.of('ana').mind.band!.y]
+      expect(Math.abs(a - b)).toBeGreaterThan(one === 2000 ? 19 : 39)
+      if (one !== two) expect(Math.sign(b - a)).toBe(Math.sign(one - two))
+      for (const [y, ml] of [[a, one], [b, two]] as const) expect(Math.abs(y - depthY(ml, shot))).toBeLessThan(20.01)
+    }
+  })
+
+  it('the see-through fish pushes nobody off a level', () => {
+    const shot = hoje({ cast: [{ ...me, fish: 'shark', ml: 1000 }, { key: 'ghost', fish: 'shark', ml: 1100, ghost: true }] })
+    const w = water(shot)
+    expect(w.of('me').mind.band!.y).toBeCloseTo(depthY(1000, shot), 5)
+    expect(w.of('ghost').mind.band!.y).toBeCloseTo(depthY(1100, shot), 5)
+  })
+
+  it('those that can stop keep to the level of what they drank', () => {
+    const shot = hoje({ cast: [{ ...me, ml: 1250 }, { ...ana, ml: 1300 }] })
+    const w = water(shot)
+    expect(w.of('me').mind.band!.y).toBeCloseTo(depthY(1250, shot), 5)
+    expect(w.of('ana').mind.band!.y).toBeCloseTo(depthY(1300, shot), 5)
+  })
+
   it('those that never stop only pass each other', () => {
     expect(crowd([{ ...me, fish: 'shark', ml: 1250 }, { ...ana, fish: 'tuna', ml: 1300 }]).longest).toBeLessThan(8)
     expect(crowd([{ ...me, fish: 'mahimahi', ml: 1250 }, { ...ana, fish: 'betta', ml: 1300 }]).longest).toBeLessThan(4)
@@ -403,7 +428,7 @@ describe('a finger on the glass', () => {
   })
 
   it('feeds the one who drank: it comes up to eat', () => {
-    const w = water(hoje())
+    const w = water(hoje({ cast: [me, { ...ana, ml: 500 }] }))
     w.live(2)
     const { y } = w.of('ana').mind.s
     w.shoal.feed('ana')

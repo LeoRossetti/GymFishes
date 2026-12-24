@@ -3,14 +3,14 @@ import { waterOf } from './Nina'
 import type { Shot, Swimmer } from './shot'
 
 const nina: Swimmer = { key: 'me', fish: 'nina', ml: 1000 }
-const hoje: Shot = { biome: 'rio', top: 210, bottom: 640, floorMl: 2000, cast: [nina] }
+const hoje: Shot = { biome: 'rio', top: 210, bottom: 640, fullMl: 2000, cast: [nina] }
 
 describe('the water Nina gets', () => {
-  it('is the free water of the screen, and her depth is what was drunk', () => {
+  it('is the free water of the screen, and her height is what was drunk', () => {
     const at = (ml: number) => waterOf(hoje, { ...nina, ml }, 393).target.y
     expect(waterOf(hoje, nina, 393).water).toEqual({ left: 6, top: 210, right: 387, bottom: 640 })
-    expect(at(2000)).toBeGreaterThan(at(1000))
-    expect(at(1000)).toBeGreaterThan(at(0))
+    expect(at(2000)).toBeLessThan(at(1000))
+    expect(at(1000)).toBeLessThan(at(0))
   })
 
   it('keeps her whole, with Fred, at both ends', () => {

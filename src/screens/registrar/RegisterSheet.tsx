@@ -7,6 +7,7 @@ import { upsertEntry, type Entry } from '@/features/entries/cache'
 import { useEntryOps } from '@/features/entries/mutations'
 import { useGroupData } from '@/features/group/useGroupData'
 import { feed } from '@/features/world/shot'
+import { GLASS_ML } from '@/lib/calendar'
 import { describeComposition, totalMl } from '@/lib/composition'
 import { dayKey } from '@/lib/dates'
 import { formatDateLong, formatTime, formatVolume } from '@/lib/format'
@@ -31,7 +32,6 @@ import { useDraft, type Kept } from './useDraft'
 
 type Props = { entry: Entry | undefined; kept: RefObject<Kept | null>; onClose: () => void }
 
-const DEEP_ML = 2000
 const RISE = { duration: 0.42, ease: [0.32, 0.72, 0, 1] } as const
 const LEAVE = { duration: 0.26, ease: [0.32, 0.72, 0, 1] } as const
 const FADE = { duration: 0.12, ease: 'easeOut' } as const
@@ -95,7 +95,7 @@ export function RegisterSheet({ entry, kept, onClose }: Props) {
       }}
       className="absolute inset-0 z-40 flex flex-col overflow-hidden"
     >
-      <Water biome={biome} top={top} bottom={bottom} cast={cast} floorMl={Math.max(DEEP_ML, ...cast.map((s) => s.ml ?? 0))} ticks={[1000, 2000]} />
+      <Water biome={biome} top={top} bottom={bottom} cast={cast} fullMl={Math.max(GLASS_ML, ...cast.map((s) => s.ml ?? 0))} ticks={[1000, 2000]} />
       <motion.div ref={headRef} initial={{ opacity: onHoje ? 1 : 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2, ease: 'easeOut' }}>
         <Placar people={people} line={line} />
         <p className="mt-1 pb-3 text-center text-[15px] leading-5 font-medium">{when}</p>

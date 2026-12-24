@@ -6,7 +6,7 @@ import { depthsOf, depthY, type Depths } from './depth'
 import type { Build } from './extent'
 import { answer, curious, drawn, knock, noKnocks, type Finger } from './glass'
 import type { Shot, Swimmer } from './shot'
-import { giveWay, nextSwap, partWays, shareOut, swapSides, type Cat, type Sided } from './sides'
+import { giveWay, leanApart, nextSwap, partWays, shareOut, swapSides, type Cat, type Sided } from './sides'
 import { sizeOf } from './size'
 import { slotOf } from './slot'
 import { goTo } from './swim/acts'
@@ -106,16 +106,23 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
     return actor
   }
 
-  /** Its depth, from what it drank. */
-  function sink(a: Actor, fresh: boolean): void {
-    if (!shot || !depths) return
-    if (a.swimmer.ml === null) return void (a.mind.band = undefined)
-    // where all of it fits: against the glass it would never be content
-    const [up, down] = a.mind.tall.map((h) => (h * fits(a)) / a.mind.s.length + 2 * BRIM) as [number, number]
-    const y = clamp(depthY(a.swimmer.ml, shot, depths), shot.top + up, shot.bottom - down)
-    const moved = !a.mind.band || Math.abs(a.mind.band.y - y) > 6 || Math.abs(a.mind.s.y - y) > 60
-    a.mind.band = { y, slack: SLACK }
-    if (moved && !(fresh && Math.abs(a.mind.s.y - y) < 6)) heed(a.mind)
+  /** Everybody to the level of what they drank. */
+  function level(fresh: ReadonlySet<Actor>): void {
+    const [view, scale] = [shot, depths]
+    if (!view || !scale) return
+    const held = shoal.actors.flatMap((a) => {
+      if (a.leaving || a.swimmer.ml === null) return []
+      const [up, down] = a.mind.tall.map((h) => (h * fits(a)) / a.mind.s.length) as [number, number]
+      return [{ a, up, down, y: depthY(a.swimmer.ml, view, scale), height: up + down, restless: a.mind.sp.still === 0, ghost: a.swimmer.ghost }]
+    })
+    leanApart(held).forEach((at, i) => {
+      const { a: { mind }, a, up, down } = held[i]!
+      // where all of it fits: against the glass it would never be content
+      const y = clamp(at, view.top + up + 2 * BRIM, view.bottom - down - 2 * BRIM)
+      const moved = !mind.band || Math.abs(mind.band.y - y) > 6 || Math.abs(mind.s.y - y) > 60
+      mind.band = { y, slack: SLACK }
+      if (moved && !(fresh.has(a) && Math.abs(mind.s.y - y) < 6)) heed(mind)
+    })
   }
 
   function leave(a: Actor): void {
@@ -131,12 +138,13 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
     ;[shot, depths, width] = [next, depthsOf(next), w]
     if (early) last = { x: cam.x, surface: cam.surface, floor: cam.floor }
     for (const a of shoal.actors) if (!a.leaving && !next.cast.some((s) => s.key === a.key)) leave(a)
+    const fresh = new Set<Actor>()
     for (const s of next.cast) {
       const now = shoal.actors.find((a) => a.key === s.key && !a.leaving)
       const same = now && now.swimmer.fish === s.fish && now.swimmer.colour === s.colour && !now.swimmer.shadow === !s.shadow
       if (same) {
         now.swimmer = s
-        sink(now, false)
+        if (s.ml === null) now.mind.band = undefined
         continue
       }
       const build = buildOf(s)
@@ -144,8 +152,9 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
       const actor = place(s, build, cam, now)
       if (now) leave(now)
       shoal.actors.push(actor)
-      sink(actor, !now && !s.ghost)
+      if (!now && !s.ghost) fresh.add(actor)
     }
+    level(fresh)
     if (shot.scroll === undefined) shareOut(shoal.actors, cam.x + width / 2)
     else for (const a of shoal.actors) a.side = 0
     stage.quiet = clamp((shoal.actors.length - 2) / 10, 0, 1)

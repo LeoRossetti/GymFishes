@@ -3,6 +3,7 @@ import { useOutletContext } from 'react-router'
 import type { ShellContext } from '@/app/AppShell'
 import { useGroupData } from '@/features/group/useGroupData'
 import { statsFor } from '@/lib/averages'
+import { GLASS_ML } from '@/lib/calendar'
 import { dayKey } from '@/lib/dates'
 import { allPeriod, monthPeriod, type Period } from '@/lib/periods'
 import { firstRegisterDay, totalsForPeriod } from '@/lib/rankings'
@@ -15,7 +16,7 @@ import { MonthWrapUp, useWrapUp } from './MonthWrapUp'
 import { neighbour, PeriodControl } from './PeriodControl'
 import { StatsCompare } from './StatsCompare'
 
-/** Answers "who is winning" and nothing else (spec §5.3): the leader swims deeper. Everything is derived from the mirror. */
+/** Answers "who is winning" and nothing else (spec §5.3): the leader swims higher. Everything is derived from the mirror. */
 export function Ranking() {
   const { userId, groupId, members, entries } = useGroupData()
   const { covered = false } = useOutletContext<ShellContext>()
@@ -31,8 +32,7 @@ export function Ranking() {
 
   return (
     <Waterside
-      // Some water under the leader, so the deepest fish keeps off the sand.
-      water={{ biome, cast, floorMl: Math.max(1000, most * 1.3) }}
+      water={{ biome, cast, fullMl: Math.max(GLASS_ML, most) }}
       shorePx={wrap ? 390 : 306}
       onSwipe={(delta) => {
         const to = neighbour(shown, delta, today, firstDay)

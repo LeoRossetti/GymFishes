@@ -1,5 +1,5 @@
 // Where the camera stands: sideways in the panorama (the river from 0, the sea after it), and how much of the water's
-// depth it sees. It glides, and never bounces.
+// height it sees. It glides, and never bounces.
 import { depthsOf } from './depth'
 import type { Biome, Shot } from './shot'
 
@@ -14,13 +14,13 @@ export const PANORAMA = MOUTH + PLACES.mar.width
 export const homeOf = (biome: Biome) => (biome === 'rio' ? 0 : MOUTH) + PLACES[biome].home
 
 /** ml of the water's colours at the floor: totals of a month are darker than a day, but not a hundred times. */
-export const inkAt = (floorMl: number) => (floorMl <= 2000 ? floorMl : Math.min(5200, 2000 + 700 * Math.log2(floorMl / 2000)))
+export const inkAt = (fullMl: number) => (fullMl <= 2000 ? fullMl : Math.min(5200, 2000 + 700 * Math.log2(fullMl / 2000)))
 
 export type Aim = { x: number; surface: number; floor: number; pad: number; ink: number; scrolled: boolean }
 
 export function aimAt(shot: Shot): Aim {
   const { surface, floor, pad } = depthsOf(shot)
-  return { x: shot.scroll ?? homeOf(shot.biome), surface, floor, pad, ink: inkAt(shot.floorMl), scrolled: shot.scroll !== undefined }
+  return { x: shot.scroll ?? homeOf(shot.biome), surface, floor, pad, ink: inkAt(shot.fullMl), scrolled: shot.scroll !== undefined }
 }
 
 const GLIDING = ['x', 'surface', 'floor', 'pad', 'ink'] as const

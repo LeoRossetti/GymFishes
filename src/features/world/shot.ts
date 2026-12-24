@@ -4,11 +4,11 @@ import type { FishId } from '@/features/fish/catalog'
 export type Biome = 'rio' | 'mar'
 
 export type Swimmer = {
-  /** Who it is across screens: the same key keeps swimming and goes to its new depth. */
+  /** Who it is across screens: the same key keeps swimming and goes to its new level. */
   key: string
   fish: FishId
   colour?: string
-  /** How deep it swims, as water drunk; `null` roams its whole biome. */
+  /** What it drank, which is how high it swims; `null` roams its whole biome. */
   ml: number | null
   /** px from nose to tail; the species' own size at that place if left out. */
   size?: number
@@ -27,8 +27,8 @@ export type Shot = {
   top: number
   bottom: number
   cast: readonly Swimmer[]
-  /** ml at the floor. */
-  floorMl: number
+  /** ml on top of the scale; nothing drunk is at the bottom. */
+  fullMl: number
   /** Depths marked on the right edge, in ml. */
   ticks?: readonly number[]
   /** Aquário: how far the panorama is scrolled, px. */

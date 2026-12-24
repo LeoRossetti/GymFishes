@@ -98,7 +98,7 @@ describe('Historico', () => {
     await userEvent.click(button(/^segunda, 3 de agosto/))
     expect(screen.getByText('Você venceu por 3 L')).toBeInTheDocument()
     expect(currentShot()?.cast.map((s) => [s.key, s.ml])).toEqual([['u1', 3000], ['u2', 0]])
-    expect(currentShot()?.floorMl).toBe(3000)
+    expect(currentShot()?.fullMl).toBe(3000)
   })
 
   it('steps day by day, no further than today', async () => {

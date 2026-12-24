@@ -35,7 +35,7 @@ export function Ajustes() {
 
   return (
     <Waterside
-      water={{ biome, floorMl: 2000, cast: [{ key: userId, fish, colour: colourOf(profile.fish_variant), ml: 1000 }] }}
+      water={{ biome, fullMl: 2000, cast: [{ key: userId, fish, colour: colourOf(profile.fish_variant), ml: 1000 }] }}
       shorePx={470}
       head={
         <div className="px-5 pt-1">

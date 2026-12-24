@@ -6,7 +6,7 @@ const hoje: Shot = {
   biome: 'rio',
   top: 150,
   bottom: 700,
-  floorMl: 2000,
+  fullMl: 2000,
   cast: [{ key: 'me', fish: 'tambaqui', ml: 1250 }],
 }
 
@@ -90,7 +90,7 @@ describe('taps and food', () => {
 })
 
 describe('setScroll', () => {
-  const aquario = (scroll: number): Shot => ({ biome: 'rio', top: 90, bottom: 700, floorMl: 2000, cast: [], scroll })
+  const aquario = (scroll: number): Shot => ({ biome: 'rio', top: 90, bottom: 700, fullMl: 2000, cast: [], scroll })
 
   it('moves the panorama without a render, and nothing at all elsewhere', () => {
     const { rerender } = renderHook(({ scroll }) => useShot(aquario(scroll)), { initialProps: { scroll: 0 } })
@@ -107,7 +107,7 @@ describe('setScroll', () => {
   })
 
   it('means nothing to a screen that stands still', () => {
-    renderHook(() => useShot({ biome: 'mar', top: 90, bottom: 700, floorMl: 2000, cast: [] }))
+    renderHook(() => useShot({ biome: 'mar', top: 90, bottom: 700, fullMl: 2000, cast: [] }))
     setScroll(300)
     expect(scrollNow()).toBeUndefined()
   })

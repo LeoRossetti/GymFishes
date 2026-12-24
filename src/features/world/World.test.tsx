@@ -7,7 +7,7 @@ const hoje: Shot = {
   biome: 'rio',
   top: 150,
   bottom: 700,
-  floorMl: 2000,
+  fullMl: 2000,
   cast: [
     { key: 'me', fish: 'tambaqui', ml: 1250 },
     { key: 'ana', fish: 'betta', ml: 1500 },
@@ -17,12 +17,12 @@ const hoje: Shot = {
 afterEach(clearShot)
 
 describe('World without WebGL', () => {
-  it('shows who swims, the one who drank more deeper', () => {
+  it('shows who swims, the one who drank more higher', () => {
     const { container } = render(<World />)
     act(() => void renderHook(() => useShot(hoje)))
     const top = (key: string) => Number.parseFloat(container.querySelector<HTMLElement>(`[data-swimmer="${key}"]`)?.style.top ?? 'NaN')
     expect(container.querySelector('[data-swimmer="me"] [data-fish="tambaqui"]')).not.toBeNull()
-    expect(top('ana')).toBeGreaterThan(top('me'))
+    expect(top('ana')).toBeLessThan(top('me'))
   })
 
   it('is scenery to a screen reader', () => {

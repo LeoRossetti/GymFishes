@@ -16,7 +16,7 @@
 
 Você e sua parceira registram a água que bebem durante o dia (garrafas, copos ou uma
 quantidade exata). O app mostra em tempo real quem está na frente hoje, na semana, no mês
-e desde o início — quem bebe mais, mergulha mais fundo com seu peixe. 🐠
+e desde o início — quem bebe mais, sobe mais alto com seu peixe. 🐠
 
 - 📱 Feito para celular — instala direto na tela de início do iPhone
 - 🇧🇷 Todo em português

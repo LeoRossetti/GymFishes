@@ -75,7 +75,7 @@ describe('Hoje', () => {
   it('invites you to drink while nobody has', () => {
     renderHoje([])
     expect(screen.getByRole('group', { name: 'Você: 0 ml' })).toBeInTheDocument()
-    expect(screen.getByText('Beba água e seu peixe mergulha')).toBeInTheDocument()
+    expect(screen.getByText('Beba água e seu peixe sobe')).toBeInTheDocument()
     expect(screen.getByText('Nenhum registro hoje')).toBeInTheDocument()
   })
 
@@ -96,10 +96,10 @@ describe('Hoje', () => {
 
   it('keeps 2 L at the floor until somebody drinks more', () => {
     const { unmount } = renderHoje([row('e1', 'u1', 500, '14:00')])
-    expect(currentShot()?.floorMl).toBe(2000)
+    expect(currentShot()?.fullMl).toBe(2000)
     unmount()
     renderHoje()
-    expect(currentShot()?.floorMl).toBe(2300)
+    expect(currentShot()?.fullMl).toBe(2300)
   })
 
   it('is headed by the day, and by nothing else', () => {

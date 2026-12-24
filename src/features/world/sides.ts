@@ -1,5 +1,5 @@
-// Two fish at nearly the same depth would swim over each other: each gets a half of the screen, and now and then they
-// change places. The depth is never touched, it means something.
+// Two fish at nearly the same level would swim over each other: each gets a half of the screen, and now and then they
+// change places. The level means something and is only touched for those that never stop, and by a little.
 import { goTo } from './swim/acts'
 import type { Mind } from './swim/brain'
 import type { Random } from './swim/random'
@@ -11,6 +11,23 @@ function meet(a: Mind, b: Mind): boolean {
   if (!a.band || !b.band) return false
   const height = (m: Mind) => m.tall[0] + m.tall[1]
   return Math.abs(a.band.y - b.band.y) < (height(a) + height(b)) / 2 + 8
+}
+
+/** px each of the two leaves its level at most. */
+const LEAN = 20
+
+/** Those that never stop cannot keep to a half: where they pass each other, the one who drank more goes over the other. */
+export function leanApart(all: readonly { y: number; height: number; restless: boolean; ghost?: boolean }[]): number[] {
+  const at = all.map((a) => a.y)
+  for (const [i, a] of all.entries()) for (const [j, b] of all.entries()) {
+    if (j <= i || a.ghost || b.ghost || !(a.restless || b.restless)) continue
+    const lack = (a.height + b.height) / 2 + 4 - Math.abs(a.y - b.y)
+    if (lack <= 0) continue
+    const [up, down] = a.y <= b.y ? [i, j] : [j, i]
+    at[up]! -= Math.min(LEAN, lack / 2)
+    at[down]! += Math.min(LEAN, lack / 2)
+  }
+  return at
 }
 
 const other = (side: -1 | 1): -1 | 1 => (side < 0 ? 1 : -1)

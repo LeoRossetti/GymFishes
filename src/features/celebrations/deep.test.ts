@@ -24,6 +24,6 @@ describe('deep', () => {
   })
 
   it('stays light enough to tell a shadow until the fish is met', () => {
-    expect(deep(400, 852, [], false).floorMl).toBeLessThan(deep(400, 852, []).floorMl)
+    expect(deep(400, 852, [], false).fullMl).toBeLessThan(deep(400, 852, []).fullMl)
   })
 })
