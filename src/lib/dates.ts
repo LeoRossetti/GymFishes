@@ -34,6 +34,11 @@ export function addDays(k: DayKey, n: number): DayKey {
   return `${t.getUTCFullYear()}-${pad2(t.getUTCMonth() + 1)}-${pad2(t.getUTCDate())}`
 }
 
+/** Whether `d` falls in December in APP_TZ — how long the Christmas event lasts. */
+export function isDecember(d: Date): boolean {
+  return parseDayKey(dayKey(d)).m === 12
+}
+
 /** 0 = Monday … 6 = Sunday. */
 export function weekdayMon0(k: DayKey): number {
   const { y, m, d } = parseDayKey(k)

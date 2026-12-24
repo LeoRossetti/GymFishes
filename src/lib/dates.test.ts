@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, dateAtNoon, dayKey, daysBetween, fromDatetimeLocal, hourOf, pad2, parseDayKey, toDatetimeLocal, weekdayMon0 } from './dates'
+import { addDays, dateAtNoon, dayKey, daysBetween, fromDatetimeLocal, hourOf, isDecember, pad2, parseDayKey, toDatetimeLocal, weekdayMon0 } from './dates'
 
 describe('dayKey', () => {
   it('uses the Sao Paulo calendar day, not UTC', () => {
@@ -14,6 +14,22 @@ describe('hourOf', () => {
     expect(hourOf(new Date('2026-08-11T11:59:00Z'))).toBe(8)
     expect(hourOf(new Date('2026-08-11T12:00:00Z'))).toBe(9)
     expect(hourOf(new Date('2026-08-11T02:30:00Z'))).toBe(23)
+  })
+})
+
+describe('isDecember', () => {
+  it('starts at midnight on 1 December in Sao Paulo', () => {
+    expect(isDecember(new Date('2026-12-01T02:59:59Z'))).toBe(false)
+    expect(isDecember(new Date('2026-12-01T03:00:00Z'))).toBe(true)
+  })
+
+  it('ends at midnight on 1 January in Sao Paulo', () => {
+    expect(isDecember(new Date('2027-01-01T02:59:59Z'))).toBe(true)
+    expect(isDecember(new Date('2027-01-01T03:00:00Z'))).toBe(false)
+  })
+
+  it('comes back the next year', () => {
+    expect(isDecember(new Date('2027-12-24T15:00:00Z'))).toBe(true)
   })
 })
 

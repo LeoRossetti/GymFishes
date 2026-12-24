@@ -1,0 +1,11 @@
+/* The hat's hanging end lags behind the swim: slower than the tail's wag, faster than the bob. */
+@keyframes natal-pompom {
+  from { transform: rotate(-7deg); }
+  to { transform: rotate(9deg); }
+}
+.natal-pompom { animation: natal-pompom 1.3s ease-in-out infinite alternate; }
+
+[data-waves='paused'] .natal-pompom { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .natal-pompom { animation: none; }
+}

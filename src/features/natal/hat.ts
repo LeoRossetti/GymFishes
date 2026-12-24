@@ -1,0 +1,59 @@
+// The santa hat's drawing and where each fish wears it. Same language as the fish art: flat tones and an
+// outline in the darkest one. Drawn around (0, 0), the middle of the brim, for a head that faces right:
+// the crown leans back, folds over at the top and hangs behind, so the pompom swings on the tail side.
+import type { FishId } from '../fish/catalog'
+
+export const RED = { base: '#E5383B', shade: '#B0232B', light: '#F4544F', line: '#4A0E15' }
+export const SNOW = { base: '#F4F9FC', shade: '#C3D5E3', line: '#3E5468' }
+
+export type HatShape = { d: string; fill: string; line?: string }
+
+/** The hanging end, drawn first: it turns around `HAT_FOLD`, hidden behind the crown, so no gap opens. */
+export const HAT_FOLD = [-6, -14.5] as const
+export const HAT_END: readonly HatShape[] = [
+  { d: 'M-3 -18.6 C-11 -20.4 -17.6 -16.4 -19.4 -8.6 C-20 -6 -20.2 -3.6 -20 -1.6 L-16.6 -2 C-15.6 -6.4 -12.6 -9.6 -6 -10 Z', fill: RED.base, line: RED.line },
+  { d: 'M-17.9 -9 C-16.6 -12.6 -13.4 -14.6 -9 -14.6 L-7 -10.6 C-12.4 -9.8 -15.4 -6.8 -16.8 -2.8 L-18.6 -2.6 C-18.6 -5 -18.4 -7.2 -17.9 -9 Z', fill: RED.shade },
+  {
+    d: 'M-18.4 -3.2 A1.8 1.8 0 0 1 -15.9 -2.1 A1.8 1.8 0 0 1 -14.8 0.4 A1.8 1.8 0 0 1 -15.9 2.9 A1.8 1.8 0 0 1 -18.4 4.0 A1.8 1.8 0 0 1 -20.9 2.9 A1.8 1.8 0 0 1 -22.0 0.4 A1.8 1.8 0 0 1 -20.9 -2.1 A1.8 1.8 0 0 1 -18.4 -3.2 Z',
+    fill: SNOW.base,
+    line: SNOW.line,
+  },
+  { d: 'M-21.6 1.4 C-20 2.8 -16.8 2.8 -15.2 1.2 C-15.4 3.2 -16.8 4.2 -18.4 4.2 C-20 4.2 -21.4 3.2 -21.6 1.4 Z', fill: SNOW.shade },
+]
+
+/** The crown and the fluffy brim, over the hanging end. */
+export const HAT_CROWN: readonly HatShape[] = [
+  { d: 'M9.8 -1 C9.6 -8 6.4 -14.6 0.4 -17.6 C-4.6 -20 -9.6 -18.8 -12 -15.4 C-10.4 -13.6 -9.8 -11 -9.8 -8 L-9.8 -1 Z', fill: RED.base, line: RED.line },
+  { d: 'M-9 -1.4 L-9 -8 C-9 -11 -9.6 -13.2 -10.9 -15.2 C-7 -14.4 -4.6 -11.6 -4 -7.6 C-3.7 -5.4 -3.8 -3.2 -4 -1.4 Z', fill: RED.shade },
+  { d: 'M-3 -17.6 C3 -16.6 8 -10.6 8.7 -3.4 C6.4 -9.4 2.2 -13.6 -3 -17.6 Z', fill: RED.light },
+  {
+    d: 'M-11.5 -0.8 A2.4 2.4 0 0 1 -7.7 -2.3 A2.4 2.4 0 0 1 -3.8 -2.7 A2.4 2.4 0 0 1 0 -2.9 A2.4 2.4 0 0 1 3.8 -2.7 A2.4 2.4 0 0 1 7.7 -2.3 A2.4 2.4 0 0 1 11.5 -0.8 A2.9 2.9 0 0 1 11.1 3.8 A3.2 3.2 0 0 1 6.7 3.2 A3.2 3.2 0 0 1 2.2 2.8 A3.2 3.2 0 0 1 -2.2 2.8 A3.2 3.2 0 0 1 -6.7 3.2 A3.2 3.2 0 0 1 -11.1 3.7 A2.9 2.9 0 0 1 -11.5 -0.8 Z',
+    fill: SNOW.base,
+    line: SNOW.line,
+  },
+  { d: 'M-12.4 2 C-8 1.2 -4 0.9 0 0.9 C4 0.9 8 1.2 12.4 2 A2.6 2.6 0 0 1 11 3.3 A3.4 3.4 0 0 1 6.7 2.6 A3.4 3.4 0 0 1 2.2 2.3 A3.4 3.4 0 0 1 -2.2 2.3 A3.4 3.4 0 0 1 -6.7 2.6 A3.4 3.4 0 0 1 -11 3.3 A2.6 2.6 0 0 1 -12.4 2 Z', fill: SNOW.shade },
+]
+
+/** Where the brim's middle sits on the head's outline, its tilt (the slope there) and its size, by eye per species. */
+export type HatFit = { x: number; y: number; rotate: number; scale: number }
+
+export const HAT_FIT: Record<FishId, HatFit> = {
+  guppy: { x: 132.5, y: 39.2, rotate: 4, scale: 0.92 },
+  betta: { x: 129.5, y: 30.4, rotate: 12, scale: 1 },
+  goldfish: { x: 129, y: 24, rotate: 26, scale: 1 },
+  neon: { x: 129.5, y: 37.2, rotate: 10, scale: 0.95 },
+  clownfish: { x: 127, y: 27, rotate: 9, scale: 1.1 },
+  pufferfish: { x: 120.5, y: 29, rotate: 6, scale: 1.05 },
+  tucunare: { x: 127, y: 30.5, rotate: 18, scale: 1 },
+  tambaqui: { x: 130, y: 25, rotate: 28, scale: 1.1 },
+  dourado: { x: 132, y: 31, rotate: 20, scale: 1 },
+  barracuda: { x: 119.5, y: 40.8, rotate: 8, scale: 0.95 },
+  mahimahi: { x: 145.5, y: 29.6, rotate: 12, scale: 0.88 },
+  grouper: { x: 130, y: 32, rotate: 22, scale: 1 },
+  pintado: { x: 120.5, y: 37.8, rotate: 6, scale: 0.95 },
+  pirarucu: { x: 133, y: 38.4, rotate: 11, scale: 0.95 },
+  tuna: { x: 129.5, y: 33.2, rotate: 13, scale: 1 },
+  sailfish: { x: 127.5, y: 39.4, rotate: 12, scale: 0.9 },
+  shark: { x: 132.5, y: 40, rotate: 12, scale: 1 },
+  whale: { x: 122, y: 27.5, rotate: 5, scale: 1.05 },
+}

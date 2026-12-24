@@ -1,4 +1,6 @@
 import { useId } from 'react'
+import { isNatal } from '@/features/natal/natal'
+import { SantaHat } from '@/features/natal/SantaHat'
 import type { FishId } from './catalog'
 import { ART } from './svg'
 import { EYE_PUPIL, EYE_WHITE } from './svg/helpers'
@@ -31,6 +33,7 @@ function LayerPath({ layer, clipId }: { layer: Layer; clipId: string }) {
 export function Fish({ variant, size = 24, state = 'still' }: Props) {
   const art = ART[variant]
   const idle = state === 'idle'
+  const natal = isNatal()
   const clipId = `fish-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   return (
     <svg
@@ -41,6 +44,8 @@ export function Fish({ variant, size = 24, state = 'still' }: Props) {
       data-fish={variant}
       data-state={state}
       className={state === 'locked' ? 'fish-locked block' : 'block'}
+      // a tall fish reaches the top of the box, so its hat rises above it
+      style={natal ? { overflow: 'visible' } : undefined}
     >
       <defs>
         <clipPath id={clipId}>
@@ -66,6 +71,7 @@ export function Fish({ variant, size = 24, state = 'still' }: Props) {
             <circle cx={e.cx + e.r * 0.45} cy={e.cy - e.r * 0.35} r={e.r * 0.18} fill={EYE_WHITE} />
           </g>
         ))}
+        {natal ? <SantaHat fish={variant} idle={idle} /> : null}
       </g>
     </svg>
   )
