@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { AnimatePresence } from 'motion/react'
 import type { FishId } from '@/features/fish/catalog'
-import { variantOf } from '@/features/fish/colours'
+import { colourOf, variantOf } from '@/features/fish/colours'
 import { preloadArt } from '@/features/fish/svg'
 import type { UnlockEntry } from '@/features/fish/unlocks'
 import { useGroupData } from '@/features/group/useGroupData'
@@ -52,7 +52,7 @@ function Tank({ userId, groupId, variant, entries }: Props) {
 
   const show = (found: Item | undefined) => {
     clearError()
-    setNear(found ? { id: found.id, colour: found.colour } : null)
+    setNear(found ? { id: found.id, colour: found.colour ?? colourOf(found.id) } : null)
     // from the list, which hides the jump
     if (found && found.water !== biome) goTo(found.water, false)
   }

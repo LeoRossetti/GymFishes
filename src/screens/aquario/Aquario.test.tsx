@@ -1,3 +1,4 @@
+import { useReducer } from 'react'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -121,6 +122,20 @@ describe('touching a fish', () => {
     expect(swimmer('goldfish')?.size).toBeUndefined()
     await userEvent.click(within(sheet).getByRole('button', { name: 'Usar este peixe' }))
     expect(updateProfile).toHaveBeenCalledWith('u1', { fish_variant: 'betta' })
+  })
+
+  it('once it is on, its sheet says it is yours', async () => {
+    let again = () => {}
+    const App = () => {
+      again = useReducer((n: number) => n + 1, 0)[1]
+      return <Aquario />
+    }
+    renderWithProviders(<App />)
+    tap('betta')
+    await userEvent.click(screen.getByRole('button', { name: 'Usar este peixe' }))
+    me.fish = 'betta'
+    act(() => again())
+    expect(screen.getByRole('dialog', { name: 'Betta' })).toHaveTextContent('Seu peixe')
   })
 
   it('shows a colour on the fish as soon as it is touched, and saves it with the fish', async () => {
