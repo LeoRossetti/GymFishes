@@ -1,11 +1,12 @@
 import { addDays, fromDatetimeLocal, pad2, type DayKey } from '@/lib/dates'
+import { SINCE } from './catalog'
 import { unlockFacts, type UnlockEntry, type UnlockFacts } from './unlocks'
 
 /**
  * The "regular user" of the pacing table (M10 spec §5.1, §9), a synthetic history for the pacing tests.
  * Since 2026-11-13 it is a moderate drinker, not a near-perfect one: the first ladder was tuned to someone
  * who logged nine days in ten at about 2,2 L, and real use fell well short of that.
- * Day 1 is `REGULAR_USER_START`; the history is the same on every run, so tests can derive their numbers
+ * Day 1 is the release day, so every achievement counts from the start; the history is the same on every run, so tests can derive their numbers
  * from these rules:
  * - every seventh day (7, 14, 21 …) has no register, except days 56 and 63 (so days 50–69 are one
  *   20-day run);
@@ -13,7 +14,7 @@ import { unlockFacts, type UnlockEntry, type UnlockFacts } from './unlocks'
  * - the first register is at 09:00 São Paulo on even days and 11:00 on odd days, the others at 14:00
  *   and 19:00.
  */
-export const REGULAR_USER_START: DayKey = '2026-03-02'
+export const REGULAR_USER_START: DayKey = SINCE
 
 const SEED = 2026
 const LATER_HOURS = [14, 19] as const

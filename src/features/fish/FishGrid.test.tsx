@@ -9,7 +9,7 @@ const unlocked: ReadonlySet<FishId> = new Set<FishId>(['guppy', 'betta', 'goldfi
 describe('FishGrid', () => {
   it('lists every fish by name, marking the selected one', () => {
     render(<FishGrid variants={FISH_IDS} unlocked={unlocked} selected="betta" onSelect={vi.fn()} />)
-    expect(screen.getAllByRole('listitem')).toHaveLength(18)
+    expect(screen.getAllByRole('listitem')).toHaveLength(22)
     expect(screen.getByRole('button', { name: 'Betta' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Guppy' })).toHaveAttribute('aria-pressed', 'false')
   })
@@ -21,6 +21,23 @@ describe('FishGrid', () => {
     expect(shark).toHaveTextContent('150 L acumulados')
     expect(shark.querySelector('svg')).toHaveAttribute('data-state', 'locked')
     expect(screen.getByRole('button', { name: 'Baiacu' })).toBeEnabled()
+  })
+
+  it('a locked mystery shows "?" and how to earn it, and no trace of its name', () => {
+    render(<FishGrid variants={FISH_IDS} unlocked={unlocked} selected={null} onSelect={vi.fn()} />)
+    const mysteries = screen.getAllByRole('button', { name: '?' })
+    expect(mysteries.map((card) => card.textContent)).toEqual([
+      '?2 dias com registro',
+      '?6 registros',
+      '?4 L acumulados',
+      '?100 dias com registro',
+    ])
+    expect(screen.queryByRole('button', { name: /Coridora|Colisa|Cascudo|Nina/ })).toBeNull()
+  })
+
+  it('an earned mystery has its name', () => {
+    render(<FishGrid variants={['colisa']} unlocked={new Set<FishId>(['colisa'])} selected={null} onSelect={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Colisa' })).toBeEnabled()
   })
 
   it('picking an unlocked fish reports its id', async () => {

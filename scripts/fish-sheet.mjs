@@ -7,7 +7,7 @@ import { chromium } from '@playwright/test'
 const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' })
 try {
   const { renderSheet } = await server.ssrLoadModule('/scripts/fish-sheet.entry.tsx')
-  const html = renderSheet(process.argv.slice(2))
+  const html = await renderSheet(process.argv.slice(2))
   mkdirSync('.tmp', { recursive: true })
   writeFileSync('.tmp/fish-sheet.html', html)
   const browser = await chromium.launch()

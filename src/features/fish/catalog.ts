@@ -1,35 +1,50 @@
+import type { DayKey } from '@/lib/dates'
 import { formatVolume } from '@/lib/format'
 import { STRINGS } from '@/lib/strings'
 
 /**
- * M10 spec §3 table order: the four starters, then the fourteen achievements from the quickest to
- * the slowest to earn. It is the gallery order and the priority among fish unlocked by the same register.
+ * The four starters, then the achievements from the quickest to the slowest for the regular user of
+ * `regularUser.fixture.ts`. It is the gallery order and the priority among fish unlocked by the same register.
+ * The last one is a cat.
  */
 export const FISH_IDS = [
   'guppy',
   'betta',
   'goldfish',
   'neon',
+  'corydora',
+  'colisa',
+  'pleco',
   'clownfish',
-  'pufferfish',
   'tucunare',
-  'tambaqui',
+  'pufferfish',
   'dourado',
-  'barracuda',
+  'tambaqui',
   'mahimahi',
   'grouper',
   'pintado',
+  'barracuda',
   'pirarucu',
   'tuna',
   'whale',
   'sailfish',
   'shark',
+  'nina',
 ] as const
 
 export type FishId = (typeof FISH_IDS)[number]
 
-/** An achievement: every kind is an all-time fact of your own registers, so a fish never re-locks. */
-export type Unlock =
+/**
+ * The day version 2 goes live: set it at the release. The new fish count registers from this day on, so nobody
+ * opens the app and finds them already earned.
+ */
+export const SINCE: DayKey = '2026-12-24'
+
+/**
+ * An achievement: every kind is an all-time fact of your own registers, so a fish never re-locks.
+ * `recent` leaves out the registers before `SINCE`.
+ */
+export type Unlock = (
   | { kind: 'starter' }
   | { kind: 'streak'; days: number }
   | { kind: 'mornings'; before: number; days: number }
@@ -37,33 +52,46 @@ export type Unlock =
   | { kind: 'days'; days: number }
   | { kind: 'count'; registers: number }
   | { kind: 'volume'; ml: number }
+) & { recent?: true }
 
 /**
- * The ladder (M10 spec §3, eased 2026-11-13 and 2026-12-24): nothing before day 3, nothing that asks for more
- * than 2 L in a day, and someone who misses about a day a week and drinks about 1,7 L has them all by day 100.
+ * The ladder (M10 spec §3, eased 2026-11-13 and 2026-12-24): the first new fish on day 2, nothing that asks for
+ * more than 2 L in a day, and someone who misses about a day a week and drinks about 1,7 L has every fish by day
+ * 100 and Nina two weeks later.
  */
 export const UNLOCKS: Record<FishId, Unlock> = {
   guppy: { kind: 'starter' },
   betta: { kind: 'starter' },
   goldfish: { kind: 'starter' },
   neon: { kind: 'starter' },
+  corydora: { kind: 'days', days: 2, recent: true },
+  colisa: { kind: 'count', registers: 6, recent: true },
+  pleco: { kind: 'volume', ml: 4000, recent: true },
   clownfish: { kind: 'streak', days: 3 },
-  pufferfish: { kind: 'mornings', before: 10, days: 5 },
   tucunare: { kind: 'streak', days: 5 },
-  tambaqui: { kind: 'goalDays', ml: 2000, days: 5 },
+  pufferfish: { kind: 'mornings', before: 10, days: 5 },
   dourado: { kind: 'count', registers: 75 },
-  barracuda: { kind: 'streak', days: 10 },
+  tambaqui: { kind: 'goalDays', ml: 2000, days: 5 },
   mahimahi: { kind: 'days', days: 30 },
   grouper: { kind: 'volume', ml: 60_000 },
   pintado: { kind: 'days', days: 50 },
+  barracuda: { kind: 'streak', days: 10 },
   pirarucu: { kind: 'streak', days: 14 },
   tuna: { kind: 'goalDays', ml: 2000, days: 15 },
   whale: { kind: 'days', days: 75 },
   sailfish: { kind: 'count', registers: 250 },
   shark: { kind: 'volume', ml: 150_000 },
+  nina: { kind: 'days', days: 100 },
 }
 
-/** Where the fish lives: it turns the member's tube water river green or reef blue as the day fills. */
+/** Shown as a "?" until earned: neither the shape nor the name may appear anywhere before that. */
+const MYSTERIES: ReadonlySet<FishId> = new Set<FishId>(['corydora', 'colisa', 'pleco', 'nina'])
+
+export function isMystery(id: FishId): boolean {
+  return MYSTERIES.has(id)
+}
+
+/** Where it lives: the river or the sea. */
 export type Habitat = 'fresh' | 'salt'
 
 export const HABITAT: Record<FishId, Habitat> = {
@@ -85,6 +113,10 @@ export const HABITAT: Record<FishId, Habitat> = {
   sailfish: 'salt',
   shark: 'salt',
   whale: 'salt',
+  corydora: 'fresh',
+  colisa: 'fresh',
+  pleco: 'fresh',
+  nina: 'fresh',
 }
 
 export function habitatOf(id: FishId): Habitat {
@@ -99,7 +131,7 @@ export const STARTERS: readonly FishId[] = FISH_IDS.filter((id) => UNLOCKS[id].k
  */
 export const ALL_FISH_AVAILABLE = false
 
-/** 3, 5, 10, 14 — read off the catalog so the streak celebration and the streak fish can never disagree. */
+/** 3, 5, 10, 14: read off the catalog so the streak celebration and the streak fish can never disagree. */
 export const STREAK_MILESTONES: readonly number[] = FISH_IDS.flatMap((id) => {
   const u = UNLOCKS[id]
   return u.kind === 'streak' ? [u.days] : []
@@ -118,16 +150,22 @@ const REPLACED = new Map<string, FishId>([
 ])
 
 /**
- * `profiles.fish_variant` is free text in the DB: a dropped fish becomes its replacement, anything
- * else we don't draw the default guppy.
+ * `profiles.fish_variant` is free text in the DB, `guppy` or `guppy:azul` (the colour is `colourOf`'s): a dropped
+ * fish becomes its replacement, anything else we don't draw the default guppy.
  */
 export function fishOf(value: string): FishId {
-  if ((FISH_IDS as readonly string[]).includes(value)) return value as FishId
-  return REPLACED.get(value) ?? 'guppy'
+  const [name = ''] = value.split(':')
+  return FISH_IDS.find((id) => id === name) ?? REPLACED.get(name) ?? 'guppy'
 }
 
+/** The real name: only for a fish that is earned. Anywhere a locked one can appear, use `shownName`. */
 export function fishName(id: FishId): string {
   return STRINGS.peixes.nomes[id]
+}
+
+/** The name to show or to read out: "?" while a mystery is locked. */
+export function shownName(id: FishId, unlocked: boolean): string {
+  return isMystery(id) && !unlocked ? STRINGS.peixes.misterio : fishName(id)
 }
 
 /** The achievement's name: under a locked fish in the gallery (spec §5.5) and on the unlock screen (§7). */

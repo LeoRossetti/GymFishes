@@ -1,14 +1,14 @@
 import { dayKey, hourOf, type DayKey } from '@/lib/dates'
 import { dayTotals, type RankableEntry } from '@/lib/rankings'
 import { longestStreak, streakOf } from '@/lib/streaks'
-import { ALL_FISH_AVAILABLE, FISH_IDS, UNLOCKS, type FishId, type Unlock } from './catalog'
+import { ALL_FISH_AVAILABLE, FISH_IDS, SINCE, UNLOCKS, type FishId, type Unlock } from './catalog'
 
 /** A register as the achievements read it; `drank_at` is optional so ranking fixtures still fit. */
 export type UnlockEntry = RankableEntry & {
   drank_at?: string
 }
 
-export type UnlockFacts = {
+type Facts = {
   longestStreak: number
   /** The run that counts back from today, or from yesterday while today is empty — what the gallery shows. */
   currentStreak: number
@@ -21,6 +21,9 @@ export type UnlockFacts = {
   registers: number
 }
 
+/** All-time, and the same again of the registers from `SINCE` on, which is all a `recent` achievement sees. */
+export type UnlockFacts = Facts & { recent: Facts }
+
 /**
  * Everything the achievements look at, from one member's live registers. All-time on purpose; only
  * `currentStreak` depends on `today`, and only the gallery's progress reads it.
@@ -30,6 +33,11 @@ export function unlockFacts(
   profileId: string,
   today: DayKey = dayKey(new Date()),
 ): UnlockFacts {
+  const recent = entries.filter((e) => e.drank_on >= SINCE)
+  return { ...factsOf(entries, profileId, today), recent: factsOf(recent, profileId, today) }
+}
+
+function factsOf(entries: readonly UnlockEntry[], profileId: string, today: DayKey): Facts {
   const byDay = dayTotals(entries, profileId)
   const dayTotalsMl = [...byDay.values()]
   const totalMl = dayTotalsMl.reduce((sum, ml) => sum + ml, 0)
@@ -55,15 +63,16 @@ export function unlockFacts(
   }
 }
 
-function morningDays(f: UnlockFacts, before: number): number {
+function morningDays(f: Facts, before: number): number {
   return f.firstHours.filter((hour) => hour < before).length
 }
 
-function goalDays(f: UnlockFacts, ml: number): number {
+function goalDays(f: Facts, ml: number): number {
   return f.dayTotalsMl.filter((total) => total >= ml).length
 }
 
-export function meets(u: Unlock, f: UnlockFacts): boolean {
+export function meets(u: Unlock, facts: UnlockFacts): boolean {
+  const f = u.recent ? facts.recent : facts
   switch (u.kind) {
     case 'starter':
       return true
@@ -91,7 +100,8 @@ const progress = (current: number, target: number): Progress => ({ current: Math
  * `null` for a starter, which has nothing to count. A streak fish counts the current run, the days
  * still needed in a row, while `meets` reads the longest run ever, so an earned fish never re-locks.
  */
-export function unlockProgress(u: Unlock, f: UnlockFacts): Progress | null {
+export function unlockProgress(u: Unlock, facts: UnlockFacts): Progress | null {
+  const f = u.recent ? facts.recent : facts
   switch (u.kind) {
     case 'starter':
       return null
@@ -122,4 +132,16 @@ export function unlockedFish(entries: readonly UnlockEntry[], profileId: string)
 /** What the gallery and the celebrations use: every fish while `ALL_FISH_AVAILABLE`, else the earned set. */
 export function availableFish(entries: readonly UnlockEntry[], profileId: string): Set<FishId> {
   return ALL_FISH_AVAILABLE ? new Set(FISH_IDS) : unlockedFish(entries, profileId)
+}
+
+/**
+ * The fish still to earn, the closest first: by the share of the way done, ties in catalog order. A fish somebody wears
+ * without having earned it is still in here; the screen that treats it as theirs leaves it out.
+ */
+export function nextFish(facts: UnlockFacts): FishId[] {
+  const share = (id: FishId) => {
+    const done = unlockProgress(UNLOCKS[id], facts)
+    return done ? done.current / done.target : 1
+  }
+  return FISH_IDS.filter((id) => !meets(UNLOCKS[id], facts)).sort((a, b) => share(b) - share(a))
 }

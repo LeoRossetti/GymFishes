@@ -1,119 +1,202 @@
-import { part, rays, shade, stroke } from './helpers'
-import type { FishArt, Layer } from './types'
+import { part, shade, stroke } from './helpers'
+import type { Fin, FishArt, Layer } from './types'
 
 const A = {
-  back: '#1B2B5E',
-  blue: '#3F8BE6',
-  gold: '#F2C12E',
-  flank: '#B7C3D3',
-  belly: '#E8EDF2',
-  stripe: '#DCE4EE',
-  plate: '#7D8AA3',
-  fin: '#F5C41F',
-  finRay: '#C79A14',
-  dusky: '#B09C4C',
-  duskyRay: '#6A5C2A',
-  pec: '#2F4174',
-  pecRay: '#1A2650',
-  tail: '#2E3B60',
-  tailRay: '#1A2444',
-  keel: '#121A3A',
-  ring: '#D8C77E',
+  back: '#17264F', sheen: '#2A4384', keel: '#4F67A3', blue: '#5AA9F7',
+  gold: '#F2C12E', goldLow: '#E3CF7C',
+  flank: '#B7C4D6', steel: '#8FA0BC', belly: '#EEF2F6', bar: '#F7FAFD',
+  plate: '#CDD7E4', gill: '#5F7096', mouth: '#3A1626', ring: '#D9C67C',
+  fin: '#FCBF17', tip: '#FFDA3D', ray: '#D9930B',
+  sail: '#8C9DC0', sailEdge: '#E8C24A',
+  pec: '#33487F', pecRay: '#5870AE',
   line: '#0B1431',
 }
 
-/**
- * Traced from flat side photos (iNaturalist): a torpedo about 3.5:1 to the fork (deepened a touch from the
- * photos' 3.6–3.9, as big adults are), deepest under the first dorsal, a pointed snout with the eye level with
- * the jaw tips, the pale lower jaw a little ahead of the dark upper one, the head 27% of the length, a
- * pencil-thin tail stock (thickened slightly to read small). The sickle fins are a big adult's, a bit shorter
- * than the longest photos so they stay in the box.
- */
-const BODY =
-  'M22 47.6 C30 47 38 45 46 42.4 C56 38.8 66 34.8 78 31.8 C90 29.4 104 29.6 118 31.2 C127 32.2 137 34.4 145.4 38.2 ' +
-  'C150.6 40.8 154.6 44.2 156.6 46.8 C157 47.3 156.9 47.7 156.4 47.9 L155 48.4 C156.4 48.2 157.8 48.3 158.3 48.8 ' +
-  'C158.6 49.4 157.8 50.4 156.4 51 C151.6 53.2 146 55.6 140 57.8 C130 61.8 118 66 104 68.2 ' +
-  'C92 69.6 82 68.2 72 64.4 C60 59.6 46 54.4 34 51.6 C30 50.8 26 50.6 22 50.5 C20.8 50.2 20.6 48 22 47.6 Z'
-
-/** The back and belly edges, sampled from BODY: the finlets sit on them. */
-const EDGE: readonly (readonly [number, number, number])[] = [
-  [22, 47.6, 50.5], [30, 46.6, 51], [36, 45.3, 52.1], [42, 43.7, 53.7], [48, 41.7, 55.6], [54, 39.5, 57.6], [60, 37.3, 59.8], [66, 35.3, 62], [72, 33.4, 64.4],
-]
-function edgeAt(x: number): [number, number] {
-  for (let i = 1; i < EDGE.length; i++) {
-    const a = EDGE[i - 1]!
-    const b = EDGE[i]!
-    if (x <= b[0]) {
-      const t = (x - a[0]) / (b[0] - a[0])
-      return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
-    }
-  }
-  const last = EDGE[EDGE.length - 1]!
-  return [last[1], last[2]]
-}
-
+type P = readonly [number, number]
+type Curve = readonly [P, P, P, P]
 const r1 = (v: number) => Math.round(v * 10) / 10
 
-/** The finlets: little yellow flags along the back and belly of the tail stock, each base tucked under the body. */
-function finlets(xs: readonly number[], side: 0 | 1): string {
-  const out = side === 0 ? -1 : 1
+/** The outline in runs, so the tail stock flows into the tail with no cap: back and snout, the lip, chin and belly. */
+const BACK = 'C35 45.7 40.4 44.3 46 42.4 C56 38.8 66 34.8 78 31.8 C90 29.4 104 29.4 118 31 C128 32.2 138 34.9 145.8 38.6 C150.6 40.9 154.4 43.8 156.7 46.6 C157.3 47.4 157.2 48.1 156.2 48.5'
+const GAPE = 'C153.4 49.5 150.8 50.5 148 51.7'
+const BELLY = 'C137 62 124 66 112 67.6 C101 69 88 68.9 77 65.8 C64 62 50 55.9 36 52.2 C34 51.7 32 51.4 30 51.2'
+/**
+ * Traced on the art grid from a living adult and two flat side photos (iNaturalist): a spindle 3.6:1 to the fork,
+ * deepest under the first dorsal, the throat full, the head 28% of the length, a pencil-thin tail stock. The lower
+ * jaw is left out: it is the `jaw` fin.
+ */
+const BODY = `M30 46.5 ${BACK} ${GAPE} L151 53.8 C148.6 56.2 146 58.2 143 59.7 ${BELLY} L29 50 C25 49.8 21.6 49.4 19 49 C21.6 48.5 25 48 29 47.7 Z`
+/** The lower jaw's free edge: the lip from the corner of the gape to the point, then the chin. */
+const LIP = 'M148 51.7 C150.8 50.5 153.4 49.5 156.2 48.5'
+const CHIN = 'C157.3 48.4 157.7 49 157.2 49.9 C156.4 51.4 154.8 52.9 152.6 54.4 C149.6 56.4 146.7 58.3 143 59.7'
+
+/** The back and belly edges of BODY behind the sickles: the finlets sit on them. */
+const EDGE: readonly (readonly [number, number, number])[] = [
+  [28, 46.9, 50.9], [34, 45.8, 51.8], [40, 44.2, 53.3], [46, 42.4, 55], [52, 40.2, 57], [58, 38, 59.2], [64, 35.9, 61.4], [70, 33.9, 63.6], [78, 31.8, 66],
+]
+/** The finlets: small swept flags, each base tucked under the body. */
+function finlets(xs: readonly number[], side: 1 | 2): string {
+  const out = side === 1 ? -1 : 1
+  const y = (x: number) => {
+    const i = Math.max(1, EDGE.findIndex((e) => e[0] >= x))
+    const [a, b] = [EDGE[i - 1]!, EDGE[i]!]
+    return a[side] + ((b[side] - a[side]) * (x - a[0])) / (b[0] - a[0])
+  }
   return xs
     .map((x) => {
-      const s = 0.8 + 0.2 * ((x - 32) / 36)
-      const pt = (u: number, lift: number) => `${r1(u)} ${r1(edgeAt(u)[side] + out * lift)}`
-      return `M${pt(x + 1.7 * s, -0.8)} L${pt(x - 2.6 * s, 3.9 * s)} L${pt(x - 1.5 * s, -0.8)} Z`
+      const s = 0.62 + (x - 30) / 100
+      const at = (dx: number, lift: number) => `${r1(x + dx * s)} ${r1(y(x + dx * s) + out * lift * s)}`
+      return `M${at(3, -1)} Q${at(0.6, 2)} ${at(-2.8, 3.1)} Q${at(-2, 1.2)} ${at(-2, -1)} Z`
     })
     .join(' ')
 }
 
-/** The broken near-vertical lines on the silver flank, leaning forward at the bottom. */
-const LINES: Layer = (() => {
-  const segs: string[] = []
-  for (let i = 0; i < 16; i++) {
-    const x = 112 - i * 3.8
-    for (let y = 42 + (i % 2) * 1.7; y < 64; y += 3.4) segs.push(`M${r1(x + (y - 42) * 0.12)} ${r1(y)} l0.26 2.2`)
+/** The pale bars of the lower flank, one dashed, one dotted: they lean back at the shoulder, stand up behind and end where the belly begins. */
+const BARS: Layer[] = (() => {
+  const dashes: string[] = []
+  const dotted: string[] = []
+  for (let i = 0; i < 18; i++) {
+    const x = 114 - i * 4.2
+    const lean = -0.3 + i * 0.024
+    const top = 49.6 + (i % 3) * 0.5
+    const end = Math.min(62, 53 + (x - 38) * 0.16)
+    for (let y = top; y < end; y += i % 2 ? 1.9 : 2.7) {
+      const u = r1(x + lean * (y - top) - (y - top) ** 2 * 0.012)
+      if (i % 2) dotted.push(`M${u} ${r1(y)} l0 0.1`)
+      else dashes.push(`M${u} ${r1(y)} l${r1(lean * 1.5)} 1.6`)
+    }
   }
-  return { d: segs.join(' '), fill: 'none', stroke: A.stripe, strokeWidth: 0.75, clip: true }
+  return [
+    { ...stroke(dashes.join(' '), A.bar, 0.65), clip: true },
+    { ...stroke(dotted.join(' '), A.bar, 0.9), clip: true },
+  ]
 })()
 
+/** A point of a cubic, and that point pushed `off` sideways. */
+function along([a, b, c, d]: Curve, t: number, off = 0): P {
+  const u = 1 - t
+  const f = (i: 0 | 1) => a[i] * u ** 3 + 3 * b[i] * t * u * u + 3 * c[i] * t * t * u + d[i] * t ** 3
+  const v = (i: 0 | 1) => (b[i] - a[i]) * u * u + 2 * (c[i] - b[i]) * t * u + (d[i] - c[i]) * t * t
+  const k = off / Math.hypot(v(0), v(1))
+  return [f(0) + v(1) * k, f(1) - v(0) * k]
+}
+/** Points along a curve from one place to another. */
+const run = (point: (t: number) => P, from: number, to: number) => Array.from({ length: 15 }, (_, n) => point(from + ((to - from) * n) / 14))
+const path = (pts: readonly P[]) => `M${pts.map(([x, y]) => `${Math.round(x * 100) / 100} ${Math.round(y * 100) / 100}`).join(' L')}`
 /**
- * Atum (albacora-laje, yellowfin tuna) — the ocean sprinter. Dark metallic blue back, a golden band down the
- * side, silver flanks crossed by broken pale lines; the long yellow sickle second dorsal and anal fins, the row
- * of yellow finlets edged in black, the keel on the tail stock and the tall crescent tail; a low spiny first
- * dorsal, the long pectoral, the big eye under the dark cap and the small mouth at the point of the snout.
+ * A yellow sickle between its front and its rear edge, both running from the root to the tip. The outline thins out
+ * on the way, so the point stays yellow instead of ending in a black needle; the far half is brighter and two rays
+ * run with the curve. `side`: 1 on the back, -1 under the belly.
+ */
+function sickle(front: Curve, rear: Curve, side: 1 | -1): Layer[] {
+  const edge = (t: number) => side * (0.12 + 0.85 * Math.sqrt(1 - t))
+  const mid = (k: number) => (t: number): P => {
+    const [f, r] = [along(front, t), along(rear, t)]
+    return [f[0] + (r[0] - f[0]) * k, f[1] + (r[1] - f[1]) * k]
+  }
+  return [
+    { d: `${path([...run((t) => along(front, t, -edge(t)), 0, 1), ...run((t) => along(rear, t, edge(t)), 1, 0)])} Z`, fill: A.line },
+    { d: `${path([...run((t) => along(front, t), 0, 1), ...run((t) => along(rear, t), 1, 0)])} Z`, fill: A.fin },
+    { d: `${path([...run((t) => along(front, t), 0.3, 1), ...run((t) => along(rear, t), 1, 0.62)])} Z`, fill: A.tip },
+    stroke(`${path(run(mid(0.36), 0.05, 0.6))} ${path(run(mid(0.7), 0.05, 0.48))}`, A.ray, 0.5),
+  ]
+}
+
+/** First dorsal: the spines' tips, front to back, and where each one leaves the back. */
+const SPINES: readonly (readonly [number, number, number])[] = [
+  [108.6, 20.6, 112.6], [104.8, 21.4, 109.2], [101, 23.2, 105.6], [97.4, 24.8, 102], [93.8, 26, 98.4], [90.4, 27.1, 94.8], [87.2, 28.1, 91.4],
+]
+const EDGE_OF_SAIL = `M113.4 31 C112.4 27 111 23.4 108.6 20.6 ${SPINES.slice(1)
+  .map(([x, y], i) => `Q${r1((x + SPINES[i]![0]) / 2 + 0.6)} ${r1((y + SPINES[i]![1]) / 2 + 1.1)} ${x} ${y}`)
+  .join(' ')} L83.6 30.8 L87 37`
+
+const TAIL = 'M34 45.8 L30 46.5 C26.6 47 24 43.2 20.4 38.6 C15.4 32.4 9.6 27.6 3.4 23.4 C7 29.4 10 35.4 11.8 41 C12.6 43.8 13 46.4 14.2 48.9 C13.2 51.4 12.8 54 12 57 C10.4 63 8 69 4.8 75 C11 70.6 16.4 65 20.6 59 C24.2 54.4 26.6 50.7 30 51.2 L34 51.8 Z'
+
+const LINE = 1.3
+
+const TOP_SICKLE: Fin = {
+  name: 'dorsal',
+  pivot: [77.6, 33],
+  under: true,
+  layers: sickle([[83, 34], [73.4, 24.6], [62.6, 20], [49.6, 19.4]], [[74, 36], [72.6, 27.4], [62.6, 22.4], [49.6, 19.4]], 1),
+}
+const LOW_SICKLE: Fin = {
+  name: 'anal',
+  pivot: [71, 64.6],
+  under: true,
+  layers: sickle([[76.6, 62.6], [70.4, 70.9], [61, 76.4], [47, 79.6]], [[67.8, 61], [66.6, 68.2], [59.4, 74.5], [47, 79.6]], -1),
+}
+
+/**
+ * Atum (albacora-laje, yellowfin tuna) — the ocean sprinter. Midnight back with a steel-blue sheen, an electric line,
+ * the golden band paling into the silver, pale bars in dashes and dots; the second dorsal and the anal as two
+ * long, fine yellow sickles, the yellow finlets, the keeled tail stock and the tall crescent tail; the spiny first
+ * dorsal that folds into its groove, the sabre pectoral, the big eye under the dark cap and the firm, closed mouth.
  */
 export const tuna: FishArt = {
   body: BODY,
+  headEnd: 120,
   tailPivot: [24, 49],
   tail: [
-    part('M30 47.6 L24.4 47.6 C22.6 40.6 14 30.6 4 25.4 C8 33 13.6 41.6 19.2 49.1 C13.6 56.8 8.6 65.6 6.6 74 C15.6 68 22.6 57.8 24.4 50.6 L30 50.6 Z', A.tail, A.line),
-    rays([24, 49], [[8.4, 29.6], [10, 68.6]], A.tailRay, 0.85, 0.7),
+    part(TAIL, A.sheen),
+    { d: 'M34 45.8 L30 46.5 C26.6 47 24 43.2 20.4 38.6 C15.4 32.4 9.6 27.6 3.4 23.4 C9.4 30.4 14.6 37.4 16.6 44 C17.4 47 17.4 51 16.4 54 C14.4 61 10 68.4 4.8 75 C11 70.6 16.4 65 20.6 59 C24.2 54.4 26.6 50.7 30 51.2 L34 51.8 Z', fill: A.back },
+    stroke('M17.6 43.6 C15.4 37.4 11.6 32 7.8 27.8 M16 45 C14.6 40.6 12.8 36.6 10.8 33.2 M17.6 54.6 C15.6 60.6 12.4 66 8.8 70.6 M16 53.4 C14.8 57.4 13.4 61 11.6 64.8', A.keel, 0.55),
+    stroke(TAIL, A.line, LINE),
+  ],
+  fins: [
+    {
+      name: 'dorsal',
+      pivot: [112.4, 32],
+      under: true,
+      layers: [
+        { d: `${EDGE_OF_SAIL} L113.6 36 Z`, fill: A.sailEdge },
+        { d: 'M113.6 34 L113.2 30.6 C112.4 27.4 111.4 25 109.8 23 C104 24.6 94 28.4 84.2 31.6 L87 37 L113.6 36 Z', fill: A.sail },
+        stroke(SPINES.slice(1).map(([x, y, b]) => `M${b} 31 L${x} ${y}`).join(' '), A.line, 0.55),
+        stroke(EDGE_OF_SAIL, A.line, 1),
+      ],
+    },
+    TOP_SICKLE,
+    LOW_SICKLE,
+    {
+      name: 'jaw',
+      pivot: [141.1, 54.7],
+      layers: [part(`${LIP} ${CHIN} L143 56 Z`, A.belly), stroke(LIP, A.line, 0.9), stroke(`M156.2 48.5 ${CHIN}`, A.line, LINE)],
+    },
+    {
+      name: 'pectoral',
+      pivot: [116.8, 50],
+      layers: [
+        part('M118.2 48.7 C112.8 46.6 104.6 45.7 97 46.9 C90 48.1 83.4 50.8 77 54.8 C85 52.9 92 52.2 98.4 52.2 C105 52.3 112.2 52.5 117.2 51.4 C118.8 50.8 119.2 49.3 118.2 48.7 Z', A.pec, A.line, 1),
+        stroke('M116.4 49.3 C109 47.6 101 47.3 91.4 49.7 M116.4 50 C108 48.9 99.4 49 88.6 51.6 M116 50.6 C109 50.4 103 50.4 95.4 51', A.pecRay, 0.5),
+      ],
+    },
   ],
   layers: [
-    // first dorsal (low, spiny), the yellow sickle second dorsal and anal, pelvic, the finlets
-    part('M114.6 31.4 C113.2 28.6 112 26 111 23.6 C107 25.2 100 27 93.4 28.4 C90.6 29 88.2 29.6 85.8 30.6 Z', A.dusky, A.line, 1.2),
-    rays([113, 31], [[111.2, 24.4], [106.8, 25.8], [101.8, 27], [96.8, 28.2], [91.8, 29.2]], A.duskyRay, 0.9, 0.7),
-    part('M82.8 31.2 C80.2 26.8 76.2 22.8 70.4 20.4 C63 17.6 53 17.2 42 17.8 C52 19.6 60.4 21.6 66 24 C70 25.8 72.8 28.8 73.8 33 Z', A.fin, A.line, 1.3),
-    part('M73.8 64.8 C71.6 69.6 67.4 73.6 61.4 76.2 C55 79 47.6 80.6 40.6 81.6 C47.4 79.2 53.6 76.6 58.4 73.8 C62.4 71.4 64.8 67.8 65.8 62 Z', A.fin, A.line, 1.3),
-    part('M116.6 65.6 C112.6 68.4 108.4 70.8 103.6 73 C106 70.6 108 68.4 109.4 66.6 Z', A.dusky, A.line, 1.2),
-    part(finlets([68.2, 63.8, 59.4, 55.2, 51, 47, 43, 39.2, 35.4], 0), A.fin, A.line, 0.55),
-    part(finlets([62, 57.8, 53.6, 49.6, 45.6, 41.8, 38, 34.4], 1), A.fin, A.line, 0.55),
-    part(BODY, A.flank, A.line),
-    // body: the broken pale lines on the silver, the pale belly, the gold band, the dark metallic back, the keel
-    LINES,
-    shade('M14 50.6 C34 52 52 55.4 70 58.6 C86 61.2 100 61.4 114 59.8 C128 58 138 55 144 52.6 C147 51.4 151 50 155 48.8 L162 48.6 L162 80 L14 80 Z', A.belly),
-    shade('M18 50 C40 48.4 62 47.2 84 46.6 C104 46 120 45 131 43.8 C135.6 43 138.6 41.8 140.6 40.6 L140.6 30 L18 30 Z', A.gold),
-    { ...stroke('M24 48.8 C32 47.7 46 46 64 43.5 C80 41.5 96 40.6 112 40.2 C122 40 130 40.2 136 40.6', A.blue, 0.8), clip: true },
-    shade('M18 49.2 C30 47.9 46 45.6 64 42.9 C80 40.9 96 40 112 39.6 C124 39.4 134 39.6 141 40.2 C146 40.8 150.6 43 153.6 45.4 C155.4 46.8 156.6 47.8 158 48.6 L160 48.6 L160 20 L18 20 Z', A.back),
-    shade('M37 49.3 C31 48.1 25.6 48.1 21 48.8 C25.6 50 31 50.5 37 49.3 Z', A.keel),
-    // head: the softer preopercle, the long pectoral, the gill-cover edge over its base
-    stroke('M139.4 48 C136.4 51.4 135.2 55.6 135.8 59.8', A.plate, 0.7),
-    part('M119.8 46.8 C108 44.6 95 44.4 81 46.4 C90 47 99 48.2 106 49.6 C111 50.6 115.6 51.8 119.8 52 Z', A.pec, A.line, 1.2),
-    rays([120, 49.4], [[88, 46.4], [100, 47.8]], A.pecRay, 0.85, 0.6),
-    stroke('M122.6 39.8 C119.4 44.6 119.2 53 122.4 64.2', A.plate, 1.2),
-    // mouth: the cleft running back from the notch to below the front of the eye; iris ring
-    stroke('M155 48.4 C152.6 49.1 150 49.9 147.6 50.8', A.line, 1.1),
-    part('M139.1 45.2 A4.2 4.2 0 1 0 147.5 45.2 A4.2 4.2 0 1 0 139.1 45.2 Z', A.ring),
+    part('M116.6 65.6 C112.6 68.4 108.4 70.8 103.6 73 C106 70.6 108 68.4 109.4 66.6 Z', A.sailEdge, A.line, 1),
+    part(finlets([68, 63.6, 59.3, 55.1, 51, 47, 43.2, 39.6, 36.2, 33], 1), A.tip, A.line, 0.4),
+    part(finlets([62, 57.8, 53.7, 49.7, 45.8, 42, 38.4, 35, 31.8], 2), A.tip, A.line, 0.4),
+    { d: BODY, fill: A.flank },
+    // body: steel under the silver toward the tail, the white belly, the pale bars, the golden band, the back with its sheen and its electric edge
+    shade('M20 50 C36 47 52 47.6 66 50.4 C80 53.4 92 58 112 61.8 L100 70 L14 60 Z', A.steel),
+    shade('M121.4 44 C119.6 50 119.8 58 122.4 65 L136 62 C134 57 135 52 139 49 C136 46 131 45 121.4 44 Z', A.plate),
+    shade('M14 51.4 C32 52 46 55.6 62 58.2 C80 61 100 63.4 116 61.8 C128 60.4 138 57 148 51.9 L160 48 L162 80 L14 80 Z', A.belly),
+    ...BARS,
+    shade('M34 48.6 C44 47.6 52 50.2 60 49.8 C68 49.4 76 50.6 86 49.6 C96 48.6 108 49.4 118 48.4 C126 47.6 133 45.6 139 41 L130 38 L34 46 Z', A.goldLow),
+    shade('M36 48 C44 46.4 52 47.4 60 47 C70 46.6 78 47.6 88 46.6 C98 45.6 108 46.4 118 45.6 C126 45 133 43.6 140 40.6 L140.6 30 L30 30 Z', A.gold),
+    shade('M46 46 C62 42.8 80 40.8 96 40.4 C112 40 128 40.2 139 40.6 L120 34 L70 34 Z', A.blue),
+    // the eye's ring goes under the dark cap, which sits on it like a brow
+    part('M139.1 45.3 A4.2 4.2 0 1 0 147.5 45.3 A4.2 4.2 0 1 0 139.1 45.3 Z', A.ring),
+    shade('M14 52 L28 52 C34 49.4 40 47.2 48 45.4 C62 42.2 80 39.9 96 39.1 C112 38.5 128 39 139 40.3 C140.8 40.5 142 41.6 143.8 41.8 C147.6 42.2 150.6 43.6 153.4 45.7 C155.2 47 156.4 48 158 48.8 L160 20 L14 20 Z', A.back),
+    shade('M60 38.8 C76 34.8 92 33.2 108 33.4 C124 33.8 138 37 150 42.8 C138 38.6 124 36.4 108 36.2 C92 36 76 37 60 38.8 Z', A.sheen),
+    stroke('M30 47.6 C25 48.1 21.8 48.6 19.4 49 C21.8 49.4 25 49.7 30 50.1', A.back, 0.8),
+    part('M19.4 48.9 C24 47.9 30 47.6 35.4 48.5 C30 50 24 50 19.4 48.9 Z', A.keel),
+    // head: the gill cover's edge, the softer preopercle, the dark of the mouth behind the jaw
+    shade('M122.8 40 C118.4 46 118.2 56 122.4 65.4 C120.8 56 120.8 47 122.8 40 Z', A.gill),
+    stroke('M138.4 49.8 C135.4 52.2 134.2 56.4 135.2 60.6', A.steel, 0.8),
+    part('M147.8 51.6 C150.8 50.5 153.4 49.5 155.6 48.7 L153 53 L149 54.6 C148 54 147.4 52.6 147.8 51.6 Z', A.mouth),
+    stroke(`M156.2 48.5 ${GAPE}`, A.line, 0.9),
+    stroke(`M30 46.5 ${BACK}`, A.line, LINE),
+    stroke(`M143 59.7 ${BELLY}`, A.line, LINE),
   ],
-  eyes: [{ cx: 143.3, cy: 45.2, r: 3.4 }],
+  eyes: [{ cx: 143.3, cy: 45.3, r: 3.4 }],
 }

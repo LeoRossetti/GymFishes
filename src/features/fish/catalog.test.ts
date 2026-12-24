@@ -1,30 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { ALL_FISH_AVAILABLE, FISH_IDS, STARTERS, STREAK_MILESTONES, UNLOCKS, fishName, fishOf, habitatOf, unlockLabel } from './catalog'
+import {
+  ALL_FISH_AVAILABLE,
+  FISH_IDS,
+  STARTERS,
+  STREAK_MILESTONES,
+  UNLOCKS,
+  fishName,
+  fishOf,
+  habitatOf,
+  isMystery,
+  shownName,
+  unlockLabel,
+} from './catalog'
 
 describe('catalog', () => {
-  it('has eighteen fish, four of them starters, and the gate is on', () => {
-    expect(FISH_IDS).toHaveLength(18)
+  it('has twenty-one fish and a cat, four of them starters, and the gate is on', () => {
+    expect(FISH_IDS).toHaveLength(22)
     expect(STARTERS).toEqual(['guppy', 'betta', 'goldfish', 'neon'])
     expect(ALL_FISH_AVAILABLE).toBe(false)
-  })
-
-  it('orders the fourteen achievements from the quickest to the slowest', () => {
-    expect(FISH_IDS.slice(4)).toEqual([
-      'clownfish',
-      'pufferfish',
-      'tucunare',
-      'tambaqui',
-      'dourado',
-      'barracuda',
-      'mahimahi',
-      'grouper',
-      'pintado',
-      'pirarucu',
-      'tuna',
-      'whale',
-      'sailfish',
-      'shark',
-    ])
   })
 
   it('sets the four-month ladder, eased for someone who misses a day a week', () => {
@@ -33,6 +26,9 @@ describe('catalog', () => {
       betta: { kind: 'starter' },
       goldfish: { kind: 'starter' },
       neon: { kind: 'starter' },
+      corydora: { kind: 'days', days: 2, recent: true },
+      colisa: { kind: 'count', registers: 6, recent: true },
+      pleco: { kind: 'volume', ml: 4000, recent: true },
       clownfish: { kind: 'streak', days: 3 },
       pufferfish: { kind: 'mornings', before: 10, days: 5 },
       tucunare: { kind: 'streak', days: 5 },
@@ -47,15 +43,25 @@ describe('catalog', () => {
       sailfish: { kind: 'count', registers: 250 },
       shark: { kind: 'volume', ml: 150_000 },
       whale: { kind: 'days', days: 75 },
+      nina: { kind: 'days', days: 100 },
     })
+  })
+
+  it('keeps the four new ones a mystery until they are earned', () => {
+    expect(FISH_IDS.filter(isMystery)).toEqual(['corydora', 'colisa', 'pleco', 'nina'])
+    for (const id of FISH_IDS) {
+      expect(shownName(id, false), id).toBe(isMystery(id) ? '?' : fishName(id))
+      expect(shownName(id, true), id).toBe(fishName(id))
+    }
   })
 
   it('reads the streak milestones off the catalog', () => {
     expect(STREAK_MILESTONES).toEqual([3, 5, 10, 14])
   })
 
-  it('gives every fish a habitat: nine in the river, nine in the sea', () => {
-    const fresh = ['guppy', 'betta', 'goldfish', 'neon', 'tucunare', 'tambaqui', 'dourado', 'pintado', 'pirarucu']
+  it('gives every one a habitat: thirteen in the river, nine in the sea', () => {
+    const river = ['tucunare', 'tambaqui', 'dourado', 'pintado', 'pirarucu', 'corydora', 'colisa', 'pleco', 'nina']
+    const fresh = [...STARTERS, ...river]
     for (const id of FISH_IDS) expect(habitatOf(id), id).toBe(fresh.includes(id) ? 'fresh' : 'salt')
   })
 
@@ -69,6 +75,13 @@ describe('catalog', () => {
     expect(fishOf('')).toBe('guppy')
     expect(fishOf('dragon')).toBe('guppy')
     expect(fishOf('angelfish')).toBe('guppy')
+  })
+
+  it('reads the fish of a variant with a colour', () => {
+    expect(fishOf('guppy:azul')).toBe('guppy')
+    expect(fishOf('betta:roxo')).toBe('betta')
+    expect(fishOf('dolphin:azul')).toBe('grouper')
+    expect(fishOf('dragon:azul')).toBe('guppy')
   })
 
   it('names fish in pt-BR', () => {
@@ -87,6 +100,10 @@ describe('catalog', () => {
     expect(fishName('sailfish')).toBe('Agulhão-bandeira')
     expect(fishName('shark')).toBe('Tubarão')
     expect(fishName('whale')).toBe('Baleia')
+    expect(fishName('corydora')).toBe('Coridora')
+    expect(fishName('colisa')).toBe('Colisa')
+    expect(fishName('pleco')).toBe('Cascudo')
+    expect(fishName('nina')).toBe('Nina (Big Bilba) e Fred')
   })
 
   it('names every achievement in pt-BR', () => {
@@ -105,5 +122,9 @@ describe('catalog', () => {
     expect(unlockLabel(UNLOCKS.sailfish)).toBe('250 registros')
     expect(unlockLabel(UNLOCKS.shark)).toBe('150 L acumulados')
     expect(unlockLabel(UNLOCKS.whale)).toBe('75 dias com registro')
+    expect(unlockLabel(UNLOCKS.corydora)).toBe('2 dias com registro')
+    expect(unlockLabel(UNLOCKS.colisa)).toBe('6 registros')
+    expect(unlockLabel(UNLOCKS.pleco)).toBe('4 L acumulados')
+    expect(unlockLabel(UNLOCKS.nina)).toBe('100 dias com registro')
   })
 })

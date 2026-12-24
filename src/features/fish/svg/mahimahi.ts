@@ -1,120 +1,296 @@
-import { dots, part, rays, shade, stroke } from './helpers'
+import { dots, part, shade, stroke } from './helpers'
 import type { FishArt, Layer } from './types'
 
 const M = {
-  back: '#147F86',
-  green: '#A8C93A',
-  flank: '#F1CB2F',
-  belly: '#F7EDB5',
-  blue: '#2C64D2',
-  dark: '#21364A',
-  sail: '#1C9C93',
-  sailRay: '#0E5F60',
-  sailSpot: '#62B8F7',
-  fin: '#E9C030',
-  finRay: '#A8811A',
-  pec: '#D7C23A',
-  tail: '#E7BC2A',
-  tailRay: '#A07D16',
-  plate: '#A08A1E',
-  ring: '#B39424',
-  line: '#0B2B30',
+  royal: '#1D45D6',
+  azure: '#0A78BE',
+  teal: '#0AA296',
+  green: '#35C257',
+  lime: '#A5DE2B',
+  gold: '#FFD21C',
+  lemon: '#FFEB63',
+  electric: '#2B57FF',
+  ice: '#7DEBFF',
+  pearl: '#D3EEFF',
+  ink: '#10204F',
+  indigo: '#1B2AA6',
+  sail: '#2A4FF0',
+  bright: '#4B8CFF',
+  sailRay: '#141F7C',
+  amber: '#D98A08',
+  gill: '#0B6B63',
+  gape: '#3A0F2A',
+  ring: '#FFE24A',
+  soft: '#142A86',
+  line: '#0A1636',
 }
 
-/**
- * Traced from side photos of bulls (iNaturalist: flat on deck and swimming; the adult-male plate): about 3.7:1 to
- * the fork (bulls on deck measure 3.8–4, swimming ones 3.4–3.6), deepest just behind the head, the crown the
- * highest point and the steep square forehead dropping almost straight to the small mouth at its foot, the lower
- * jaw a little past the upper, the throat sloping back; the head 18% of the length, the eye 12 units behind the
- * forehead and low, just above the end of the gape; the body tapering to a narrow tail stock that runs into the fork.
- */
-const BODY =
-  'M36 47.4 C40 45.8 46 43.4 52 41.4 C62 38.2 72 35.8 82 34.2 C96 32.2 110 30.8 124 30.2 C132 29.9 139 29.7 145 29.8 ' +
-  'C150.4 30 154 31.6 156 34.8 C157.2 37 157.5 40.6 157.5 44.6 C157.5 47.8 157.3 50.6 156.8 52.4 ' +
-  'L155.2 53.4 C156.6 53.3 157.9 53.5 158.3 54.1 C158.6 54.8 157.9 55.8 156.6 56.4 C153.6 57.8 149.6 59.6 145 61 ' +
-  'C138 63 130 65 122 65.8 C110 66.6 98 65.6 88 63.6 C76 61.4 62 59.4 50 57.6 C44 56.6 39.6 55.6 36 55.2 ' +
-  'C33.6 54.8 31 53.4 29.6 52 C29.2 51.6 29.2 51.2 29.6 50.8 C31 49.4 33.6 47.8 36 47.4 Z'
-
-/** The back and belly edges, sampled from BODY: the spots and the fin rays sit on them. */
-const EDGE: readonly (readonly [number, number, number])[] = [
-  [36, 47.4, 55.2], [40, 45.8, 55.8], [45, 43.9, 56.7], [50, 42.1, 57.6], [60, 39, 59.1], [70, 36.5, 60.6], [80, 34.5, 62.2],
-  [90, 33.1, 64], [100, 32, 65.4], [110, 31.1, 66], [120, 30.4, 65.9], [128, 30.1, 65],
-]
-function edgeAt(x: number): [number, number] {
-  for (let i = 1; i < EDGE.length; i++) {
-    const a = EDGE[i - 1]!
-    const b = EDGE[i]!
-    if (x <= b[0]) {
-      const t = (x - a[0]) / (b[0] - a[0])
-      return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
-    }
-  }
-  const last = EDGE[EDGE.length - 1]!
-  return [last[1], last[2]]
-}
-
+type P = readonly [number, number]
 const r1 = (v: number) => Math.round(v * 10) / 10
-const jitter = (i: number) => {
-  const s = Math.sin(i * 12.9898) * 43758.5453
+const pt = (p: P) => `${r1(p[0])} ${r1(p[1])}`
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+const at = (a: P, b: P, t: number): P => [mix(a[0], b[0], t), mix(a[1], b[1], t)]
+const rnd = (i: number) => {
+  const s = Math.sin(i * 12.9898 + 4.1) * 43758.5453
   return s - Math.floor(s)
 }
 
-/** `n` spots scattered over a band of the body (fractions f0–f1 of the depth), one per slice so they spread evenly. */
-function spots(n: number, f0: number, f1: number, seed: number): [number, number, number][] {
-  return Array.from({ length: n }, (_, i) => {
-    const x = 42 + ((i + jitter(seed + i)) * 84) / n
-    const [top, bottom] = edgeAt(x)
-    const f = f0 + (f1 - f0) * jitter(seed + i * 3.7 + 0.5)
-    return [r1(x), r1(top + (bottom - top) * f), r1((0.42 + 0.3 * jitter(seed + i * 1.3)) * (0.75 + 0.25 * ((x - 42) / 84)))]
-  })
-}
-
-/** Fin rays: short strokes from inside the body edge out toward the fin margin, leaning back. */
-function finRays(xs: readonly number[], side: 0 | 1, reach: (x: number) => number, lean: number, color: string): Layer {
-  const out = side === 0 ? -1 : 1
-  const d = xs
-    .map((x) => `M${r1(x)} ${r1(edgeAt(x)[side] - out * 0.6)} L${r1(x - lean)} ${r1(edgeAt(x - lean)[side] + out * reach(x))}`)
-    .join(' ')
-  return { d, fill: 'none', stroke: color, strokeWidth: 0.6 }
+/** A smooth curve through the points (Catmull-Rom as cubics); `open` leaves out the leading M. */
+function through(ps: readonly P[], open = false): string {
+  let d = open ? '' : `M${pt(ps[0]!)}`
+  for (let i = 0; i + 1 < ps.length; i++) {
+    const [a, b] = [ps[i]!, ps[i + 1]!]
+    const [p, q] = [ps[i - 1] ?? a, ps[i + 2] ?? b]
+    d += ` C${pt([a[0] + (b[0] - p[0]) / 6, a[1] + (b[1] - p[1]) / 6])} ${pt([b[0] - (q[0] - a[0]) / 6, b[1] - (q[1] - a[1]) / 6])} ${pt(b)}`
+  }
+  return d
 }
 
 /**
- * Dourado-do-mar (mahi-mahi, Coryphaena hippurus), the adult bull — the blue-water sprinter. Teal back and a
- * blue-green dorsal sail from the top of the head almost to the tail, golden flanks scattered with small blue
- * and dark spots, a pale yellow belly and lower jaw; the steep square forehead, the small mouth at its foot with
- * the lower jaw just ahead, the eye low near the mouth, the long anal fin and the deeply forked yellow tail.
+ * Traced from a live bull in blue water (iNaturalist, mirrored) and checked on one laid flat with its sail held open:
+ * 3.7 deep to the fork, a hair deeper than the photo; deepest right behind a head that is taller than long; the crown
+ * turning square into an upright forehead; the mouth two thirds of the way down, slanting back to under the eye, the
+ * lower jaw a touch ahead; the back almost straight, all the taper in the belly; a thin tail stock. The jaw is cut out
+ * of the body: it is a fin of its own. The outline comes in runs, soft where a fin continues the body.
+ */
+const BACK = 'M37 44.2 C46 43.6 54 42.6 62 41.6 C76 39.8 92 38 107 36.9 C120 35.8 132 35 143.6 35'
+const BROW = 'C149.4 35 153.4 36.8 155.3 40.6 C156.8 43.8 157.2 47.6 157.1 51.4 C157.1 53.2 157.1 54.2 157.3 55.2 C157.6 56.4 157.4 57.2 156.6 57.6'
+/** Crown to lip, then back along the mouth. */
+const HEAD = `M143.6 35 ${BROW} C154 58.8 151.2 60.4 148.2 62.4`
+const CHIN = 'M156.6 57.6 C157.8 57.6 158.5 58.4 158.4 59.8 C158.2 61.8 156.6 63.4 154 64.8 C150.6 66.6 147.2 68.1 143.6 69.2'
+const BELLY = 'M143.6 69.2 C138.4 70.8 132.4 71 126 70 C112 68 99 66 86 63.8 C72 61.4 60 58.6 50 55.6 C45 54 41 52.6 37 51.8'
+/** The rear end is a hand of flames that lies over the tail: the back's colours run out along the rays. */
+const BODY = `${HEAD} L${BELLY.slice(1)} C33.4 52 30.6 53.2 27.6 55.6 C29.4 53 30.4 51.6 31.4 50.6 C29 50.4 27.4 50 25.4 49.4 C28.2 48.8 29.8 48.2 31 47.4 C28.8 46.6 26.8 45.4 24.6 43.6 C27.6 44 29.6 44.2 31.4 44.2 C29.4 43 27.6 41.4 26 39.6 C29.6 42.2 33 44 37 44.2 ${BACK.slice(BACK.indexOf('C'))} Z`
+
+const EDGE: readonly (readonly [number, number, number])[] = [[26, 43, 53], [38, 44.2, 51.8], [50, 43, 55.6], [62, 41.6, 58.8], [76, 39.8, 62], [90, 38.2, 64.5], [107, 36.9, 67.4], [126, 35.4, 70], [140, 35, 70.6], [162, 35, 70.6]]
+/** A point of the flank: x, and how far down from the back (0) to the belly (1). */
+function flank(x: number, f: number): P {
+  const i = Math.max(1, EDGE.findIndex((e) => e[0] >= x))
+  const [a, b] = [EDGE[i - 1]!, EDGE[i]!]
+  const t = (x - a[0]) / (b[0] - a[0])
+  return [x, mix(mix(a[1], b[1], t), mix(a[2], b[2], t), f)]
+}
+
+/** Everything above a flickering line at `f`: lobes of uneven width and length, so a tone never meets the next on an edge. */
+function melt(f: number, seed: number, amp: number, fill: string): Layer {
+  const ps: P[] = []
+  let x = 22
+  for (let i = 0; x < 160; i++) {
+    const down = i % 2 === 1
+    const w = 1.1 + 3.4 * rnd(seed + i * 1.7 + 9) ** 1.6
+    const reach = (down ? 1 : -1) * amp * (0.2 + 1.1 * rnd(seed + i)) * (0.75 + 0.45 * Math.sin(x * 0.19 + seed))
+    const y = flank(x, f + reach)[1]
+    ps.push([x + (down ? -0.45 : 0.35), y])
+    if (w > 2.2) ps.push([x + w * 0.55 + (down ? -0.45 : 0.35), y + (rnd(seed + i * 4.1) - 0.5) * 1.6])
+    x += w + 0.4
+  }
+  return shade(`${through([...ps, [162, flank(160, f)[1]]])} L162 0 L22 0 Z`, fill)
+}
+
+const EYE = { cx: 146.8, cy: 53.8, r: 2.9 }
+
+/** Loose blotches torn from a tone, floating in its neighbour. */
+function torn(n: number, f0: number, f1: number, seed: number, fill: string): Layer {
+  const d = Array.from({ length: n }, (_, i) => {
+    const [x, y] = flank(40 + ((i + rnd(seed + i)) * 112) / n, mix(f0, f1, rnd(seed + i * 2.3)))
+    const r = (0.5 + 0.75 * rnd(seed + i * 3.1)) * mix(0.7, 1.15, (x - 40) / 112)
+    const [lean, tall] = [rnd(seed + i * 5.3) - 0.35, 0.8 + 0.9 * rnd(seed + i * 1.9)]
+    const ring = Array.from({ length: 6 }, (_, k): P => {
+      const a = (k / 6) * Math.PI * 2
+      const w = r * (0.7 + 0.6 * rnd(seed + i * 7 + k))
+      return [x + Math.cos(a) * w - Math.sin(a) * w * lean, y + Math.sin(a) * w * tall]
+    })
+    return `${through([...ring, ring[0]!])} Z`
+  })
+  return shade(d.join(' '), fill)
+}
+
+const taken: (readonly [number, number, number])[] = []
+/** Specks: crowded behind the gill cover, thin and small toward the tail, none touching, none on the eye or the lips. */
+function specks(n: number, f0: number, f1: number, seed: number, size: number, fill: string): Layer {
+  const mine: (readonly [number, number, number])[] = []
+  for (let i = 0; i < n; i++) {
+    const t = ((i + rnd(seed + i)) / n) ** 0.7
+    const [x, y] = flank(44 + 108 * t, mix(f0, f1, rnd(seed + i * 3.7)))
+    const r = size * (0.5 + 0.7 * rnd(seed + i * 1.3)) * mix(0.6, 1.1, t)
+    if (Math.hypot(x - EYE.cx, y - EYE.cy) < 5.2 || (x > 146 && y > 56) || taken.some(([a, b, c]) => Math.hypot(x - a, y - b) < r + c + 0.35)) continue
+    const dot = [r1(x), r1(y), r1(r)] as const
+    taken.push(dot)
+    mine.push(dot)
+  }
+  return dots(mine, fill, true)
+}
+/** Tall flames of a tone licking up through the ones above it: [x, top, foot, width], leaning a little back. */
+function flames(list: readonly (readonly [number, number, number, number])[], seed: number, fill: string): Layer {
+  const d = list.map(([x, f0, f1, w], j) => {
+    const side = (s: number) => [0, 0.3, 0.6, 0.85, 1].map((t, k): P => {
+      const [cx, y] = flank(x - 1.6 + 3 * t, mix(f0, f1, t))
+      return [cx + s * w * 0.5 * Math.sin(Math.PI * t ** 0.8) * (0.78 + 0.44 * rnd(seed + j * 9 + k * 1.9 + s)), y]
+    })
+    return `${through([...side(1), ...side(-1).reverse()])} Z`
+  })
+  return shade(d.join(' '), fill)
+}
+
+type Web = { base: readonly P[]; tip: readonly P[]; bow: number }
+/** A point on a fin: `i` counts rays from the front, `t` runs from the base (0) to the edge (1). */
+function on(f: Web, i: number, t: number): P {
+  const k = Math.min(Math.floor(i), f.base.length - 2)
+  const ray = (n: number): P => {
+    const [a, b] = [f.base[n]!, f.tip[n]!]
+    const c: P = [(a[0] + b[0]) / 2 + (b[1] - a[1]) * f.bow, (a[1] + b[1]) / 2 - (b[0] - a[0]) * f.bow]
+    return at(at(a, c, t), at(c, b, t), t)
+  }
+  return at(ray(k), ray(k + 1), i - k)
+}
+const ray = (f: Web, i: number, from: number, to: number) => `M${pt(on(f, i, from))} Q${pt(on(f, i, (from + to) / 2))} ${pt(on(f, i, to))}`
+/** The fin's edge: every `step` a ray's point, the membrane dipping between. */
+function rim(f: Web, from: number, to: number, step: number, dip: number): string {
+  let d = `L${pt(on(f, from, 1))}`
+  for (let i = from; i < to - 0.01; i += step) d += ` Q${pt(on(f, i + step * 0.45, 1 - dip))} ${pt(on(f, Math.min(to, i + step), 1))}`
+  return d
+}
+
+/** The sail: from the nape, over the eye, to the tail stock; tallest a quarter of the way back. */
+const D: Web = {
+  base: [[147, 39], [139, 38], [131, 38], [121, 38.6], [109, 40], [97, 41], [85, 42.4], [73, 44], [61, 45], [51, 46], [44, 47]],
+  tip: [[143.4, 32], [137.4, 23.6], [128.6, 17.6], [116.6, 17.2], [102.2, 22.6], [87.8, 28.4], [74.4, 32.8], [62.4, 35.4], [51, 36.8], [41.6, 37.4], [34.6, 39]],
+  bow: 0.05,
+}
+const SAIL = `M147.6 39 ${rim(D, 0, 10, 0.4, 0.05)} L41 46 L60 47 L100 44 Z`
+const steps = (a: number, b: number, s: number) => Array.from({ length: Math.floor((b - a) / s + 1.01) }, (_, k) => a + k * s)
+/** A tone that fills the membranes from the edge down (or the base up), each one to its own height. */
+const membranes = (f: Web, a: number, b: number, s: number, from: number, to: (i: number) => number, fill: string): Layer => ({
+  d: steps(a, b - s, s).map((i) => {
+    const t = to(i)
+    return `M${pt(on(f, i, from))} L${pt(on(f, i, t))} Q${pt(on(f, i + s / 2, t + (t < from ? -0.06 : 0.06)))} ${pt(on(f, i + s, t))} L${pt(on(f, i + s, from))} Z`
+  }).join(' '),
+  fill,
+})
+/** The sail's own spots: short dashes along the rays, in broken rows, thinning out toward the edge. */
+const SPARKS = steps(0.7, 9.5, 0.2).flatMap((i, k) => [0.3, 0.46, 0.6, 0.73].filter((_, r) => rnd(k * 5.3 + r * 1.9) > 0.28 + r * 0.12).map((t, r) => {
+  const u = t + 0.1 * (rnd(k * 2.7 + r) - 0.5)
+  return `M${pt(on(D, i, u))} L${pt(on(D, i, u + 0.025))}`
+})).join(' ')
+
+/** Pelvic fin: swept back, the front ray the longest, the membranes dark toward the edge. */
+const V: Web = {
+  base: [[131, 69], [129.8, 69], [128.4, 69], [127, 68.8], [125.6, 68.4]],
+  tip: [[115.4, 87.4], [113.4, 84.4], [112.8, 80.8], [113.8, 77.2], [116, 73.8]],
+  bow: 0.05,
+}
+const PELVIC = `M132.4 68 Q127.6 78.4 ${pt(V.tip[0]!)} ${rim(V, 0, 4, 1, 0.05)} L124 67 Z`
+
+const OAR = 'M128 54.8 C122 51.4 114.6 49.6 106 50 C105 50.1 105 50.9 105.8 51.2 C110.8 53 114 55.4 117.4 57.8 C120.6 60 124.6 60.8 127.4 59.6 C129.4 58.6 129.8 55.8 128 54.8 Z'
+
+/** Half of the tail: the front edge of the lobe and the hind edge, tip last; rays run between them. */
+const LEAD: P[] = [[38, 44], [31, 41.8], [24.6, 36.2], [17.8, 28.4], [11, 20.4], [4, 13]]
+const HIND: P[] = [[33, 48], [22.4, 47.4], [18.2, 40.4], [13.2, 32], [8.2, 23], [4, 13]]
+const low = (p: P): P => [p[0], 96 - p[1]]
+const TAIL = `${through(LEAD)} ${through(HIND.slice(1).reverse(), true)} ${through([HIND[1]!, ...HIND.slice(1).map(low)], true)} ${through(LEAD.map(low).reverse(), true)} L40 48 Z`
+/** A ray of the lobe: `k` 0 at the front edge, 1 at the hind edge. */
+const lobe = (k: number, from: number, to: number, flip = false) => {
+  const ps = LEAD.map((p, i) => at(p, HIND[i]!, k)).slice(from, to)
+  return through(flip ? ps.map(low) : ps)
+}
+
+/**
+ * Dourado-do-mar — the mahi-mahi (Coryphaena hippurus), a bull with every light on: a royal-blue back that burns down
+ * through teal, green and lime into gold, each tone licking up into the next and torn into blotches; blue and black
+ * specks crowded behind the gills; the deep electric sail from the nape to the tail stock; blue sparks between the eye
+ * and the pale lips; the sickle fins, and the long golden fork.
  */
 export const mahimahi: FishArt = {
   body: BODY,
-  tailPivot: [34, 51.3],
+  headEnd: 131,
+  tailPivot: [36, 48],
   tail: [
-    part('M40 47.8 L36 47.4 C29 45.4 18 37.6 4.6 28.6 C9.6 35.8 16.6 44.6 26.4 51.3 C16.6 58 10 66.2 5.4 73.6 C18.6 64.8 29 57.2 36 55.2 L40 55.4 Z', M.tail, M.line),
-    rays([31, 51.3], [[8.4, 31.4], [15, 39], [15.2, 63.2], [8.8, 70.6]], M.tailRay, 0.85, 0.7),
+    part(TAIL, M.gold),
+    stroke([0.12, 0.34, 0.56, 0.78].flatMap((k, i) => [lobe(k, 0, 4 - (i % 2)), lobe(k, 0, 3 + (i % 2), true)]).join(' '), M.lime, 1.7),
+    stroke([0.23, 0.45, 0.67, 0.86].flatMap((k, i) => [lobe(k, 1, 5 - (i % 2)), lobe(k, 1, 5 - (i % 2), true)]).join(' '), M.amber, 0.6),
+    stroke(TAIL, M.line, 1.6),
+  ],
+  fins: [
+    {
+      name: 'dorsal',
+      pivot: [142, 38],
+      under: true,
+      layers: [
+        part(SAIL, M.sail),
+        membranes(D, 0.2, 10, 0.2, 0.97, (i) => 0.62 + 0.26 * rnd(i * 7.7 + 3), M.indigo),
+        membranes(D, 0.2, 10, 0.2, 0, (i) => 0.24 + 0.2 * rnd(i * 5.1 + 8), M.bright),
+        stroke(steps(0.4, 9.8, 0.2).map((i) => ray(D, i, 0.1, 0.95)).join(' '), M.sailRay, 0.4),
+        stroke(SPARKS, M.ice, 1),
+        stroke(SAIL, M.line, 1.5),
+      ],
+    },
+    {
+      name: 'ventral',
+      pivot: [128.6, 69],
+      under: true,
+      layers: [
+        part(PELVIC, M.gold),
+        membranes(V, 0, 4, 1, 0.95, (i) => 0.42 + 0.12 * rnd(i + 2), M.indigo),
+        stroke(steps(1, 3, 1).map((i) => ray(V, i, 0.1, 0.93)).join(' '), M.gold, 1),
+        stroke(PELVIC, M.line, 1.4),
+      ],
+    },
+    {
+      name: 'jaw',
+      pivot: [144.4, 66.4],
+      layers: [
+        part(`${CHIN} L143.2 68.2 L141.8 67.4 L145.4 63.6 L148 62.6 C151.1 60.5 154 58.8 156.6 57.6 Z`, M.gold),
+        { d: 'M143.6 69.2 C147.2 68.1 150.6 66.6 154 64.8 C155.4 64 156.6 63.2 157.3 62.2 C153.6 63.6 148.4 65.6 141.8 67.4 L143.2 68.2 Z', fill: M.lemon },
+        { d: 'M157.6 58.6 C158 59.4 157.4 60.2 156.2 60.4 C154.6 60.6 153.2 61 151.8 61.8 C153.2 60.2 155.2 59 157.6 58.6 Z', fill: M.pearl },
+        stroke(CHIN, M.line, 1.6),
+      ],
+    },
+    {
+      name: 'pectoral',
+      pivot: [127, 57],
+      layers: [
+        part(OAR, M.gold),
+        { d: 'M128 54.8 C122 51.4 114.6 49.6 106 50 C112.4 51.2 119.6 52.4 126.6 56.4 Z', fill: M.sail },
+        stroke('M125.6 57 C121 54.6 116.4 53 112.4 52 M125.4 58.2 C122 57 119 55.4 116 54 M125.2 59.4 C122.6 58.8 120.6 57.8 118.8 56.8', M.amber, 0.6),
+        stroke(OAR, M.line, 1.2),
+      ],
+    },
   ],
   layers: [
-    // the dorsal sail from the top of the head to the tail stock, the long anal fin, the pelvic
-    part('M148.4 33.6 C146.8 30.4 144.8 26 142.4 22.2 C141 20.2 139.2 19.2 136.6 19.2 C126 19.6 112 21.4 100 23.6 C86 26.2 72 30 60 33.6 C52 36.2 45 39.8 40.4 43.4 C38.6 44.8 37.6 46.2 37.8 47.4 L42.6 46.6 C60 42.2 90 36 120 33.4 Z', M.sail, M.line, 1.3),
-    finRays([140, 134, 128, 122, 116, 110, 104, 98, 92, 86, 80, 74, 68, 62, 56, 50, 45], 0, (x) => 2.6 + (x - 44) * 0.058, 2, M.sailRay),
-    dots([[137, 26.4, 0.6], [131, 23.7, 0.6], [125, 26.6, 0.6], [119, 24.4, 0.6], [113, 27.9, 0.55], [107, 26, 0.55], [101, 28.8, 0.55], [95, 27.8, 0.55], [89, 30.8, 0.5], [83, 30, 0.5], [77, 32.8, 0.5], [71, 32.8, 0.5], [65, 35.7, 0.45], [59, 36.2, 0.45], [53, 39.2, 0.45]], M.sailSpot),
-    part('M90 62.6 C88.8 64.8 87 67.6 84.4 69.8 C83.6 70.5 82.6 70.2 82.4 69.4 C74 67.4 62 64.8 52 62.2 C46 60.8 41.4 58.8 38.8 56.8 C38 56.2 37.8 55.6 38 55 L44 55.2 C60 57.4 76 59.6 90 62.6 Z', M.fin, M.line, 1.3),
-    finRays([86, 80, 74, 68, 62, 56, 50, 45], 1, (x) => 2.2 + (x - 44) * 0.06, 1.8, M.finRay),
-    part('M131.6 63.2 C128.8 67.6 124.4 72.2 118.8 76.4 C117.8 77.1 117 76.4 117.6 75.6 C120.6 71.6 122.6 67.4 123.6 63.8 Z', M.fin, M.line, 1.3),
-    part(BODY, M.flank, M.line),
-    // body: the pale belly and lower jaw, the yellow-green band, the teal back, the spots
-    shade('M30 56.2 C38 55.8 46 56.2 56 57 C68 57.8 80 58.4 92 58.9 C108 59.4 122 59.6 132 58.8 C138 58.2 143 56.4 148.2 54.9 C150.6 54.3 153 53.9 155.2 53.7 L160 53.7 L160 86 L30 86 Z', M.belly),
-    shade('M30 47.6 C36 48.6 44 48.8 52 48.4 C64 47.8 76 47.4 88 46.8 C104 46.2 120 45.8 134 45 C142 44.4 150 43 160 41.8 L160 0 L30 0 Z', M.green),
-    shade('M30 46 C36 46.8 44 46.4 52 45.6 C64 44.4 76 43 88 41.9 C104 40.6 120 40 134 39.2 C142 38.6 150 37 160 36 L160 0 L30 0 Z', M.back),
-    dots(spots(40, 0.18, 0.7, 3), M.blue, true),
-    dots(spots(18, 0.36, 0.76, 11), M.dark, true),
-    // head: the softer preopercle, the pectoral, the gill-cover edge over its base
-    stroke('M141.8 42.4 C139.4 47.4 139.6 54.2 142.8 58.8', M.plate, 0.7),
-    part('M129.4 50.2 C123.6 47.6 116.6 46.8 109.2 47.6 C108.4 47.8 108.6 48.6 109.4 48.6 C115.8 49.4 121.6 51.4 126.8 53.8 C128.8 54.6 130.6 51.8 129.4 50.2 Z', M.pec, M.line, 1.2),
-    rays([128.6, 52], [[111.6, 47.8], [117, 49.4]], M.finRay, 0.85, 0.6),
-    stroke('M136.6 37.4 C131.4 42.6 130.4 53.6 133.8 63', M.plate, 1.2),
-    // mouth: the cleft running back from the notch to just ahead of the eye; nostril; iris ring
-    stroke('M155.2 53.4 C152.8 53.6 150.6 53.9 148.2 54.2', M.line, 1.1),
-    dots([[150.4, 46.4, 0.6]], M.line),
-    part('M142.1 49 A3.1 3.1 0 1 0 148.3 49 A3.1 3.1 0 1 0 142.1 49 Z', M.ring),
+    // the anal fin, sickle-fronted, low to the tail stock
+    part('M91 62 C90.4 66 88 70.4 84 73 C83 73.6 82.2 72.8 82.4 71.8 C82.8 69.6 81.8 67.8 79.6 67 C66 63.6 53 59.6 39.6 52.5 L46 50 Z', M.gold, M.line, 1.3),
+    { d: 'M87.6 69 C85.8 68.6 85.4 69.8 84.2 69.2 C83.4 68.8 82.6 68.4 81.6 67.8 C82.8 69 83 70.4 82.8 71.8 C82.8 72.6 83.2 73 84 72.6 C85.4 71.6 86.6 70.4 87.6 69 Z', fill: M.electric },
+    stroke('M86.6 65 L84.8 69 M82 64.4 L80.4 66.6 M77 63.4 L75.2 65.4 M72 62.2 L70 64 M67 61 L65 62.6 M62 59.6 L60 61 M57 58 L55 59.2', M.amber, 0.6),
+    part(BODY, M.lemon),
+    melt(0.9, 62, 0.035, M.gold),
+    melt(0.73, 51, 0.09, M.lime),
+    melt(0.58, 41, 0.1, M.green),
+    melt(0.43, 31, 0.1, M.teal),
+    melt(0.27, 23, 0.09, M.azure),
+    melt(0.12, 11, 0.07, M.royal),
+    flames([[50, 0.26, 0.75, 1.8], [59, 0.3, 0.8, 2.6], [66, 0.24, 0.72, 2], [76, 0.3, 0.8, 2.8], [88, 0.22, 0.72, 2.6], [99, 0.32, 0.8, 3], [111, 0.22, 0.7, 2.8], [122, 0.3, 0.7, 2.8], [139, 0.3, 0.72, 3]], 5, M.lime),
+    flames([[46, 0.5, 0.86, 1.8], [55, 0.42, 0.86, 2.2], [63, 0.5, 0.86, 2], [71, 0.4, 0.86, 2.8], [82, 0.48, 0.86, 2.6], [93, 0.4, 0.86, 3], [106, 0.5, 0.86, 2.8], [117, 0.44, 0.86, 2.6], [136, 0.52, 0.86, 2.6]], 9, M.gold),
+    torn(24, 0.8, 0.9, 71, M.lime),
+    torn(22, 0.52, 0.6, 72, M.lime),
+    torn(22, 0.64, 0.74, 73, M.green),
+    torn(20, 0.35, 0.44, 74, M.green),
+    torn(11, 0.46, 0.56, 76, M.teal),
+    torn(20, 0.2, 0.28, 75, M.teal),
+    specks(34, 0.1, 0.42, 5, 0.42, M.ice),
+    specks(130, 0.4, 0.86, 6, 0.72, M.electric),
+    specks(60, 0.44, 0.84, 7, 0.6, M.ink),
+    // the mouth's inside, seen only when the jaw drops
+    { d: 'M148 62.2 C151.2 60.2 154 58.6 156.4 57.8 L155.4 61.4 L151 65 L147 64.8 Z', fill: M.gape },
+    // head: the gill cover's edge; the electric marks from the eye to the lip and up the brow; the pale upper jaw
+    shade('M134.8 44.6 C130.4 50.4 129.4 61 133.6 70.6 L132.2 70.8 C127.8 61 128.6 50.4 134.8 44.6 Z', M.gill),
+    shade('M150.4 51.6 C152.4 49.8 155 49 157.8 49.1 L157.8 50.6 C155 50.4 152.6 50.8 150.4 51.6 Z M151 54.4 C152.8 52.8 155.2 52 157.8 52.1 L157.8 53.5 C155.2 53.3 153 53.7 151 54.4 Z', M.electric),
+    shade('M142.6 48.8 C144.6 47 147.2 46.4 149.8 47 C147.6 47.8 145 48.4 142.6 48.8 Z M151.2 46 C152.2 44.8 153.4 44.2 155 44 C154 45.2 152.8 45.8 151.2 46 Z M145.8 43.8 C147 42.4 148.4 41.8 150 41.8 C149 43 147.6 43.6 145.8 43.8 Z', M.electric),
+    shade('M158 56 C154.6 56.4 151.2 57.8 148.2 59.6 C146.4 60.8 146.2 62.4 147.8 62.4 C151 60.6 154 59 158 57.6 Z', M.pearl),
+    stroke(BACK, M.soft, 1.2),
+    stroke(HEAD, M.line, 1.6),
+    stroke('M91 64.7 L86 63.8 C72 61.4 60 58.6 50 55.6 C46.4 54.5 43.4 53.5 41 52.9', M.amber, 1.1),
+    stroke('M143.6 69.2 C138.4 70.8 132.4 71 126 70 C112 68 99 66 90 64.5 M40.4 52.8 C39.2 52.4 38 52.1 37 51.8', M.line, 1.6),
+    part('M142.9 53.8 A3.9 3.9 0 1 0 150.7 53.8 A3.9 3.9 0 1 0 142.9 53.8 Z', M.ring),
   ],
-  eyes: [{ cx: 145.2, cy: 49, r: 2.4 }],
+  eyes: [EYE],
 }

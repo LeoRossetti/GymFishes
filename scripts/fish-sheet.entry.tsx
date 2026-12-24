@@ -1,11 +1,13 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { FISH_IDS, fishName, type FishId } from '@/features/fish/catalog'
 import { Fish } from '@/features/fish/Fish'
+import { preloadArt } from '@/features/fish/svg'
 
 const SIZES = [320, 160, 56] as const
 
 /** One row per fish: celebration, gallery and tube sizes, then the locked silhouette. */
-export function renderSheet(only: readonly string[]): string {
+export async function renderSheet(only: readonly string[]): Promise<string> {
+  await preloadArt()
   const ids = only.length ? FISH_IDS.filter((id) => only.includes(id)) : FISH_IDS
   const rows = ids
     .map((id: FishId) => {

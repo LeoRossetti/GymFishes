@@ -49,11 +49,12 @@ export const tambaqui: FishArt = {
     shade('M158 52.5 C154 53 150 53.6 146 54.5 C136 56.5 127 60 121 64 C119 72 120 82 122 90 L160 90 Z', T.cheek),
     stroke('M126 25 C116 37 116 63 127 75', T.shade, 1.2),
     stroke('M148 55 C145 60 140 65 133 70', T.shade, 0.7),
-    part('M124 62 C116 64 110 70 108 76 C114 75 120 70 126 65 Z', T.fin, T.line, 0.8),
     // mouth: the cleft running back from the notch (upper lip stays olive, lower lip is the pale jaw); nostril; golden iris ring under the eye
     stroke('M152.5 52.5 C151 53 149.5 53.3 147.5 53.5', T.line, 1.2),
     dots([[149, 43, 0.9]], T.line),
     part('M138.8 47 A5.2 5.2 0 1 0 149.2 47 A5.2 5.2 0 1 0 138.8 47 Z', T.gold),
   ],
+  fins: [{ name: 'pectoral', pivot: [125, 63.5], layers: [part('M124 62 C116 64 110 70 108 76 C114 75 120 70 126 65 Z', T.fin, T.line, 0.8)] }],
   eyes: [{ cx: 144, cy: 47, r: 4.2 }],
+  headEnd: 116,
 }

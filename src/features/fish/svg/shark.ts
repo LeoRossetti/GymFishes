@@ -56,14 +56,15 @@ export const shark: FishArt = {
     shade('M0 0 L147 0 L147 45.6 C144 44.8 140 44.2 134 43 C120 40.2 106 39.2 92 39.6 C76 40.4 60 43.8 46 47.6 C36 50 28 51 18 51.6 L0 51.6 Z', G.back),
     shade(BELLY, G.belly),
     shade('M44 53 C36 52.4 30 52.2 24.4 52.5 C30 52.9 36 53.3 44 53 Z', G.slit),
-    // head: the five gill slits, the sickle pectoral over their lower ends
+    // head: the five gill slits, their lower ends under the sickle pectoral
     { ...stroke(GILLS, G.slit, 0.9), clip: true },
-    part('M107.6 60 C105.4 66.4 95 72.6 78.4 74.6 C86 72.4 92.4 68.4 96.6 62.8 C100 60.6 104.4 59.4 107.6 60 Z', G.fin, G.line),
     // mouth, teeth, nostril slit, the dark eye ring
     part(MOUTH, G.line),
     { d: TEETH, fill: G.tooth },
     stroke('M150 54.7 L151.1 54.3', G.line, 1.1),
     part('M142.1 51 A2.3 2.3 0 1 0 146.7 51 A2.3 2.3 0 1 0 142.1 51 Z', G.ring),
   ],
+  fins: [{ name: 'pectoral', pivot: [106, 60.5], layers: [part('M107.6 60 C105.4 66.4 95 72.6 78.4 74.6 C86 72.4 92.4 68.4 96.6 62.8 C100 60.6 104.4 59.4 107.6 60 Z', G.fin, G.line)] }],
   eyes: [{ cx: 144.4, cy: 51, r: 1.7 }],
+  headEnd: 105,
 }

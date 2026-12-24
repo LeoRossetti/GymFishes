@@ -1,115 +1,225 @@
-import { part, shade, stroke } from './helpers'
-import type { FishArt } from './types'
+import { dots, part, shade, stroke } from './helpers'
+import type { Colour, FishArt, Layer } from './types'
 
-const K = {
-  white: '#FAF5F2',
-  belly: '#F2E9E5',
-  red: '#F2481E',
-  plate: '#B8310F',
-  socket: '#FF7448',
-  fin: '#FAF5F2',
-  farFin: '#ECD7D0',
-  glow: '#FF9C7A',
-  finRay: '#E35A3C',
-  ring: '#F2BE4A',
-  line: '#4A1408',
+type Palette = {
+  /** Flank and cheek. */
+  base: string
+  /** The coloured patches, and the same colour in the shade under the eye's dome. */
+  patch: string
+  patchDeep: string
+  /** Fins: the sheet, the far side's sheet, the rays, the colour at the root and the rays over it. */
+  fin: string
+  finFar: string
+  ray: string
+  root: string
+  rootRay: string
+  /** A breath darker than whatever it lies on: the back, the scale marks. */
+  tone: string
+  /** The shade (or, on the black one, the bronze) under the belly. */
+  belly: string
+  gill: string
+  iris: string
+  lip: string
+  gape: string
+  line: string
+  /** Freckles, only on the calico. */
+  freckle?: string
 }
 
+const RED_WHITE: Palette = {
+  base: '#F5EBDD', patch: '#E1421F', patchDeep: '#C23314',
+  fin: '#F5EBDD', finFar: '#DECDBB', ray: '#D9C4B0', root: '#E1421F', rootRay: '#BC3113',
+  tone: 'rgba(120,45,10,0.13)', belly: 'rgba(120,45,10,0.13)', gill: '#A32A10', iris: '#F5B63C', lip: '#EDB299', gape: '#4A120B', line: '#2B0F0A',
+}
+const ORANGE: Palette = {
+  base: '#F39A32', patch: '#EF8A26', patchDeep: '#CE6614',
+  fin: '#F5A53F', finFar: '#D98229', ray: '#DE8728', root: '#EF8A26', rootRay: '#CD6715',
+  tone: 'rgba(150,45,0,0.17)', belly: 'rgba(255,205,110,0.4)', gill: '#B4500E', iris: '#FFDD85', lip: '#FFC583', gape: '#4A1A08', line: '#2B1307',
+}
+const BLACK: Palette = {
+  base: '#473F44', patch: '#413A41', patchDeep: '#2A252A',
+  fin: '#574C4E', finFar: '#3B3438', ray: '#9A7E5E', root: '#413A41', rootRay: '#5C4C44',
+  tone: 'rgba(8,4,8,0.25)', belly: '#93703F', gill: '#1E1A1E', iris: '#F0913A', lip: '#93703F', gape: '#1C0B0A', line: '#0F0C0F',
+}
+const CALICO: Palette = {
+  base: '#C6D0D8', patch: '#E98236', patchDeep: '#C9651F',
+  fin: '#DCE1E4', finFar: '#B4BFC8', ray: '#B7C2CB', root: '#C6D0D8', rootRay: '#9FADB9',
+  tone: 'rgba(40,50,80,0.13)', belly: 'rgba(40,50,80,0.13)', gill: '#8A4A24', iris: '#F5C65A', lip: '#EDB08A', gape: '#3A1512', line: '#1D1A24', freckle: '#33313D',
+}
+
+type P = readonly [number, number]
+/** A fin ray: a cubic from the joint to the hem. */
+type Ray = readonly [P, P, P, P]
+/** A fin hung on a few guide rays; `n` rays are drawn, `root` is how far out the colour of its root reaches,
+ *  `open` how far out its two sides start to carry an outline. */
+type Fan = { guides: readonly Ray[]; n: number; root: number; open?: readonly [number, number] }
+
+const r1 = (v: number) => Math.round(v * 10) / 10
+const pt = (p: P) => `${r1(p[0])} ${r1(p[1])}`
+const at = (a: P, b: P, t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+const steps = (n: number, from = 0, to = 1) => Array.from({ length: n + 1 }, (_, i) => from + ((to - from) * i) / n)
+const run = (r: Ray) => `C${pt(r[1])} ${pt(r[2])} ${pt(r[3])}`
+/** The first `t` of a ray. */
+function upTo([a, b, c, d]: Ray, t: number): Ray {
+  const [ab, bc, cd] = [at(a, b, t), at(b, c, t), at(c, d, t)]
+  const [abc, bcd] = [at(ab, bc, t), at(bc, cd, t)]
+  return [a, ab, abc, at(abc, bcd, t)]
+}
+const back = ([a, b, c, d]: Ray): Ray => [d, c, b, a]
+/** The stretch of a ray between two points of the way. */
+const cut = (r: Ray, from: number, to: number): Ray => back(upTo(back(upTo(r, to)), 1 - from / to))
+/** A smooth run through the points; the first is where the pen already is. `loop` closes it on itself. */
+const through = (ps: readonly P[], loop = false) => {
+  const get = (i: number) => (loop ? ps[(i + ps.length) % ps.length]! : ps[Math.min(ps.length - 1, Math.max(0, i))]!)
+  return steps(ps.length - (loop ? 1 : 2), 0, ps.length - (loop ? 1 : 2)).map((i) => {
+    const [a, b, c, d] = [get(i - 1), get(i), get(i + 1), get(i + 2)]
+    return run([b, [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6], [c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6], c])
+  }).join(' ')
+}
+const blob = (ps: readonly P[]) => `M${pt(ps[0]!)} ${through(ps, true)} Z`
+
+/** The ray at `u` (0..1) across the fin, gliding from guide to guide. */
+function ray({ guides: g }: Fan, u: number): Ray {
+  const i = Math.min(g.length - 2, Math.floor(u * (g.length - 1)))
+  const t = u * (g.length - 1) - i
+  const [a, b, c, d] = [g[i - 1] ?? g[i]!, g[i]!, g[i + 1]!, g[i + 2] ?? g[i + 1]!]
+  const w = [-t / 2 + t * t - (t * t * t) / 2, 1 - 2.5 * t * t + 1.5 * t * t * t, t / 2 + 2 * t * t - 1.5 * t * t * t, (t * t * t - t * t) / 2] as const
+  const p = (j: 0 | 1 | 2 | 3): P => [0, 1].map((k) => a[j][k]! * w[0] + b[j][k]! * w[1] + c[j][k]! * w[2] + d[j][k]! * w[3]) as unknown as P
+  return [p(0), p(1), p(2), p(3)]
+}
+/** The hem: soft, a shallow dip every other ray, the two corners rounded. */
+const hem = (f: Fan) => {
+  const tip = (u: number, t: number) => upTo(ray(f, u), t)[3]
+  return [tip(0, 0.91), tip(0.02, 0.952), tip(0.055, 0.98), ...steps(f.n).slice(1, -1).map((u, i) => tip(u, i % 2 ? 0.988 : 1)), tip(0.945, 0.98), tip(0.98, 0.952), tip(1, 0.91)]
+}
+const outline = (f: Fan, [a, z]: readonly [number, number] = [0.001, 0.001]) => {
+  const [first, last] = [cut(ray(f, 0), a, 0.91), cut(ray(f, 1), z, 0.91)]
+  return `M${pt(first[0])} ${run(first)} ${through(hem(f))} ${run(back(last))}`
+}
+/** The colour at the root: one clear shape with a soft, uneven border. */
+const rooted = (f: Fan) => {
+  const edge = steps(4).map((u, i) => upTo(ray(f, u), f.root * [1, 1.14, 1, 1.16, 1][i]!)[3])
+  return `M${pt(ray(f, 0)[0])} ${run(upTo(ray(f, 0), f.root))} ${through(edge)} ${run(back(upTo(ray(f, 1), f.root)))} Z`
+}
+const rayLines = (f: Fan, from: number, to: number) =>
+  steps(f.n).slice(1, -1).map((u) => cut(ray(f, u), from, to)).map((r) => `M${pt(r[0])} ${run(r)}`).join(' ')
+/** The calico's dashes along a few rays. */
+const streaks = (f: Fan) =>
+  [[0.14, 0.56, 0.2], [0.3, 0.74, 0.08], [0.46, 0.46, 0.14], [0.64, 0.7, 0.18], [0.84, 0.5, 0.1]].map(([u, t, l]) => cut(ray(f, u!), t!, t! + l!)).map((r) => `M${pt(r[0])} ${run(r)}`).join(' ')
+function fin(f: Fan, K: Palette, { far = false, width = 1.6 } = {}): Layer[] {
+  return [
+    part(`${outline(f)} Z`, far ? K.finFar : K.fin),
+    stroke(rayLines(f, 0.2, 0.9), K.ray, 0.7),
+    part(rooted(f), K.root, K.root, 0.6),
+    stroke(rayLines(f, 0.12, f.root * 0.92), K.rootRay, 0.7),
+    ...(K.freckle && !far ? [stroke(streaks(f), K.freckle, 1.2)] : []),
+    stroke(outline(f, f.open), K.line, width),
+  ]
+}
+
+const TAIL_UP: Fan = { guides: [
+  [[70, 39.6], [57, 27.4], [38, 23.4], [19, 33]], [[70, 43], [58, 35], [36, 33], [12, 45]], [[70, 45], [59, 42], [40, 44], [18.6, 57]], [[70, 47], [61, 47], [52, 50], [42, 56]],
+], n: 10, root: 0.36, open: [0.001, 0.42] }
+const TAIL_LOW: Fan = { guides: [
+  [[70, 45], [62, 46], [52, 50], [42, 56]], [[70, 48], [61, 53], [43, 59], [30, 70]], [[71, 50], [66, 60], [54, 73], [39.6, 83.4]], [[72, 52], [72, 64], [67, 77], [59, 84]],
+], n: 10, root: 0.36, open: [0.42, 0.001] }
+const FAR_UP: Fan = { guides: [[[70.6, 37.4], [59, 23], [43, 16], [28, 21]], [[70, 42], [59, 29], [40, 24], [21, 30]], [[70, 44], [59, 36], [42, 32], [21, 40]]], n: 6, root: 0.3 }
+const FAR_LOW: Fan = { guides: [[[71, 48], [69, 60], [62, 76], [53, 86]], [[72, 50], [74, 63], [70, 77], [63, 86]], [[73, 51], [78, 63], [76, 73], [71, 81]]], n: 6, root: 0.3 }
+const DORSAL: Fan = { guides: [
+  [[105, 22], [102, 13], [96, 6], [87, 3.6]], [[96, 22], [90, 14], [82, 9], [73, 9]], [[87, 25], [81, 19], [74, 16], [67, 17]], [[76, 33], [72, 28], [69, 26], [66, 26]],
+], n: 10, root: 0.5 }
+/** Skin under the dorsal's joint, hidden in the body at rest: no gap opens when the fin stands up. */
+const DORSAL_ROOT = 'M105 22 L96 22 L87 25 L76 33 L84 48 L102 46 Z'
+const ANAL: Fan = { guides: [[[88, 76], [88, 83], [84, 89], [78, 93]], [[83, 74], [82, 81], [78, 85], [72, 88]], [[79, 71], [78, 76], [75, 79], [71, 81]]], n: 6, root: 0.4 }
+const VENTRAL: Fan = { guides: [[[104, 74], [106, 87], [101, 95], [93, 98]], [[99.6, 74], [100, 86], [93, 92], [87, 93]], [[95, 74], [95, 83], [91, 87], [87, 87.4]]], n: 6, root: 0.52 }
+const FAR_VENTRAL: Fan = { guides: [[[112, 72], [115, 85], [111, 93], [104, 96]], [[108, 73], [109, 85], [105, 91], [98, 93]], [[104, 74], [104, 84], [101, 88], [97, 90]]], n: 5, root: 0.54 }
+const PECTORAL: Fan = { guides: [[[111, 61], [105, 58], [97, 58], [91, 62]], [[111.6, 63], [105, 64], [98, 67], [93, 72]], [[111.6, 65], [108, 69], [104, 73], [100, 76]]], n: 7, root: 0.42 }
+
+/** The outline in runs, from the top of the back round by the snout and the belly to the tail stock. */
+const HEAD = 'C108 20 117.4 22.6 125 27.2 C132 31.4 138 35.8 141.8 40 C144.6 40.6 146.4 42.6 146.4 45 C146.4 46.4 145.4 47.2 144.2 47.4'
+const JAW = 'C146.2 47.8 147 49.6 146.4 51.6 C145.4 54.6 143 57 139.6 59.4'
+const BELLY = 'C133 65.4 124.6 72.4 116.4 76.6 C107.6 81 97 81.8 88.4 78 C79.6 74 73.4 66.6 69.4 57.4'
+const BACK = 'C76.4 28.4 85.6 20 99 20'
+/** Traced from a live telescope in side view: an egg, 0.73 as deep as long, roundest under the pelvic fins; a short blunt face and a small mouth. */
+const BODY = `M99 20 ${HEAD} ${JAW} ${BELLY} C67.4 54 66.4 51 66.4 47.6 C66.4 44.4 67.4 41 69.4 37.6 ${BACK} Z`
+
+/** The saddle, the head's cap with the gill cover: big calm patches. */
+const SADDLE: P[] = [[102, 14], [104, 22], [101.6, 28.6], [97, 32.4], [96.6, 38], [98.4, 43.4], [95.4, 48.6], [90.6, 50.4], [89.4, 55.4], [86, 60], [80.8, 60.4], [77.4, 65], [72, 70], [60, 62], [58, 40], [72, 20]]
+const CAP: P[] = [[113, 16], [113.8, 26], [110.8, 33], [107.4, 41], [107.6, 49.6], [110.4, 56.4], [114.8, 60], [119.4, 58.6], [120.4, 53], [123, 47], [130, 44], [135, 42.4], [138, 38.4], [146, 34], [138, 20], [124, 12]]
+const BACK_TONE = 'M62 30 L62 42 C70 38.6 78 32.6 87 29.4 C96 26.4 105 26.2 113 28.2 C121 30.2 128 33.6 133.4 38 L144 38 L132 10 L82 10 Z'
+const BELLY_TONE = 'M141 58.4 C133 63.4 123 70.4 110 72.4 C98 74 85 70.4 76 61 L72 84 L122 90 L144 62 Z'
+
+/** Scale marks, on the flank only. */
+const SCALES = steps(12).flatMap((_, row) => steps(12).flatMap((__, i) => {
+  const [x, y] = [74 + i * 4 + (row % 2) * 2, 31 + row * 3.1]
+  return ((x - 89) / 16.5) ** 2 + ((y - 49) / 19) ** 2 < 1 ? [`M${r1(x)} ${r1(y - 1.35)}a1.35 1.35 0 0 0 0 2.7`] : []
+})).join(' ')
+
+/** The calico's blotches: x, y and size. */
+const FRECKLES = [
+  [78, 40, 1.5], [83, 34.4, 1], [86.6, 43, 2], [91, 28.4, 1.6], [93, 37, 1], [78.4, 50, 1], [84, 54, 1.6], [96.4, 56, 1.4], [101, 46.6, 1.7], [92.4, 64.6, 1.1], [104, 30, 1.2],
+  [112, 27, 1.5], [120, 28.6, 0.9], [113.4, 41, 1.2], [111.6, 52.6, 1], [133.4, 58, 1.2], [123.6, 62.6, 0.9], [105, 71, 1.2],
+].map(([x, y, r], i) => blob(steps(5).map((_, k): P => {
+  const [a, q] = [(k * Math.PI) / 3 + i, r! * (1.1 + 0.26 * Math.sin(i * 2.1 + k * 1.9))]
+  return [x! + Math.cos(a) * q * 1.25, y! + Math.sin(a) * q]
+}))).join(' ')
+
+const disc = (x: number, y: number, r: number) => `M${r1(x - r)} ${y} A${r} ${r} 0 1 0 ${r1(x + r)} ${y} A${r} ${r} 0 1 0 ${r1(x - r)} ${y} Z`
+/** The near eye's dome, back to front: skin, its shade, the outline, the iris; `eyes` sits on top. */
+const dome = (K: Palette): Layer[] => [
+  part(disc(125.6, 43.4, 10), K.patch),
+  { d: 'M116 46.4 A10 10 0 0 0 135.2 46.4 A11.8 11.8 0 0 1 116 46.4 Z', fill: K.patchDeep },
+  stroke(disc(125.6, 43.4, 10), K.line, 1.3),
+  part(disc(126.8, 43.2, 7), K.iris),
+]
+
 /**
- * Traced from side views of red-and-white telescopes and fancy goldfish (and the demekin plates): the body an egg
- * about 0.7 as deep as it is long from snout to tail base, the back rising from the short, blunt head to a gentle
- * hump at the dorsal's origin, the belly round and lowest under the pelvic fins, the tail stock short and narrow
- * enough to show the egg. The mouth is small at the front of the snout: the upper lip over the lower, the notch
- * where they meet.
+ * Kinguio — the telescope goldfish (kinguio telescópio) with a fantail: an egg of a body, big calm patches, an eye out
+ * on its dome and a soft double tail, two lobes near and a hint of the far pair behind.
  */
-const EDGE =
-  'M82.6 33.6 C85.4 30.9 84.9 31 88 28.6 C92 25.5 91.5 25.6 96 23.4 C100.5 21.2 100.1 21.5 105 20.2 C109.1 19.1 108.7 19.2 113 19 ' +
-  'C117.2 18.8 116.8 18.7 121 19.4 C125.3 20.2 124.9 20.2 129 21.8 C132.9 23.3 132.4 23.3 136 25.4 C139.3 27.3 138.9 27 142 29.2 ' +
-  'C145 31.3 144.8 30.9 147.4 33.4 C149.9 35.7 149.6 35.5 151.6 38.2 C153.5 40.8 153.3 40.5 154.6 43.4 C155.7 45.9 155.8 45.7 156.2 48.4 ' +
-  'C156.5 49.4 156.2 50.2 155.6 50.5 L154.8 50.7 C155.6 51 155.8 51.7 155.6 52.4 ' +
-  'C155 53.9 155.2 53.9 154.2 55.2 C152.4 57.7 152.7 57.6 150.4 59.6 C147.5 62.2 147.8 61.9 144.4 63.8 C140.1 66.2 140.6 66 136 67.8 ' +
-  'C131.4 69.7 131.9 69.6 127 70.8 C121.3 72.2 121.9 72.2 116 72.6 C109.7 73 110.3 73.4 104 72.4 C99 71.6 99.4 71.7 95 69.4 ' +
-  'C91.2 67.4 91.7 67.4 88.6 64.4 C85.2 61 85.6 61.3 82.8 57.4'
-
-/** The silhouette and clip: the outline closed by the round end of the tail stock, which carries no outline so the stock flows into the tail. */
-const BODY = `${EDGE} C80.8 54 80 49 80 45.5 C80 41.5 80.8 37 82.6 33.6 Z`
-
-/** The red: the head above the cheek, over the nape and a saddle down the flank in two lobes; the rear and the belly white. */
-const RED =
-  'M162 50.2 L154.8 50.7 C152 52.4 149 53.2 145.4 53 C141.4 52.8 137.2 52.4 133.8 53.2 C130.6 54 128.4 57.4 125.4 59.8 ' +
-  'C122.6 62 119.4 62 117.8 59.4 C116.4 57 114.8 54 112 53.8 C109 53.6 108 56.6 105 56.6 C102.4 56.6 101.4 54 100.6 51.4 ' +
-  'C99.4 47.4 97.6 43 95.4 39 C93.4 35.4 91.4 31.6 89.6 27.6 L89.6 0 L162 0 Z'
-
-/**
- * The double tail, white and see-through with red rays: a long upper lobe, a rounded fork and the broad lower lobe
- * hanging down and back. The far half lies behind the near one, its lower lobe drooping further (the same lobe
- * turned 9° down), so its end shows under the near lobe.
- */
-const NEAR_TAIL =
-  'M88 34.6 L82.6 33.6 C76 31 67 27.4 57 24.6 C45 21.4 32 20.6 21 22.4 C15 23.4 10.4 25.4 8.6 28 C7.4 29.8 8.6 31.4 11.6 32 ' +
-  'C20 33.8 31 36 40 38.6 C44.6 39.9 48.6 41.2 51.4 43 C49.6 48 46.6 53.4 42.6 58.4 C37 65.6 30.4 72 23.4 77.4 ' +
-  'C20.6 79.6 18.6 81.2 18.6 82.4 C18.6 83.6 20.8 83.8 23.8 83 C33.6 80.4 45 76 56.6 70.8 C66.4 66.6 75 61.8 82.8 57.4 L88 57.2 Z'
-const FAR_LOBE =
-  'M90.4 41.8 L54.3 47.5 C53.3 52.7 51.2 58.5 48 64.1 C43.6 72.1 38.1 79.4 32 85.9 C29.6 88.5 27.9 90.4 28.1 91.6 C28.2 92.7 30.4 92.6 33.3 91.3 ' +
-  'C42.6 87.2 53.1 81.1 63.8 74.2 C72.8 68.5 80.5 62.4 87.5 56.8 L92.7 55.8 Z'
-
-/**
- * The tail's rays: along the upper lobe toward its tip, fanning down the lower lobe; they start a little way out from
- * the base, so the tail stock stays clean.
- */
-const TAIL_RAYS =
-  'M72 34.6 L15.6 25.8 M72 37.8 L19 31.2 M72 41.2 L34 37 M73.4 45.4 L49.2 47 M73.4 47.4 L45 56.6 M73.6 49.2 L38 65.2 ' +
-  'M74 50.6 L30.6 72.6 M74.4 51.8 L24.4 79 M75 53 L35 77.2'
-
-/** The dorsal and the pelvic fin, each red at the base and white beyond. */
-const DORSAL = 'M117.4 21.8 L115 19.2 C112.6 13 107.6 7.4 101 4 C93 3 84.6 5.2 78.6 10 C81.6 15 84.6 21.4 88 28.4 L91 30.4 Z'
-const DORSAL_IN =
-  'M117.4 21.8 L115 19.2 C113.8 16 112.6 13.6 111 11.4 C108 12.4 106.4 9.8 104.4 11.2 C102.4 12.6 100.6 10.4 98.2 12 ' +
-  'C96 13.4 94.2 11.6 91.8 13.4 C89.6 15 87.6 13.8 85.6 15.8 C84.4 17 83.4 17 82.4 16.6 C84.4 20.6 86.2 24.6 88 28.4 L91 30.4 Z'
-const PELVIC = 'M111 71.8 C109.2 78.6 104.8 86.4 97.8 92.4 C96.4 93.4 95 92.8 95.2 91.2 C95.4 85.4 96.4 79 99 72.6 Z'
-const PELVIC_IN = 'M111 71.8 C110.4 74.6 109.4 77.4 108 80 C105.6 80.4 104.4 78.6 102.6 80 C100.8 81.4 99 80.2 97 81.4 C97.4 78.4 98 75.4 99 72.6 Z'
-
-/**
- * Kinguio — the red-and-white telescope goldfish (demekin), the big-eyed fancy goldfish: the eyes stand out from the
- * head on short cones, so from the side each is a big disc in a raised red cup. A white body with a red head and a
- * red saddle down the flank; the tall dorsal, the long double tail, long pelvic fins, the double
- * anal fin (its front showing under the tail stock), a white fan of a pectoral. Small mouth at the tip, no barbels.
- */
-export const goldfish: FishArt = {
+const make = (K: Palette): FishArt => ({
   body: BODY,
-  tailPivot: [80, 46],
-  tail: [
-    part(FAR_LOBE, K.farFin, K.line),
-    part('M95 64 C91.6 69.4 87.4 74.4 82.4 78.4 C81 79.4 79.8 78.8 80 77.4 C80.8 73.6 83 69.2 86.8 61.6 Z', K.farFin, K.line, 1.2),
-    part(NEAR_TAIL, K.fin),
-    stroke(TAIL_RAYS, K.finRay, 0.6),
-    stroke(NEAR_TAIL, K.line, 1.6),
+  headEnd: 108,
+  tailPivot: [68, 47],
+  tail: [...fin(FAR_UP, K, { far: true }), ...fin(FAR_LOW, K, { far: true }), ...fin(TAIL_LOW, K), ...fin(TAIL_UP, K)],
+  fins: [
+    { name: 'dorsal', pivot: [104, 22], under: true, layers: [{ d: DORSAL_ROOT, fill: K.root }, ...fin(DORSAL, K)] },
+    { name: 'ventral', pivot: [109, 77], under: true, layers: fin(FAR_VENTRAL, K, { far: true }) },
+    { name: 'ventral', pivot: [100, 79], under: true, layers: fin(VENTRAL, K) },
+    { name: 'pectoral', pivot: [111, 63], layers: fin(PECTORAL, K, { width: 1.4 }) },
+    {
+      name: 'jaw',
+      pivot: [139.6, 57],
+      layers: [part(`M139 49.4 L144.2 47.8 ${JAW} C138.4 57.6 138.4 52 139 49.4 Z`, K.base), stroke(`M144.2 47.4 ${JAW}`, K.line, 1.7)],
+    },
   ],
   layers: [
-    // dorsal (tall, leaning back over the tail stock), the two long pelvic fins
-    part(DORSAL, K.fin),
-    part(DORSAL_IN, K.red),
-    stroke('M113.4 18.6 L101.4 5.6 M108.6 18.6 L94.6 4.4 M103.6 19.4 L88.4 5.6 M98.6 20.8 L83 8.2 M93.8 23.4 L80.6 11', K.finRay, 0.6),
-    stroke(DORSAL, K.line, 1.6),
-    part('M106 71 C104.6 77.6 100.4 85 93.8 90.6 C92.4 91.6 91 91 91.2 89.4 C91.4 83.8 92.4 77.6 94.6 71.8 Z', K.farFin, K.line, 1.2),
-    part(PELVIC, K.fin),
-    part(PELVIC_IN, K.red),
-    stroke('M106.4 74 L97.4 90.6 M103.4 74.2 L96.2 88', K.finRay, 0.6),
-    stroke(PELVIC, K.line, 1.6),
-    part(BODY, K.white),
-    stroke(EDGE, K.line, 1.6),
-    // body: the shade along the belly, the red head and saddle
-    shade('M156 56 C150 59.4 144 62.6 137.6 65.4 C128 69.4 118 71.4 106 71.2 C98 70.8 92 67.6 87.6 63 L84 70 L84 100 L160 100 Z', K.belly),
-    shade(RED, K.red),
-    // head: the gill-cover arc, the white fan of the pectoral just behind it
-    stroke('M134.4 25.8 C129.8 33.6 129 46 131.6 57', K.plate, 1.2),
-    part('M131.4 55.6 C126.8 52.6 121 51.8 116.8 53.4 C114.8 54.2 114.2 57 114.8 59.4 C115.6 62.8 117.8 65.4 120.8 66.2 C124 67 127.8 63.8 130.6 60.6 C132 59.2 132.4 56.4 131.4 55.6 Z', K.fin, K.line, 1),
-    stroke('M130.6 56.6 L117.4 54 M130.4 57.4 L116 58.4 M130.6 58.4 L117.6 63 M130.8 59.2 L121.4 65.4', K.finRay, 0.55),
-    // mouth: the short cleft back from the notch; the eye cup standing out of the forehead, its lit rim, the gold iris ring
-    stroke('M154.8 50.7 C154 51 153.2 51.3 152.4 51.4', K.line, 1),
-    part('M140.4 43.2 A7.2 7.2 0 1 0 154.8 43.2 A7.2 7.2 0 1 0 140.4 43.2 Z', K.socket, K.line, 1.2),
-    stroke('M141.4 40.9 A6.6 6.6 0 0 1 152.7 39.0', K.glow, 1),
-    part('M141.6 43.2 A6 6 0 1 0 153.6 43.2 A6 6 0 1 0 141.6 43.2 Z', K.ring),
+    ...fin(ANAL, K),
+    part(BODY, K.base),
+    shade(blob(SADDLE), K.patch),
+    shade(blob(CAP), K.patch),
+    shade(BACK_TONE, K.tone),
+    shade(BELLY_TONE, K.belly),
+    ...(K.freckle ? [shade(FRECKLES, K.freckle)] : []),
+    { ...stroke(SCALES, K.tone, 0.7), clip: true },
+    stroke('M69.4 57.4 C67.4 54 66.4 51 66.4 47.6 C66.4 44.4 67.4 41 69.4 37.6', K.patch),
+    stroke('M110.4 34 C104.8 43 105 55.4 111 64.4', K.gill, 1.3),
+    shade('M140 48.2 C140.6 46 142.4 44.4 145.4 43.8 L150 45 L144.2 47.4 Z', K.lip),
+    stroke(`M99 20 ${HEAD} ${JAW} ${BELLY} M68.4 39.2 L69.4 37.6 ${BACK}`, K.line, 1.7),
+    part('M140.4 48.6 C141.6 48.4 143 48 144.2 47.4 C144.8 50 143.6 53 140.6 53.6 Z', K.gape),
+    stroke('M144.2 47.4 C143 48.1 141.6 48.6 139.8 48.6', K.line, 1.2),
+    ...dome(K),
+    dots([[140.6, 42.6, 0.7]], K.line),
   ],
-  eyes: [{ cx: 147.6, cy: 43.2, r: 4.9 }],
-}
+  eyes: [{ cx: 127, cy: 43.2, r: 5.7 }],
+})
+
+export const goldfish = make(RED_WHITE)
+
+/** The first is the default. */
+export const goldfishColours: readonly Colour[] = [
+  { id: 'vermelho', name: 'Vermelho e branco', art: () => make(RED_WHITE) },
+  { id: 'laranja', name: 'Laranja', art: () => make(ORANGE) },
+  { id: 'preto', name: 'Telescópio preto', art: () => make(BLACK) },
+  { id: 'calico', name: 'Cálico', art: () => make(CALICO) },
+]

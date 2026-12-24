@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { addDays, dayKey } from '@/lib/dates'
-import { FISH_IDS, type Unlock } from './catalog'
+import { FISH_IDS, SINCE, UNLOCKS, isMystery, type Unlock } from './catalog'
 import { regularUser, regularUserFacts, regularUserMl } from './regularUser.fixture'
-import { availableFish, meets, unlockFacts, unlockProgress, unlockedFish, type UnlockEntry } from './unlocks'
+import { availableFish, meets, nextFish, unlockFacts, unlockProgress, unlockedFish, type UnlockEntry } from './unlocks'
 
 const STARTERS = ['guppy', 'betta', 'goldfish', 'neon']
 
@@ -89,6 +89,30 @@ describe('unlockedFish', () => {
     expect(unlockedFish(days(75), 'a').has('whale')).toBe(true)
   })
 
+  it('unlocks the coridora at 2 days with a register, the colisa at 6 registers and the cascudo at 4 L', () => {
+    const nextDay = addDays(SINCE, 1)
+    expect(unlockedFish(run(1, SINCE), 'a').has('corydora')).toBe(false)
+    expect(unlockedFish(run(2, SINCE), 'a').has('corydora')).toBe(true)
+    const glasses = (n: number) => Array.from({ length: n }, () => e('a', 100, SINCE))
+    expect(unlockedFish(glasses(5), 'a').has('colisa')).toBe(false)
+    expect(unlockedFish(glasses(6), 'a').has('colisa')).toBe(true)
+    expect(unlockedFish([e('a', 2000, SINCE), e('a', 1999, nextDay)], 'a').has('pleco')).toBe(false)
+    expect(unlockedFish([e('a', 2000, SINCE), e('a', 2000, nextDay)], 'a').has('pleco')).toBe(true)
+  })
+
+  it('counts nothing from before the release toward those three, so nobody finds them already earned', () => {
+    const before = Array.from({ length: 90 }, (_, i) => e('a', 2000, addDays(SINCE, -(i + 1))))
+    const mysteries = (entries: UnlockEntry[]) => [...unlockedFish(entries, 'a')].filter(isMystery)
+    expect(mysteries(before)).toEqual([])
+    expect(mysteries([...before, ...run(2, SINCE)])).toEqual(['corydora'])
+  })
+
+  it('unlocks Nina at 100 days with a register, those before the release included', () => {
+    const days = (n: number) => Array.from({ length: n }, (_, i) => e('a', 100, addDays(SINCE, -2 * i)))
+    expect(unlockedFish(days(99), 'a').has('nina')).toBe(false)
+    expect(unlockedFish(days(100), 'a').has('nina')).toBe(true)
+  })
+
   it('ignores deleted rows and other members', () => {
     const noise = [
       ...run(3).map((r) => ({ ...r, deleted_at: '2026-06-09T00:00:00Z' })),
@@ -99,6 +123,16 @@ describe('unlockedFish', () => {
 })
 
 describe('unlockFacts', () => {
+  const NOTHING = {
+    longestStreak: 0,
+    currentStreak: 0,
+    registeredDays: 0,
+    dayTotalsMl: [],
+    firstHours: [],
+    totalMl: 0,
+    registers: 0,
+  }
+
   it('reports the all-time facts the achievements look at', () => {
     const facts = unlockFacts(
       [
@@ -117,19 +151,18 @@ describe('unlockFacts', () => {
       firstHours: [7],
       totalMl: 5600,
       registers: 5,
+      recent: NOTHING,
     })
   })
 
+  it('reports the registers from the release day on apart, under `recent`', () => {
+    const facts = unlockFacts([e('a', 700, addDays(SINCE, -1)), ...run(2, SINCE)], 'a', addDays(SINCE, 1))
+    expect(facts).toMatchObject({ registers: 3, registeredDays: 3, totalMl: 1700, currentStreak: 3 })
+    expect(facts.recent).toMatchObject({ registers: 2, registeredDays: 2, totalMl: 1000, currentStreak: 2 })
+  })
+
   it('is empty with no registers', () => {
-    expect(unlockFacts([], 'a')).toEqual({
-      longestStreak: 0,
-      currentStreak: 0,
-      registeredDays: 0,
-      dayTotalsMl: [],
-      firstHours: [],
-      totalMl: 0,
-      registers: 0,
-    })
+    expect(unlockFacts([], 'a')).toEqual({ ...NOTHING, recent: NOTHING })
   })
 })
 
@@ -218,8 +251,38 @@ describe('unlockProgress', () => {
     expect(unlockProgress({ kind: 'count', registers: 30 }, facts)).toEqual({ current: 30, target: 30 })
   })
 
+  it('counts a new fish from the release on', () => {
+    const facts = unlockFacts([...run(20), e('a', 1500, SINCE)], 'a', SINCE)
+    expect(unlockProgress(UNLOCKS.corydora, facts)).toEqual({ current: 1, target: 2 })
+    expect(unlockProgress(UNLOCKS.colisa, facts)).toEqual({ current: 1, target: 6 })
+    expect(unlockProgress(UNLOCKS.pleco, facts)).toEqual({ current: 1500, target: 4000 })
+    expect(unlockProgress(UNLOCKS.nina, facts)).toEqual({ current: 21, target: 100 })
+  })
+
   it('shows no progress for the starters', () => {
     expect(unlockProgress({ kind: 'starter' }, unlockFacts(run(3), 'a', TODAY))).toBeNull()
+  })
+})
+
+describe('nextFish', () => {
+  it('is every locked fish in catalog order when nothing was registered', () => {
+    expect(nextFish(unlockFacts([], 'a'))).toEqual(FISH_IDS.slice(4))
+  })
+
+  it('puts the closest first, by the share of the way done, and leaves out the earned ones', () => {
+    // 4 days in a row up to the release day: tucunaré 4/5, coridora 1/2, barracuda 4/10, pirarucu 4/14
+    const next = nextFish(unlockFacts(run(4, addDays(SINCE, -3)), 'a', SINCE))
+    expect(next.slice(0, 4)).toEqual(['tucunare', 'corydora', 'barracuda', 'pirarucu'])
+    expect(next).not.toContain('clownfish')
+    expect(next).not.toContain('guppy')
+  })
+
+  it('breaks a tie by catalog order', () => {
+    // two days of 100 ml long ago: the mahi-mahi is 2 of 30, and nobody else is level with it but the untouched ones
+    const next = nextFish(unlockFacts([e('a', 100, '2026-06-01'), e('a', 100, '2026-06-20')], 'a', '2026-07-31'))
+    expect(next[0]).toBe('mahimahi')
+    const untouched = ['corydora', 'colisa', 'pleco', 'clownfish', 'tucunare', 'pufferfish', 'tambaqui', 'barracuda', 'pirarucu', 'tuna']
+    expect(next.slice(-untouched.length)).toEqual(untouched)
   })
 })
 
@@ -265,21 +328,29 @@ describe('the regular user (pacing fixture)', () => {
 describe('the ladder, for the regular user', () => {
   const earned = (n: number) => unlockedFish(regularUser(n, 'a'), 'a')
 
-  it('gives only the four starters on days 1 and 2', () => {
+  it('gives only the four starters on day 1 and the first new fish on day 2', () => {
     expect([...earned(1)]).toEqual(STARTERS)
-    expect([...earned(2)]).toEqual(STARTERS)
+    expect([...earned(2)]).toEqual([...STARTERS, 'corydora', 'colisa'])
   })
 
-  it('gives at most three fish besides the starters by day 10, and at least two by day 14', () => {
-    expect(earned(10).size - STARTERS.length).toBeLessThanOrEqual(3)
-    expect(earned(14).size - STARTERS.length).toBeGreaterThanOrEqual(2)
+  it('gives five or six fish besides the starters by day 10: a quick start, with most of the ladder still ahead', () => {
+    const early = earned(10).size - STARTERS.length
+    expect(early).toBeGreaterThanOrEqual(5)
+    expect(early).toBeLessThanOrEqual(6)
   })
 
-  it('never leaves more than three weeks without a new fish, and gives every one by day 100', () => {
-    const days = Array.from({ length: 100 }, (_, i) => i + 1)
+  it('is in the order they are earned, which is the order of the catalog', () => {
+    const seen: string[] = [...STARTERS]
+    for (let n = 1; n <= 120; n++) for (const id of earned(n)) if (!seen.includes(id)) seen.push(id)
+    expect(seen).toEqual(FISH_IDS)
+  })
+
+  it('never leaves more than three weeks without a new one, gives every fish by day 100 and Nina after them all', () => {
+    const days = Array.from({ length: 120 }, (_, i) => i + 1)
     const news = days.filter((n) => earned(n).size > (n > 1 ? earned(n - 1).size : STARTERS.length))
     const waits = news.map((n, i) => n - (news[i - 1] ?? 0))
     expect(Math.max(...waits)).toBeLessThanOrEqual(21)
-    expect(earned(100)).toEqual(new Set(FISH_IDS))
+    expect(FISH_IDS.filter((id) => !earned(100).has(id))).toEqual(['nina'])
+    expect(earned(120)).toEqual(new Set(FISH_IDS))
   })
 })

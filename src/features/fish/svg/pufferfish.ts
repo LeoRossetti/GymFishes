@@ -1,61 +1,236 @@
-import { dots, part, rays, shade, stroke } from './helpers'
-import type { FishArt } from './types'
+import { dots, part, shade, stroke } from './helpers'
+import type { Fin, FishArt, Layer } from './types'
 
-const P = {
-  cream: '#E0D8B0',
-  belly: '#F5F2E3',
-  cell: '#4A3E27',
-  lip: '#F6EEE2',
-  fin: '#DCCF98',
-  finRay: '#AD9F66',
-  pec: '#D9CB8E',
-  dusk: '#7A7152',
-  tailRay: '#8F845A',
-  gill: '#8E8256',
-  ring: '#E5A12C',
-  line: '#2A2516',
+const C = {
+  skin: '#E3A765',
+  back: '#BC7A3E',
+  blotch: '#4A2918',
+  belly: '#FBEEDA',
+  under: '#EBD3B4',
+  thorn: '#FFFEFA',
+  beak: '#FFFDF4',
+  mouth: '#5B2320',
+  spine: '#FFF0C4',
+  bellyLine: '#9C7656',
+  fin: '#F4CC50',
+  finRay: '#BD8722',
+  gold: '#F5A81C',
+  line: '#26140D',
 }
 
-/** Traced from side photos (Brazilian beaches and a Bahamas seagrass bed): about 3:1 long to deep without the tail (the relaxed fish is nearer 3.4:1, deepened a little so it reads plump), a big blunt head a third of the body, the eye a fifth back and high, the lips cut into the snout a little below the midline, a long thin peduncle, a tail a quarter of the body long. */
-const BODY = 'M157.4 53.6 C158 52.6 157.9 51.1 157 50.3 C156.2 49.6 155.3 49.2 154.7 48.5 C152.4 45.3 149 41.6 145.2 38.2 C140.4 34.6 134.4 31.4 126 30.3 C116 29.2 104 29.4 92 31 C82 32.4 72 34.4 64 37 C56 39.6 46 42.6 38 44.4 C35.4 45 33.6 46.6 33.4 50 C33.6 53.4 35.4 55 38 55.6 C46 57.4 56 59.6 64 61.6 C72 63.8 80 66.6 90 68.8 C98 70.4 106 70.8 114 70.6 C124 70.2 133 68.4 140 66.2 C145.4 64.4 149.6 62.2 152.6 60 C154 59 155.1 58.7 156.1 58.3 C157.2 57.7 157.5 56.3 156.9 55.5 C156.5 55 155.9 54.9 155.4 54.9 C156.2 54.7 157 54.3 157.4 53.6 Z'
+type P = readonly [number, number]
+const r1 = (v: number) => Math.round(v * 10) / 10
+const at = (p: P) => `${r1(p[0])} ${r1(p[1])}`
+const mix = (a: P, b: P, t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
+const rad = (d: number) => (d * Math.PI) / 180
+const wobble = (i: number) => (Math.sin(i * 12.9898) + Math.sin(i * 4.1414)) / 2
 
-const TAIL = 'M40 45.6 C33 44 24 40.4 14.6 36.6 C9.6 34.6 5.8 35.4 4.8 38.8 C3.8 43.6 3.8 56.4 4.8 61.2 C5.8 64.6 9.6 65.4 14.6 63.4 C24 59.6 33 56 40 54.4 Z'
+/** The profile from brow to tail stalk, nine stations: the same skin, deflated and full. */
+const TOP: Record<'calm' | 'full', readonly P[]> = {
+  calm: [[127.4, 38.6], [123.6, 32.4], [115.5, 27.8], [103, 25.6], [89, 25.6], [75, 27.6], [61, 31.4], [47, 37], [35, 42.2]],
+  full: [[127.4, 38.6], [124.2, 30.8], [115.8, 22.2], [103, 15.6], [88, 13], [72, 15.2], [59.4, 22.6], [50.8, 33.6], [46.4, 45.4]],
+}
+const LOW: Record<'calm' | 'full', readonly P[]> = {
+  calm: [[127.6, 54], [124, 58], [116, 61], [103, 63.2], [89, 63.6], [75, 62.4], [61, 59], [47, 54.6], [35, 50.8]],
+  full: [[127.6, 54], [130.2, 62], [125.4, 73.6], [111.6, 84.2], [91, 88.4], [72.4, 86.2], [59, 77.8], [50.4, 66], [46.4, 55.4]],
+}
+
+/** The snout from brow to chin: a small blunt dome that hardly leaves the ball, both jaws equally long. */
+const SNOUT = 'C129.2 40.4 132 41.2 133.6 43.4 C135.2 45.7 135.4 48.8 134 51 C132.6 53 130 53.2 127.6 54'
+/** The mouth: a short gape whose corner hangs, dark inside, with the edge of the beak just showing at the front. */
+const MOUTH: readonly Layer[] = [
+  part('M125.8 50.5 C127 47.8 130.8 46.2 134.9 46.3 L134.8 49.6 C131.8 51.2 127.8 51.8 125.8 50.5 Z', C.mouth, C.line, 1.1),
+  part('M131 47.2 C132.2 46.6 133.6 46.4 134.9 46.4 L135 47.9 C133.4 48.4 132 48.2 131 47.2 Z', C.beak, C.line, 0.4),
+  dots([[128, 42.8, 0.7]], C.line),
+]
+/** The lower jaw, pale like the belly it grows from: it has no edge at the back, so it can drop without a seam. */
+const JAW: Fin = {
+  name: 'jaw',
+  pivot: [124.4, 48.6],
+  layers: [
+    { d: 'M125.8 50.5 C127 48.6 129 47.8 130.8 47.9 C132.2 48.3 133.6 48.3 134.9 47.9 C135.1 49.2 134.7 50 134 51 C132.6 53 130 53.2 127.6 54 C125.8 53.4 125.2 52 125.8 50.5 Z', fill: C.belly },
+    stroke('M125.8 50.5 C127 48.6 129 47.8 130.8 47.9 C132.2 48.3 133.6 48.3 134.9 47.9 C135.1 49.2 134.7 50 134 51 C132.6 53 130 53.2 127.6 54', C.line, 1.1),
+  ],
+}
+
+/** The spines, row by row round the body: where a row stands (phi), its places from brow to stalk, its line. */
+const ROWS: readonly (readonly [number, readonly number[], string])[] = [
+  [98, [0.12, 0.215, 0.31, 0.405, 0.5, 0.595, 0.69], C.line],
+  [-98, [0.19, 0.28, 0.37, 0.46, 0.55, 0.64, 0.725], C.line],
+  [87, [0.07, 0.165, 0.26, 0.355, 0.45, 0.545, 0.64, 0.74], C.line],
+  [50, [0.405, 0.5, 0.595, 0.7, 0.8], C.line],
+  [28, [0.7, 0.8, 0.9], C.line],
+  [4, [0.73, 0.84], C.line],
+  [-20, [0.42, 0.545, 0.67], C.bellyLine],
+  [-21, [0.785, 0.9], C.line],
+  [-46, [0.3, 0.41, 0.52, 0.63], C.bellyLine],
+  [-48, [0.81], C.line],
+  [-87, [0.05, 0.145, 0.235, 0.325, 0.415, 0.505, 0.595, 0.685, 0.775], C.line],
+]
+/** The spots between them: place, phi, size. */
+const SPOTS: readonly (readonly [number, number, number])[] = [
+  [0.375, 36, 0.9], [0.415, 24, 0.7], [0.39, 9, 0.8], [0.385, -1, 1.1], [0.61, 13, 1], [0.655, 4, 1.4], [0.72, 17, 1], [0.8, 13, 1.2], [0.88, 8, 0.8],
+  [0.13, -30, 0.9], [0.22, -37, 1.3], [0.35, -20, 0.8], [0.485, -15, 1.5], [0.6, -11, 1.3], [0.655, -14, 0.8], [0.73, -9, 1.1], [0.83, -9, 0.9],
+  [0.3, -30, 0.7], [0.365, -35, 1.4], [0.47, -31, 0.9], [0.57, -33, 1.5], [0.675, -34, 1], [0.76, -31, 1.1], [0.87, -34, 0.9],
+  [0.24, -58, 0.9], [0.36, -58, 1.1], [0.465, -62, 0.8], [0.575, -58, 1.1], [0.67, -62, 0.8],
+]
+
+/** Catmull-Rom through the points, as cubics. */
+function smooth(pts: readonly P[], closed = false): string {
+  const n = pts.length
+  const g = (i: number): P => (closed ? pts[(i + n) % n]! : pts[clamp(i, 0, n - 1)]!)
+  let d = ''
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const [a, b, c, e] = [g(i - 1), g(i), g(i + 1), g(i + 2)]
+    d += `C${at([b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6])} ${at([c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6])} ${at(c)}`
+  }
+  return d
+}
 
 /**
- * Baiacu — the checkered puffer (Sphoeroides testudineus, baiacu-pintado / baiacu-mirim) of Brazilian mangroves
- * and beaches, at rest, not puffed. Dark olive-brown cells in a pale cream net over the back that break into
- * round spots down the flank, white belly, fleshy lips over the beak, golden eye set high, a gill slit instead
- * of a gill cover, small dorsal and anal fins set far back, no belly fins, truncate tail with a dusky rear.
+ * Baiacu-de-espinho (Diodon holocanthus, the long-spined porcupinefish; Florida to Brazil) at any moment of his swelling:
+ * 0 calm, 1 full. The skin is one map: brow bar, saddles, spots and spines are placed on it once and ride along, so the pattern
+ * stretches where the skin stretches. The skull does not swell: snout, beak and eye never move.
+ * Every state has the same layers with the same path commands, so any two can be blended number by number.
  */
-export const pufferfish: FishArt = {
-  body: BODY,
-  tailPivot: [38, 50],
-  tail: [
-    part(TAIL, P.dusk),
-    part('M40 45.6 C33 44 24 40.4 19.4 38.6 C16 44 16 56 19.4 61.4 C24 59.6 33 56 40 54.4 Z', P.fin),
-    stroke(TAIL, P.line, 1.6),
-    rays([38, 50], [[9, 35.6], [6.6, 40.4], [5.4, 45.6], [5.2, 50], [5.4, 54.4], [6.6, 59.6], [9, 64.4]], P.tailRay, 0.92, 0.7),
-  ],
-  layers: [
-    // dorsal and anal: small, soft, opposite each other near the tail
-    part('M69.6 36.2 C67.6 32.6 64.4 29.6 60.4 28.6 C58.4 28.2 57.2 29.2 57.6 30.8 C58.2 33.6 58.6 36.6 58.4 39.8 Z', P.fin, P.line, 1.2),
-    rays([63, 37.6], [[66.4, 32], [63.6, 29.6], [60.6, 28.8], [58.4, 30], [58.2, 33.4]], P.finRay, 0.9, 0.7),
-    part('M65.6 61 C63.8 65.2 60.8 68.4 57.2 69.6 C55.4 70.2 54.2 69.4 54.6 68 C55.4 65.6 55.8 62.6 55.6 58.6 Z', P.fin, P.line, 1.2),
-    rays([60, 60.2], [[62.8, 65], [60.2, 68], [57.2, 69.4], [55.2, 68.2], [55.4, 64.4]], P.finRay, 0.9, 0.7),
-    part(BODY, P.cream, P.line),
-    // body: white belly; the net (rounded cells laid out offline from a scatter that follows the body: big on the
-    // back with thin pale lines, smaller and apart down the flank); the spots on the lower flank and the peduncle
-    shade('M162 55.8 C161 55.9 158 56.3 156 56.8 C154 57.2 152.3 57.8 150 58.3 C147.7 58.9 145 59.6 142 60.2 C139 60.7 135.7 61.2 132 61.7 C128.3 62.1 124 62.7 120 62.9 C116 63.2 112 63.3 108 63.3 C104 63.2 100 63.1 96 62.7 C92 62.3 88 61.7 84 61 C80 60.4 76 59.4 72 58.7 C68 57.9 64 57.2 60 56.6 C56 56 51.7 55.5 48 55 C44.3 54.5 40.2 54 38 53.6 C35.8 53.1 35.8 52.5 34.5 52.2 C33.2 52 30.8 52.2 30 52.2 L30 96 L162 96 Z', P.belly),
-    shade('M79.7 41.2L80.8 41.5A2.5 2.5 0 0 1 81.9 45.8L81.2 46.4A2.5 2.5 0 0 1 79.5 47L79 47A2.5 2.5 0 0 1 76.5 44.3L76.6 43.4A2.5 2.5 0 0 1 79.7 41.2Z M93.4 47.7L90.2 48.3A1.6 1.6 0 0 1 88.6 47.6L88 46.6A1.6 1.6 0 0 1 88.5 44.5L92.1 42.6A1.6 1.6 0 0 1 94.3 43.7L94.7 45.9A1.6 1.6 0 0 1 93.4 47.7Z M112.7 23.1L119.6 23.1A1.9 1.9 0 0 1 121.5 25L121.5 26A1.9 1.9 0 0 1 121.2 26.9L118.2 32.2A1.9 1.9 0 0 1 115.8 33L112.2 31.6A1.9 1.9 0 0 1 111 29.9L110.8 25.1A1.9 1.9 0 0 1 112.7 23.1Z M84.4 36.6L83.5 38.7A2.1 2.1 0 0 1 81 40L78.8 39.4A2.1 2.1 0 0 1 77.5 36.3L79.1 33.6A2.1 2.1 0 0 1 82.2 33L83.7 34.2A2.1 2.1 0 0 1 84.4 36.6Z M150.4 50.6L149.2 50.1A0.9 0.9 0 0 1 148.6 49.3L148.6 47.8A0.9 0.9 0 0 1 149.6 47L151.3 47.2A0.9 0.9 0 0 1 152.1 48.3L151.5 50A0.9 0.9 0 0 1 150.4 50.6Z M136.8 41.9L137 43.3A1.5 1.5 0 0 1 136.8 44.3L136.7 44.6A1.5 1.5 0 0 1 135.6 45.3L134.5 45.5A1.5 1.5 0 0 1 133 43.3L134.1 41.4A1.5 1.5 0 0 1 136.8 41.9Z M115.2 50.5L116.8 50.7A1.8 1.8 0 0 1 118.4 52.4L118.4 56A1.8 1.8 0 0 1 115 56.7L113.4 53A1.8 1.8 0 0 1 115.2 50.5Z M102.9 48.5L104.6 46.4A2.8 2.8 0 0 1 106.4 45.4L107.3 45.2A2.8 2.8 0 0 1 110.2 47L110.5 47.5A2.8 2.8 0 0 1 109.3 50.9L106.5 52.6A2.8 2.8 0 0 1 102.9 48.5Z M130 47.1L127.9 48.4A1.5 1.5 0 0 1 126.4 48.6L124.5 47.7A1.5 1.5 0 0 1 123.9 45.3L125.7 43.1A1.5 1.5 0 0 1 127.9 42.8L130.1 44.5A1.5 1.5 0 0 1 130 47.1Z M124.1 57L123.5 57.1A1.8 1.8 0 0 1 121.5 55.4L121.5 51.3A1.8 1.8 0 0 1 124 49.6L125.5 50.3A1.8 1.8 0 0 1 126.6 51.7L126.7 52.4A1.8 1.8 0 0 1 126.6 53.4L125.5 56A1.8 1.8 0 0 1 124.1 57Z M101.3 57.9L98.9 58.5A1.8 1.8 0 0 1 97.5 58.3L96.4 57.6A1.8 1.8 0 0 1 95.8 55.1L97.4 52.4A1.8 1.8 0 0 1 100.4 52.2L102.3 54.7A1.8 1.8 0 0 1 102.7 55.9L102.7 56.2A1.8 1.8 0 0 1 101.3 57.9Z M148.8 26.3L139.4 37.1A1.9 1.9 0 0 1 136.1 36.4L135.9 35.7A1.9 1.9 0 0 1 136.3 33.8L146 23.7A1.9 1.9 0 0 1 148.8 26.3Z M71.4 39.9L70.5 40.2A2.1 2.1 0 0 1 67.7 38.5L67.5 37.4A2.1 2.1 0 0 1 71 35.6L71.9 36.4A2.1 2.1 0 0 1 71.4 39.9Z M106.2 43L105.6 43.1A2.3 2.3 0 0 1 103.8 42.5L100.5 39.6A2.3 2.3 0 0 1 100.2 36.6L100.9 35.5A2.3 2.3 0 0 1 103.2 34.6L105.4 35A2.3 2.3 0 0 1 107.2 36.7L108.2 40.1A2.3 2.3 0 0 1 106.2 43Z M137.8 57.7L136.2 58.1A1.1 1.1 0 0 1 134.9 57L134.8 55.7A1.1 1.1 0 0 1 136.5 54.7L138.2 55.7A1.1 1.1 0 0 1 137.8 57.7Z M139.6 45.1L140.6 44.9A0.9 0.9 0 0 1 141.3 45.2L142.2 45.9A0.9 0.9 0 0 1 142.4 46.9L142.1 47.7A0.9 0.9 0 0 1 141 48.3L140.1 48A0.9 0.9 0 0 1 139.5 47.6L138.9 46.4A0.9 0.9 0 0 1 139.6 45.1Z M119.1 33L120.7 30.2A2.1 2.1 0 0 1 124.1 29.9L126.5 32.8A2.1 2.1 0 0 1 127 34.6L126.8 35.2A2.1 2.1 0 0 1 124.5 36.8L120.6 36.1A2.1 2.1 0 0 1 119.1 33Z M64.6 49.2L65.1 48.5A1 1 0 0 1 65.9 48.1L66.7 48.1A1 1 0 0 1 67.8 49.1L67.8 49.8A1 1 0 0 1 67.5 50.4L66.9 51.2A1 1 0 0 1 65.3 51.3L64.6 50.5A1 1 0 0 1 64.6 49.2Z M95 23L96.1 23A2 2 0 0 1 98.1 24.4L100.3 32.2A2 2 0 0 1 100 33.9L97.6 37.3A2 2 0 0 1 96.6 38.1L96.2 38.2A2 2 0 0 1 94.1 37.7L91.4 34.9A2 2 0 0 1 90.9 33L93 24.5A2 2 0 0 1 95 23Z M83.1 47.4L83.9 46.7A1.7 1.7 0 0 1 86.4 47.1L87.2 48.3A1.7 1.7 0 0 1 86.3 50.7L85.1 51.2A1.7 1.7 0 0 1 82.9 50.1L82.6 49.2A1.7 1.7 0 0 1 83.1 47.4Z M88.1 56.7L84.2 57A1.1 1.1 0 0 1 83.7 54.9L87.2 53.6A1.1 1.1 0 0 1 88.6 54.2L89 55.1A1.1 1.1 0 0 1 88.1 56.7Z M140.5 43.4L139.4 43.6A0.8 0.8 0 0 1 138.4 42.9L138 40.4A0.8 0.8 0 0 1 139.3 39.6L141.3 40.7A0.8 0.8 0 0 1 141.6 41.7L141.2 42.9A0.8 0.8 0 0 1 140.5 43.4Z M117 48.1L114.1 47.8A2.6 2.6 0 0 1 113.1 43L114.9 41.9A2.6 2.6 0 0 1 118.2 42.5L119.3 43.8A2.6 2.6 0 0 1 117 48.1Z M54.5 23.1L60.1 23.1A1.9 1.9 0 0 1 61.9 24.3L62 24.8A1.9 1.9 0 0 1 62.2 25.6L61.2 38.3A1.9 1.9 0 0 1 58.7 40L57.1 39.5A1.9 1.9 0 0 1 55.8 38.1L52.6 25.5A1.9 1.9 0 0 1 54.5 23.1Z M111.8 33.1L115.5 34.6A2.2 2.2 0 0 1 116.8 37.5L116.5 38.2A2.2 2.2 0 0 1 115.5 39.3L112.5 41.1A2.2 2.2 0 0 1 109.2 39.8L108.3 36.2A2.2 2.2 0 0 1 109 33.9L109.5 33.5A2.2 2.2 0 0 1 111.8 33.1Z M124.5 23.1L130.3 23.1A1.9 1.9 0 0 1 132.1 25.4L130.9 30.8A1.9 1.9 0 0 1 129.8 32.1L129.2 32.4A1.9 1.9 0 0 1 127 31.9L123 27.2A1.9 1.9 0 0 1 122.5 25.9L122.6 25A1.9 1.9 0 0 1 124.5 23.1Z M134.8 35.4L134.9 36.1A1.3 1.3 0 0 1 133.4 37.6L129.1 36.8A1.3 1.3 0 0 1 128.1 35.3L128.3 34.6A1.3 1.3 0 0 1 129 33.7L130.4 33.1A1.3 1.3 0 0 1 131.5 33.1L134.1 34.5A1.3 1.3 0 0 1 134.8 35.4Z M129.3 50.4L130.5 49.6A1 1 0 0 1 132 49.8L133.1 51.3A1 1 0 0 1 132 52.9L129.6 52.3A1 1 0 0 1 129.3 50.4Z M144 39.8L143.7 39.9A1.2 1.2 0 0 1 142.8 39.7L141 38.7A1.2 1.2 0 0 1 140.7 36.9L145.2 31.8A1.2 1.2 0 0 1 147.2 33L144.8 39.1A1.2 1.2 0 0 1 144 39.8Z M143.7 56.1L143.4 56.3A1.1 1.1 0 0 1 142.8 56.4L142.2 56.4A1.1 1.1 0 0 1 141.2 54.8L142.2 53.1A1.1 1.1 0 0 1 144.2 53.5L144.3 55A1.1 1.1 0 0 1 143.7 56.1Z M72.2 51.4L70.9 50.5A1 1 0 0 1 70.4 49.6L70.4 48.9A1 1 0 0 1 71.3 47.9L74.1 47.4A1 1 0 0 1 75.3 48.7L74.9 50.1A1 1 0 0 1 74.4 50.8L73.2 51.4A1 1 0 0 1 72.2 51.4Z M150.1 54.3L147.9 55.2A1.1 1.1 0 0 1 146.5 54.4L146.3 52.8A1.1 1.1 0 0 1 147 51.7L147.6 51.5A1.1 1.1 0 0 1 148.4 51.4L150.1 52.1A1.1 1.1 0 0 1 150.8 53.5L150.6 53.8A1.1 1.1 0 0 1 150.1 54.3Z M64.9 42.4L66.1 42.3A1.5 1.5 0 0 1 67.7 43.6L67.8 44.8A1.5 1.5 0 0 1 65.4 46.1L64.1 45A1.5 1.5 0 0 1 64.9 42.4Z M65.7 31L66.5 39.4A1.2 1.2 0 0 1 65.4 40.7L63.6 40.9A1.2 1.2 0 0 1 62.2 39.6L62.9 30.5A1.2 1.2 0 0 1 65.2 30L65.5 30.5A1.2 1.2 0 0 1 65.7 31Z M145.6 44.7L144.9 44.9A0.8 0.8 0 0 1 144.1 44.7L143.2 43.9A0.8 0.8 0 0 1 143 43L143.6 41.6A0.8 0.8 0 0 1 144.9 41.4L146.1 42.6A0.8 0.8 0 0 1 146.3 43.3L146.2 44A0.8 0.8 0 0 1 145.6 44.7Z M146.6 47L146.5 48.9A0.9 0.9 0 0 1 145.9 49.7L145.5 49.9A0.9 0.9 0 0 1 144.7 49.9L144.4 49.7A0.9 0.9 0 0 1 144 48.5L144.8 46.6A0.9 0.9 0 0 1 146.6 47Z M70.2 56.3L69.7 56.3A1.1 1.1 0 0 1 68.9 55.8L68.3 55.1A1.1 1.1 0 0 1 68.2 53.7L68.9 52.8A1.1 1.1 0 0 1 70.4 52.6L70.9 52.9A1.1 1.1 0 0 1 71.4 53.9L71.4 55.2A1.1 1.1 0 0 1 70.2 56.3Z M56.5 40.8L60.2 41.9A0.8 0.8 0 0 1 60.5 43.2L60.3 43.5A0.8 0.8 0 0 1 59.8 43.7L55.4 44.1A0.8 0.8 0 0 1 54.6 43L55.5 41.2A0.8 0.8 0 0 1 56.5 40.8Z M111 58.7L109.1 59.4A1.8 1.8 0 0 1 107.9 59.4L106.4 58.9A1.8 1.8 0 0 1 105.2 57L105.2 56.5A1.8 1.8 0 0 1 106.1 55L108.6 53.5A1.8 1.8 0 0 1 111.2 54.3L112.1 56.2A1.8 1.8 0 0 1 111 58.7Z M74.7 42.5L74.5 44.8A1.5 1.5 0 0 1 73.3 46.1L71 46.4A1.5 1.5 0 0 1 69.4 45.1L69.2 43.6A1.5 1.5 0 0 1 70.1 42.1L72.7 41A1.5 1.5 0 0 1 74.7 42.5Z M77.4 50.5L77.5 49.9A1 1 0 0 1 78.5 49.1L78.9 49.1A1 1 0 0 1 79.9 49.9L80.6 52.2A1 1 0 0 1 78.8 53.1L77.5 51.3A1 1 0 0 1 77.4 50.5Z M91.1 40.7L88 42.3A2.3 2.3 0 0 1 84.8 39.4L85.8 36.9A2.3 2.3 0 0 1 87.5 35.5L88.5 35.3A2.3 2.3 0 0 1 90.6 36L91.7 37.1A2.3 2.3 0 0 1 91.1 40.7Z M153.8 23.1L155.4 23.1A1.9 1.9 0 0 1 157.2 25.7L151.9 39.4A1.9 1.9 0 0 1 151 40.4L148.6 41.6A1.9 1.9 0 0 1 146 39.2L151 26A1.9 1.9 0 0 1 151.2 25.8L152.2 24A1.9 1.9 0 0 1 153.8 23.1Z M65.7 23.1L76.4 23.1A1.9 1.9 0 0 1 78.3 24.6L79.2 29.5A1.9 1.9 0 0 1 79 30.8L76.5 35.3A1.9 1.9 0 0 1 73.6 35.8L66.7 30.1A1.9 1.9 0 0 1 66.2 29.6L64.1 26A1.9 1.9 0 0 1 65.7 23.1Z M91.1 50.2L93.4 49.7A1.7 1.7 0 0 1 95.4 52.2L94 54.6A1.7 1.7 0 0 1 90.9 54.5L90 52.7A1.7 1.7 0 0 1 91.1 50.2Z M81.3 23.1L89.7 23.1A1.9 1.9 0 0 1 91.6 25.5L89.8 32.5A1.9 1.9 0 0 1 88.3 33.9L86.5 34.3A1.9 1.9 0 0 1 85 33.9L81 30.7A1.9 1.9 0 0 1 80.3 29.6L79.5 25.4A1.9 1.9 0 0 1 81.3 23.1Z M131.5 58L129.2 58.1A1.1 1.1 0 0 1 128.1 56.6L128.4 55.9A1.1 1.1 0 0 1 129.7 55.2L131.7 55.8A1.1 1.1 0 0 1 131.5 58Z M134.2 47L135.9 46.7A1 1 0 0 1 136.9 47.2L137.2 47.7A1 1 0 0 1 137.2 48.8L136.4 50A1 1 0 0 1 134.7 50.1L133.6 48.5A1 1 0 0 1 134.2 47Z M151 45.2L149.5 45.1A1.2 1.2 0 0 1 149.1 42.8L150.5 42.1A1.2 1.2 0 0 1 152.2 43L152.3 43.8A1.2 1.2 0 0 1 151 45.2Z M96.3 46.1L95.9 43.7A2.5 2.5 0 0 1 100.1 41.4L101.5 42.6A2.5 2.5 0 0 1 101.8 46.2L100.8 47.4A2.5 2.5 0 0 1 96.3 46.1Z M101.4 23.1L108.1 23.1A1.9 1.9 0 0 1 110 24.9L110.2 30.5A1.9 1.9 0 0 1 109.5 32.1L107.9 33.4A1.9 1.9 0 0 1 106.3 33.8L102.8 33.2A1.9 1.9 0 0 1 101.4 31.8L99.5 25.5A1.9 1.9 0 0 1 101.4 23.1Z M135.3 23.1L140.3 23.1A1.9 1.9 0 0 1 141.6 26.3L136 32.3A1.9 1.9 0 0 1 133.7 32.7L133.1 32.3A1.9 1.9 0 0 1 132.1 30.2L133.4 24.6A1.9 1.9 0 0 1 135.3 23.1Z M121.9 38L123.1 38.2A2.4 2.4 0 0 1 124.6 42.1L124 42.7A2.4 2.4 0 0 1 120.4 42.7L119.7 41.9A2.4 2.4 0 0 1 121.9 38Z', P.cell),
-    dots([[123.3, 60.9, 1.2], [110, 61.7, 1.4], [97.4, 61.9, 1.3], [87, 60.9, 1.2], [76.1, 58.5, 1.1], [65.9, 57.2, 0.8], [51.6, 43.3, 1.9], [45.6, 44.2, 1.9], [39.3, 45.2, 1.4], [52.1, 49.3, 2.3], [45.6, 50.4, 1.6], [39.3, 50, 1.5], [49.8, 55, 1.5], [44.5, 53.9, 1.3], [59.8, 49.2, 1.8]], P.cell, true),
-    // head: lips over the beak, the gill slit and the pectoral behind it, the short mouth cleft, nostril, golden iris
-    shade('M160 47.4 C157.4 47.8 155.4 48.6 154.8 50.4 C154.4 52 154.8 53.6 155.4 54.9 C154.6 56 154.3 57.6 154.6 59.2 C156.2 59.9 158.4 59.6 160 59 Z', P.lip),
-    stroke('M116 46.2 C114.2 49.6 114 55.6 115.6 59.2', P.gill, 1.2),
-    part('M112 47.6 C106.6 47 101.8 49.6 100.8 53.2 C100.2 56.6 103.8 59.4 111.6 58.4 C113 55 113.2 51 112 47.6 Z', P.pec, P.line, 0.9),
-    rays([112.4, 53], [[104.6, 48.8], [101.6, 51.4], [100.9, 54.4], [102.4, 57.4], [106.6, 58.8]], P.finRay, 0.88, 0.6),
-    stroke('M155.4 54.9 C154.6 55 153.8 55.1 153 55', P.line, 0.9),
-    dots([[140.2, 37.8, 0.8]], P.line),
-    part('M126.2 40.5 A4.7 4.7 0 1 0 135.6 40.5 A4.7 4.7 0 1 0 126.2 40.5 Z', P.ring),
-  ],
-  eyes: [{ cx: 130.9, cy: 40.5, r: 3.6 }],
+export function puff(t: number): FishArt {
+  const top = TOP.calm.map((p, i) => mix(p, TOP.full[i]!, t))
+  const low = LOW.calm.map((p, i) => mix(p, LOW.full[i]!, t))
+  const along = (pts: readonly P[], a: number): P => {
+    const s = clamp(a, 0, 0.9999) * 8
+    const i = Math.floor(s)
+    const f = s - i
+    const [p, q, r, u] = [pts[Math.max(0, i - 1)]!, pts[i]!, pts[i + 1]!, pts[Math.min(8, i + 2)]!]
+    const k = (j: 0 | 1) =>
+      q[j] + 0.5 * ((r[j] - p[j]) * f + (2 * p[j] - 5 * q[j] + 4 * r[j] - u[j]) * f * f + (3 * q[j] - p[j] - 3 * r[j] + u[j]) * f ** 3)
+    return [k(0), k(1)]
+  }
+  /** A point of the skin: a from brow (0) to stalk (1), phi from belly (-90) to back (90). The belly stretches the most. */
+  const swell = (a: number, phi: number) => phi - (1 - t) * 26 * Math.max(0, Math.cos(rad(phi))) * clamp((a - 0.25) * 4, 0, 1)
+  const skin = (a: number, phi: number): P => {
+    const s = swell(a, phi)
+    const v = Math.abs(s) > 90 ? Math.sign(s) * (1 + (Math.abs(s) - 90) / 50) : Math.sin(rad(s))
+    return mix(along(low, a), along(top, a), (1 + v) / 2)
+  }
+  const zone = (pts: readonly P[], over?: 'back' | 'belly'): string => {
+    const q = pts.map(([a, phi]) => skin(a, phi))
+    const y = over === 'back' ? -6 : 104
+    return over ? `M-6 ${y}L-6 ${r1(q[0]![1])}L${at(q[0]!)}${smooth(q)}L160 ${r1(q[q.length - 1]![1])}L160 ${y}Z` : `M${at(q[0]!)}${smooth(q, true)}Z`
+  }
+
+  /** One spine: `foot` is the skin drawn up into a tent, `tip` its pale end, `edge` its two sides. */
+  const spine = (a: number, phi: number, len: number, lean: number, w: number) => {
+    const [th, ph, l] = [a * Math.PI, rad(swell(a, phi)), rad(lean)]
+    const nx = Math.cos(th) * t
+    const s = Math.max(0.05, Math.sqrt(1 - nx * nx))
+    const ny = s * Math.sin(ph)
+    const v: P = [(nx * Math.cos(l) - s * Math.sin(l)) * len, -(ny * Math.cos(l) + ((nx * ny) / s) * Math.sin(l)) * len]
+    const m = Math.hypot(v[0], v[1]) || 1
+    const base = skin(a, clamp(phi, -88, 88))
+    const o = (k: number, h: number): P => [base[0] + v[0] * k - (v[1] / m) * h, base[1] + v[1] * k + (v[0] / m) * h]
+    const side = `C${at(o(0.24, w * 0.58))} ${at(o(0.7, w * 0.42))} ${at(o(1, 0.1))}C${at(o(0.7, -w * 0.42))} ${at(o(0.24, -w * 0.58))} ${at(o(0, -w))}`
+    return {
+      foot: `M${at(o(0, w))}${side}Q${at(o(-0.3, 0))} ${at(o(0, w))}Z`,
+      tip: `M${at(o(0.2, w * 0.63))}C${at(o(0.4, w * 0.52))} ${at(o(0.72, w * 0.4))} ${at(o(1, 0.1))}C${at(o(0.72, -w * 0.4))} ${at(o(0.4, -w * 0.52))} ${at(o(0.2, -w * 0.63))}Q${at(o(0.08, 0))} ${at(o(0.2, w * 0.63))}Z`,
+      edge: `M${at(o(0, w))}${side}`,
+    }
+  }
+
+  const rows = ROWS.flatMap(([phi, places, line], i) => {
+    const out = Math.abs(phi) > 60
+    const all = places.map((a, k) => {
+      const brow = phi > 80 && a < 0.2
+      const len = ((brow ? 12.4 : 10.6) + wobble(i * 17 + k)) * (Math.abs(phi) > 90 ? 0.2 + 0.8 * t : phi < -60 ? 0.6 + 0.4 * t : 0.7 + 0.3 * t)
+      const lean = (1 - t) * (brow ? 64 : 82) + t * (brow ? -4 : out ? 20 : 36)
+      return spine(a, phi, len, lean, (phi < 0 ? 1.45 : 1.75) + (out ? 0.8 : 0.35) * t)
+    })
+    const join = (key: 'foot' | 'tip' | 'edge') => all.map((q) => q[key]).join('')
+    return [
+      part(join('foot'), phi > 0 ? C.skin : out ? C.under : C.thorn),
+      part(join('tip'), phi > 0 ? C.spine : C.thorn),
+      stroke(join('edge'), line, 0.9),
+    ]
+  })
+  // spots are drawn out round the girth as the skin fills
+  const spots = SPOTS.map(([a, phi, r]) => {
+    const [x, y] = skin(a, phi)
+    const [rx, ry] = [r1(r * (0.75 + 0.3 * t)), r1(r * (0.6 + 0.6 * t))]
+    return `M${at([x - rx, y])}a${rx} ${ry} 0 1 0 ${r1(rx * 2)} 0a${rx} ${ry} 0 1 0 ${r1(-rx * 2)} 0`
+  })
+
+  const stalk = mix([29, 46.4], [38.6, 50.4], t)
+  const rear = (x: number, y: number): P => [stalk[0] + x, stalk[1] + y]
+  const over = `M${at(rear(0, -3.4))}${smooth([rear(0, -3.4), ...[...top].reverse()])}`
+  const under = smooth([...low, rear(0, 3.4)])
+  const body = `${over}${SNOUT}${under}Q${at(rear(-3.4, 0))} ${at(rear(0, -3.4))}Z`
+
+  /** A soft round fan with forking rays. */
+  const fan = (p: P, base: number, from: number, to: number, reach: readonly number[]): Layer[] => {
+    const n = reach.length - 1
+    const m = rad((from + to) / 2)
+    const foot = (i: number): P => [p[0] - Math.sin(m) * (i / n - 0.5) * 2 * base, p[1] + Math.cos(m) * (i / n - 0.5) * 2 * base]
+    const tip = (i: number, k = 1): P => {
+      const g = rad(from + ((to - from) * i) / n)
+      const b = foot(i)
+      return [b[0] + Math.cos(g) * reach[i]! * k, b[1] + Math.sin(g) * reach[i]! * k]
+    }
+    const edge = smooth([foot(0), tip(0, 0.5), ...reach.map((_, i) => tip(i)), tip(n, 0.5), foot(n)])
+    let ray = ''
+    for (let i = 1; i < n; i++) {
+      for (const j of [i - 1, i + 1]) ray += `M${at(tip(i, 0.2))}L${at(tip(i, 0.5))}L${at(mix(tip(i, 0.93), tip(j, 0.93), 0.22))}`
+    }
+    return [part(`M${at(foot(0))}${edge}Z`, C.fin, C.line, 1.4), stroke(ray, C.finRay, 0.75)]
+  }
+
+  const dorsal = skin(0.87, 74)
+  const anal = skin(0.87, -72)
+  const pec: P = mix([90, 43], [90, 43.6], t)
+  const fins: Fin[] = [
+    { name: 'dorsal', pivot: dorsal, under: true, layers: fan(dorsal, 3.2, 232 - 32 * t, 286 - 32 * t, [10.4, 13.6, 15.4, 16, 15.4, 13.4, 10]) },
+    { name: 'anal', pivot: anal, under: true, layers: fan(anal, 3, 84 + 32 * t, 134 + 32 * t, [9.4, 12.4, 14, 14.6, 14, 12.4, 9.4]) },
+    {
+      name: 'pectoral',
+      pivot: pec,
+      layers: [
+        ...fan([pec[0] - 1, pec[1]], 4.4, 128, 236, [8.8, 11.6, 13.2, 14, 14, 13.2, 11.6, 8.8]),
+        { d: `M${at([pec[0] - 0.8, pec[1] - 6])}C${at([pec[0] - 5.4, pec[1] - 4])} ${at([pec[0] - 5.4, pec[1] + 4])} ${at([pec[0] - 0.8, pec[1] + 6])}C${at([pec[0] + 4, pec[1] + 4])} ${at([pec[0] + 4, pec[1] - 4])} ${at([pec[0] - 0.8, pec[1] - 6])}Z`, fill: C.skin },
+        stroke(`M${at([pec[0] - 0.8, pec[1] - 6])}C${at([pec[0] - 5.4, pec[1] - 4])} ${at([pec[0] - 5.4, pec[1] + 4])} ${at([pec[0] - 0.8, pec[1] + 6])}`, C.finRay, 0.9),
+      ],
+    },
+    JAW,
+  ]
+
+  return {
+    body,
+    headEnd: 88,
+    tailPivot: stalk,
+    tail: fan([stalk[0] + 3, stalk[1]], 3, 152, 208, [16.4, 20.4, 22.6, 23.6, 23.6, 22.6, 20.4, 16.4]),
+    fins,
+    layers: [
+      ...rows.slice(0, 6),
+      { d: body, fill: C.skin },
+      shade(zone([[1, 40], [0.86, 36], [0.74, 47], [0.62, 40], [0.52, 50], [0.4, 44], [0.32, 53], [0.22, 48], [0.12, 58], [0, 56]], 'back'), C.back),
+      shade(zone([[1, -12], [0.9, -14], [0.8, -2], [0.7, -5], [0.62, 7], [0.55, 1], [0.44, 5], [0.36, -9], [0.27, -6], [0.17, -18], [0.08, -14], [0, -40]], 'belly'), C.belly),
+      shade(zone([[1, -85], [0.88, -62], [0.7, -51], [0.5, -47], [0.3, -50], [0.12, -50], [0, -42]], 'belly'), C.under),
+      shade(zone([[0.2, 104], [0.19, 70], [0.2, 40], [0.215, 10], [0.24, -10], [0.29, -13], [0.32, 6], [0.33, 40], [0.335, 66], [0.33, 104]]), C.blotch),
+      shade(zone([[0.43, 104], [0.42, 72], [0.44, 54], [0.49, 50], [0.53, 62], [0.55, 80], [0.54, 104]]), C.blotch),
+      shade(zone([[0.55, 42], [0.6, 48], [0.67, 44], [0.7, 32], [0.65, 24], [0.58, 28]]), C.blotch),
+      shade(zone([[0.74, 104], [0.73, 70], [0.77, 50], [0.84, 40], [0.92, 44], [0.95, 62], [0.95, 104]]), C.blotch),
+      shade(spots.join(''), C.blotch),
+      stroke(`${over}${SNOUT}${under}`, C.line, 1.6),
+      ...rows.slice(6),
+      // the gill slit
+      part(`M${at([pec[0] + 5.6, pec[1] - 6])}C${at([pec[0] + 8.6, pec[1] - 2.4])} ${at([pec[0] + 8.4, pec[1] + 3])} ${at([pec[0] + 4.8, pec[1] + 6.2])}C${at([pec[0] + 6.4, pec[1] + 2.6])} ${at([pec[0] + 6.8, pec[1] - 2])} ${at([pec[0] + 5.6, pec[1] - 6])}Z`, C.blotch),
+      ...MOUTH,
+      dots([[113.5, 37.4, 7.9]], C.line),
+      dots([[113.5, 37.4, 7]], C.gold),
+    ],
+    eyes: [{ cx: 113.5, cy: 37.4, r: 4.9 }],
+  }
 }
+
+/** Full of water: a taut ball with the fish still attached to it. */
+export const pufferfish: FishArt = puff(1)
+/** The same fish before, spines laid back. */
+export const pufferfishCalm: FishArt = puff(0)

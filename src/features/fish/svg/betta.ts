@@ -1,173 +1,296 @@
-import { part, shade, stroke } from './helpers'
-import type { FishArt } from './types'
+import { dots, part, shade, stroke } from './helpers'
+import type { Colour, FishArt, Layer } from './types'
 
-const B = {
-  body: '#2A49C2',
-  head: '#20389E',
-  gill: '#142A80',
-  scale: '#2643B6',
-  scaleFaint: '#2847BD',
-  fin: '#3768E0',
-  fold: '#2A55C8',
-  finRay: '#C42A4C',
-  red: '#D3304E',
-  redFold: '#B5223F',
-  redRay: '#86152F',
-  pelvic: '#C8213F',
-  tip: '#F7F2F4',
-  pec: '#6F98EC',
-  pecRay: '#3F67CC',
-  ring: '#5B8BF0',
-  line: '#0E1C55',
+/** One colour variety. Fins run from `root` into `hem`; `fold` and `ray` are see-through darks, so they work on every tone. */
+type Palette = {
+  back: string
+  flank: string
+  sheen: string
+  scale: string
+  mask: string
+  cheek: string
+  gill: string
+  lip: string
+  mouth: string
+  ring: string
+  root: string
+  hem: string
+  fold: string
+  ray: string
+  feather: string
+  featherFar: string
+  tip: string
+  pec: string
+  pecLine: string
+  line: string
+}
+
+/** The pet-shop "red-blue": royal blue with the red wash. */
+const BLUE: Palette = {
+  back: '#23379E',
+  flank: '#3353CE',
+  sheen: '#3A8DCF',
+  scale: '#2F72BE',
+  mask: '#2A2257',
+  cheek: '#35489F',
+  gill: '#1B1840',
+  lip: '#5B4577',
+  mouth: '#3A0A22',
+  ring: '#E0663A',
+  root: '#3353CE',
+  hem: '#CE2742',
+  fold: 'rgba(24,12,66,0.22)',
+  ray: 'rgba(24,12,66,0.34)',
+  feather: '#CE2742',
+  featherFar: '#9A1B3A',
+  tip: '#F3D9DF',
+  pec: 'rgba(150,182,255,0.5)',
+  pecLine: '#22358F',
+  line: '#12133A',
 }
 
 type P = readonly [number, number]
 const r1 = (v: number) => Math.round(v * 10) / 10
 const pt = (p: P) => `${r1(p[0])} ${r1(p[1])}`
-const at = (a: P, b: P, t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
-/** A quadratic from a to b, its middle pushed sideways by `f` of the a→b length (the sign picks the side). */
-const bow = (a: P, b: P, f: number) => {
-  const m = at(a, b, 0.5)
-  return ` Q${pt([m[0] + (b[1] - a[1]) * f, m[1] - (b[0] - a[0]) * f])} ${pt(b)}`
-}
+/** A steady "random" number in 0..1 for step `i`: the same uneven silk on every render. */
+const odd = (i: number) => Math.abs(Math.sin(i * 12.9898 + 4.1) * 43758.5453) % 1
 
-/** Through `tips`, each span bulging `bulge` away from `o`: a ruffled fin edge, one fold between two rays. */
-function edge(o: P, tips: readonly P[], bulge: number): string {
-  let d = ''
-  for (let i = 1; i < tips.length; i++) {
-    const a = tips[i - 1]!
-    const b = tips[i]!
-    const m = at(a, b, 0.5)
-    const k = bulge / Math.hypot(m[0] - o[0], m[1] - o[1])
-    d += ` Q${pt([m[0] + (m[0] - o[0]) * k, m[1] + (m[1] - o[1]) * k])} ${pt(b)}`
+/** The point at `u` (0..1) of a smooth curve through `ps`. */
+function along(ps: readonly P[], u: number): P {
+  const f = Math.min(Math.max(u, 0), 1) * (ps.length - 1)
+  const i = Math.min(Math.floor(f), ps.length - 2)
+  const t = f - i
+  const [b, c] = [ps[i]!, ps[i + 1]!]
+  const [a, d] = [ps[i - 1] ?? b, ps[i + 2] ?? c]
+  const q = (k: 0 | 1) =>
+    b[k] + 0.5 * t * (c[k] - a[k] + t * (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k] + t * (3 * (b[k] - c[k]) + d[k] - a[k])))
+  return [q(0), q(1)]
+}
+/** A smooth curve through the points; `open` leaves out the leading M. */
+function through(ps: readonly P[], open = false): string {
+  let d = open ? '' : `M${pt(ps[0]!)}`
+  for (let i = 0; i + 1 < ps.length; i++) {
+    const [a, b] = [ps[i]!, ps[i + 1]!]
+    const [p, q] = [ps[i - 1] ?? a, ps[i + 2] ?? b]
+    d += ` C${pt([a[0] + (b[0] - p[0]) / 6, a[1] + (b[1] - p[1]) / 6])} ${pt([b[0] - (q[0] - a[0]) / 6, b[1] - (q[1] - a[1]) / 6])} ${pt(b)}`
   }
   return d
 }
 
-const baseOf = (bases: readonly P[], i: number) => bases[Math.min(i, bases.length - 1)]!
-
-/** Curved rays from each base, `from`..`reach` of the way to its tip, bowed `f` (or `f(i)`): fins that flow. */
-function sweep(bases: readonly P[], tips: readonly P[], f: number | ((i: number) => number), from = 0, reach = 0.93): string {
-  return tips
-    .map((t, i) => {
-      const s = at(baseOf(bases, i), t, from)
-      return `M${pt(s)}${bow(s, at(baseOf(bases, i), t, reach), typeof f === 'number' ? f : f(i))}`
+/** A fin as cloth: rays listed front to back, each as [root, middle, tip]; everything on it is placed by (ray, reach). */
+type Fan = readonly (readonly [P, P, P])[]
+type Cloth = { fan: Fan; rays: number; hem: number; tears: Record<number, number>; seed: number }
+function on({ fan: f }: Cloth, u: number, t: number): P {
+  const [a, m, b] = [along(f.map((r) => r[0]), u), along(f.map((r) => r[1]), u), along(f.map((r) => r[2]), u)]
+  const c: P = [2 * m[0] - (a[0] + b[0]) / 2, 2 * m[1] - (a[1] + b[1]) / 2]
+  const k = 1 - t
+  return [k * k * a[0] + 2 * k * t * c[0] + t * t * b[0], k * k * a[1] + 2 * k * t * c[1] + t * t * b[1]]
+}
+/** A line down the cloth from reach `t0` to `t1`, drifting from ray position `u0` to `u1`. */
+function run(c: Cloth, u0: number, t0: number, u1: number, t1: number): string {
+  const p = (k: number) => on(c, u0 + (u1 - u0) * k, t0 + (t1 - t0) * k)
+  const [a, m, b] = [p(0), p(0.5), p(1)]
+  return `Q${pt([2 * m[0] - (a[0] + b[0]) / 2, 2 * m[1] - (a[1] + b[1]) / 2])} ${pt(b)}`
+}
+/** Where the hem's point `k` falls across the fin: uneven, like silk. */
+const point = ({ hem: h, seed }: Cloth, k: number) => (k <= 0 ? 0 : k >= h ? 1 : (k + 0.5 * (odd(k * 5 + seed) - 0.5)) / h)
+/** The hem between two of its points: a row of soft petals, one per ray branch, and here and there a shallow tear. */
+function hem(c: Cloth, k0 = 0, k1 = c.hem): string {
+  let d = ''
+  for (let k = k0; k < k1; k++) {
+    const [u, v] = [point(c, k), point(c, k + 1)]
+    const wave = (x: number) => 1 + 0.02 * Math.sin(x * 13 + c.seed)
+    const end = pt(on(c, v, k === c.hem - 1 ? 1 : wave(v) - 0.01 - 0.01 * odd(k + c.seed) - (c.tears[k + 1] ?? 0)))
+    d += ` C${pt(on(c, u * 0.75 + v * 0.25, wave(u) + 0.014))} ${pt(on(c, u * 0.2 + v * 0.8, wave(v) + 0.014))} ${end}`
+  }
+  return d
+}
+const outline = (c: Cloth) => `M${pt(on(c, 0, 0))} ${run(c, 0, 0, 0, 1)}${hem(c)} ${run(c, 1, 1, 1, 0)}`
+/** The second colour, bleeding from the hem toward the root in `n` broad, soft tongues that reach about `from`. */
+function wash(c: Cloth, from: number, lean: number, n: number): string {
+  const edge: P[] = []
+  for (let k = 2 * n; k >= 0; k--) {
+    const inner = k > 0 && k < 2 * n
+    const u = (k + (inner ? 0.5 * odd(k * 3 + c.seed) - 0.25 : 0)) / (2 * n)
+    const deep = !inner ? 0 : k % 2 ? -0.04 - 0.13 * odd(k + c.seed) : 0.06 + 0.08 * odd(k + c.seed)
+    edge.push(on(c, u, from + lean * u + deep))
+  }
+  return `M${pt(on(c, 0, from))} ${run(c, 0, from, 0, 1)}${hem(c)} ${run(c, 1, 1, 1, from + lean)}${through(edge, true)} Z`
+}
+/** A few rays, each forking once near the hem. */
+const rays = (c: Cloth) =>
+  Array.from({ length: c.rays - 1 }, (_, i) => (i + 1) / c.rays)
+    .map((u, i) => {
+      const t0 = 0.58 + 0.1 * odd(i * 2 + c.seed)
+      const fork = [-0.2, 0.2].map((s) => `M${pt(on(c, u, t0))} ${run(c, u, t0, u + s / c.rays, 0.9 - 0.08 * odd(i * 7 + s * 9 + c.seed))}`)
+      return `M${pt(on(c, u, 0.1))} ${run(c, u, 0.1, u, t0)} ${fork.join(' ')}`
     })
     .join(' ')
-}
+/** A fold: the strip between hem points `a` and `b` that slips behind the next one, closing to nothing at the root. */
+const fold = (c: Cloth, a: number, b: number, t0: number) =>
+  `M${pt(on(c, point(c, a), t0))} ${run(c, point(c, a), t0, point(c, a), 0.965)}${hem(c, a, b)} ${run(c, point(c, b), 0.965, point(c, a) + 0.01, t0)} Z`
 
-/** Every other fold in shade: a wedge from `from` of the way out, opening onto the edge between two rays. */
-function folds(bases: readonly P[], o: P, tips: readonly P[], f: number, bulge: number, from: number, odd = 1): string {
-  const out: string[] = []
-  for (let i = odd; i + 1 < tips.length; i += 2) {
-    const a = tips[i]!
-    const b = tips[i + 1]!
-    const s = at(at(baseOf(bases, i), baseOf(bases, i + 1), 0.5), at(a, b, 0.5), from)
-    out.push(`M${pt(s)}${bow(s, a, f)}${edge(o, [a, b], bulge)}${bow(b, s, -f)} Z`)
-  }
-  return out.join(' ')
+const TAIL: Cloth = {
+  fan: [
+    [[68, 39], [46, 29.5], [22, 30]], [[68, 41], [40, 34], [11, 38.5]], [[67, 43.5], [36.5, 41], [5, 50]], [[67, 46.5], [35.5, 49.5], [4, 63]],
+    [[67, 49.5], [37.5, 58.5], [7.5, 76]], [[67.5, 52], [41.5, 66], [15, 87]], [[68, 54], [47, 71.5], [27, 94]], [[69, 56], [54.5, 72], [40, 94]],
+  ],
+  rays: 9, hem: 17, tears: { 10: 0.07 }, seed: 3,
+}
+const DORSAL: Cloth = {
+  fan: [
+    [[99, 34], [95.6, 18], [87, 8]], [[94, 35], [87.6, 16], [75, 4.6]], [[88.5, 36.4], [78.6, 16], [62, 3.6]], [[83.4, 38], [69.6, 18], [49, 5]],
+    [[78.4, 39.4], [61.6, 21.4], [37, 9]], [[74.6, 40.8], [55.6, 26], [29, 15.5]], [[71.6, 42], [55.6, 30.6], [40, 23]],
+  ],
+  rays: 7, hem: 12, tears: {}, seed: 11,
+}
+const ANAL: Cloth = {
+  fan: [
+    [[123, 50], [118.6, 65], [110, 78]], [[114.6, 50.6], [107.6, 69], [97, 85]], [[105.6, 51], [96.6, 73], [84.5, 90]], [[96.6, 51], [85.6, 75.4], [72.5, 93.6]],
+    [[87.6, 51], [75.6, 77], [61, 95.6]], [[79.6, 51], [67, 77], [50, 96.6]], [[72, 50], [61.6, 71], [51, 85]],
+  ],
+  rays: 9, hem: 14, tears: { 9: 0.06 }, seed: 7,
 }
 
 /**
- * Traced from side photos of long-finned males (Commons C20 and C39 on a grid, the halfmoon plakat C04 under a
- * ghost of the drawing, iNat wild males): body about 2.8 long to deep, deepest behind the head and tapering to the
- * peduncle, the head a quarter of it, the lower jaw turned up past the upper lip, the eye high and near the snout.
+ * Traced from side photos laid on the art grid (Commons "Male Betta" and "Betta04"): 2.9 times as long as deep without the
+ * tail, the head three tenths of it, a straight slope from the nape to a small mouth that opens upward, and a thick
+ * tail stalk, more than half as deep as the body. The lower jaw is left out: it is the `jaw` fin.
  */
-const BODY =
-  'M157.6 41.8 C157.8 43.2 157.2 44.8 156.2 46.2 C154.2 49.2 150.6 52.2 146.4 54.6 C141.6 57.4 136 59.8 130 61.4 ' +
-  'C122 63.2 112 64 104 63.6 C94 63.2 85 61 78 58.8 C75.4 58 73.4 57 71.6 55.8 C68.8 54.2 66.6 52.6 65.8 50.6 ' +
-  'C66.6 48.6 68.8 47 71.6 45.4 C75 43.4 81 40 88 37 C96 33.8 105 31.2 114 30 C124 29 134 29.6 142 32.4 ' +
-  'C147 34.2 151 37 153.4 39.4 C154.4 40.3 155.2 40.8 155.4 41.4 L154.8 42.4 C155.8 42.2 156.8 41.8 157.6 41.8 Z'
+const NAPE = 'C129 24.2 136 26.8 142 29.6 C146 31.4 149.4 32.8 152.4 33.7 C154.8 34 156.8 34.8 156.9 36.2 C156.8 36.8 156.4 37.2 156 37.5'
+const THROAT = 'C143.4 52 138.6 54.6 133 56'
+const BELLY = 'C122 57.6 108 57.8 94 58 C86 58.2 78 58 70 57.2'
+const REAR = 'Q66.6 58 65.6 54.8 Q61.8 54.6 62.6 51 Q59.2 49.6 61 46.8 Q59.4 43.8 62.8 42.6 Q62.4 39.2 67 37.2'
+const BACK = 'C76 35 85 31.2 97 27.4 C105 25 113 24.2 121 24.2'
+const BODY = `M121 24.2 ${NAPE} L154.6 41.6 C153 45 150 47.6 147.4 49.4 ${THROAT} ${BELLY} ${REAR} ${BACK} Z`
+const GAPE = 'C154.8 38.8 153.6 40.4 153 42.4'
+/** The lower jaw's free edge: round the lip, which juts a little past the upper one, and back along the chin. */
+const JAW = 'M156 37.5 C157.4 37 158.4 37.6 158.3 38.8 C157.9 41 156.6 42.8 154.8 44.4 C152.6 46.4 150 48 147.4 49.4'
 
-/** The body's top and bottom edges, sampled: the rows of scales stay inside them. */
-const EDGE: readonly (readonly [number, number, number])[] = [
-  [72, 45.2, 55.6], [80, 41.4, 59.4], [88, 37, 61.6], [96, 33.9, 63], [104, 31.4, 63.6], [114, 30, 63.9], [124, 29.2, 63.2], [132, 29.5, 61], [138, 31, 59],
+/** The point on the flank at `x`, `v` of the way from the back to the belly. */
+const flank = (x: number, v: number): P => {
+  const top = x > 97 ? 27.4 - (x - 97) * 0.14 : 27.4 + (97 - x) * 0.31
+  return [x, top + v * (57.8 - top)]
+}
+/** One edge of the sheen, a small lobe per scale; `out` is up (-1) or down (1). */
+const lobes = (ps: readonly P[], out: number) =>
+  ps.slice(1).map((q, i) => `Q${pt([(ps[i]![0] + q[0]) / 2 - 0.5, (ps[i]![1] + q[1]) / 2 + 1.5 * out])} ${pt(q)}`).join(' ')
+const COLS = Array.from({ length: 13 }, (_, k) => k)
+const UPPER = COLS.map((k) => flank(121 - k * 4.2, 0.31 + 0.17 * (k / 12) ** 2.4 + 0.025 * Math.sin(k * 1.1) + (k ? 0 : 0.09)))
+const LOWER = COLS.map((k) => flank(121 - k * 4.2, 0.75 - 0.16 * (k / 12) ** 2 + 0.03 * Math.sin(k * 1.3 + 2))).reverse()
+/** The sheen: one long patch down the flank whose edge follows the scales, rounded off at both ends. */
+const SHEEN = `M${pt(UPPER[0]!)} ${lobes(UPPER, -1)} Q67.6 ${r1((UPPER[12]![1] + LOWER[0]![1]) / 2)} ${pt(LOWER[0]!)} ${lobes(LOWER, 1)} Q125.6 ${r1((UPPER[0]![1] + LOWER[12]![1]) / 2)} ${pt(UPPER[0]!)} Z`
+/** A whisper of scales: four rows of small arcs, on the sheen only. */
+const SCALES = [0.4, 0.485, 0.57, 0.655]
+  .flatMap((v, row) => Array.from({ length: 11 }, (_, k) => flank(119 - (row % 2) * 2.1 - k * 4.2, v)).filter(([x]) => x > [84, 78, 74, 82][row]!))
+  .map(([x, y]) => `M${pt([x, y - 1.3])} a1.3 1.3 0 0 0 0 2.6`)
+  .join(' ')
+
+/** A pelvic fin: a red feather along `ps`, narrow at the root, `w` wide at its middle, drawn out to a pale thread. */
+function feather(c: Palette, ps: readonly P[], w: number, fill: string): Layer[] {
+  const side = (s: number, t0: number) =>
+    Array.from({ length: 7 }, (_, i): P => {
+      const t = t0 + ((1 - t0) * i) / 6
+      const [a, b] = [along(ps, t - 0.02), along(ps, t + 0.02)]
+      const wide = 0.26 + 0.74 * Math.sin(Math.PI * Math.min(1, t * 1.08) ** 0.95)
+      const k = (s * w * wide * (1 - t ** 8)) / 2 / Math.hypot(b[0] - a[0], b[1] - a[1])
+      const p = along(ps, t)
+      return [p[0] - (b[1] - a[1]) * k, p[1] + (b[0] - a[0]) * k]
+    })
+  const shape = (t0: number) => {
+    const back = side(-1, t0).reverse()
+    return `${through(side(1, t0))} L${pt(back[0]!)}${through(back, true)} Z`
+  }
+  return [part(shape(0), fill), { d: shape(0.8), fill: c.tip }, stroke(through([0.08, 0.3, 0.5, 0.68].map((t) => along(ps, t))), c.ray, 0.8), stroke(shape(0), c.line, 1.3)]
+}
+
+/**
+ * Betta — the male Siamese fighting fish: a dark face with a small pouting mouth and a clean gill cover, a long body in
+ * three calm tones with a sheen along the flank, and wide silk fins whose colour runs from the root into the hem.
+ */
+function make(c: Palette): FishArt {
+  const silk = (f: Cloth, from: number, lean: number, tongues: number, folds: string): Layer[] => [
+    part(`${outline(f)} Z`, c.root),
+    { d: wash(f, from, lean, tongues), fill: c.hem },
+    { d: folds, fill: c.fold },
+    stroke(rays(f), c.ray, 0.7),
+    stroke(outline(f), c.line, 1.5),
+  ]
+  return {
+    body: BODY,
+    headEnd: 131,
+    tailPivot: [66, 47.5],
+    tail: silk(TAIL, 0.6, 0, 6, `${fold(TAIL, 5, 8, 0.24)} ${fold(TAIL, 11, 14, 0.2)}`),
+    fins: [
+      { name: 'ventral', pivot: [135, 54.6], under: true, layers: feather(c, [[132.4, 53], [133, 63], [130.4, 74], [124.6, 84.6], [122.4, 95.6]], 6, c.featherFar) },
+      { name: 'anal', pivot: [118, 56.4], under: true, layers: silk(ANAL, 0.56, 0, 5, fold(ANAL, 10, 12, 0.24)) },
+      { name: 'dorsal', pivot: [96, 28.6], under: true, layers: silk(DORSAL, 0.82, -0.24, 4, fold(DORSAL, 7, 9, 0.2)) },
+      { name: 'ventral', pivot: [130.6, 55], under: true, layers: feather(c, [[130.4, 53], [128.8, 62.4], [123.8, 72.6], [116, 82], [111, 94]], 7.4, c.feather) },
+      {
+        name: 'jaw',
+        pivot: [147.8, 48.8],
+        layers: [
+          { d: `${JAW} C146 46 149 43.4 153 42.4 C153.6 40.4 154.8 38.8 156 37.5 Z`, fill: c.mask },
+          { d: 'M156 37.5 C157.4 37 158.4 37.6 158.3 38.8 C157.9 41 156.6 42.6 155 44 C153.6 44 152.8 43.4 153 42.4 C153.6 40.4 154.8 38.8 156 37.5 Z', fill: c.lip },
+          stroke(`M156 37.5 ${GAPE}`, c.line, 0.9),
+          stroke(JAW, c.line, 1.6),
+        ],
+      },
+      {
+        name: 'pectoral',
+        pivot: [128.6, 47.4],
+        layers: [
+          part('M129.4 45 C126 41 122 38.4 118 38 C115 38.8 113.4 42 113 45.4 C112.8 49 114.4 52.2 117.4 53.6 C121.8 54.4 126.4 52.6 129.6 49.6 C130.6 48.4 130.6 46.2 129.4 45 Z', c.pec, c.pecLine, 0.9),
+          stroke('M127.2 45.8 L118.6 41.4 M126.8 47 L116.4 45.8 M126.8 48 L117 50 M127.4 49 L120 52', c.pecLine, 0.6),
+        ],
+      },
+    ],
+    layers: [
+      { d: BODY, fill: c.flank },
+      // body: the darker back, the sheen along the flank with its few scales
+      shade('M66 30 L134 14 L136 32 C128 33 121 30.6 113 31.8 C105 33.2 98 32.4 91 35.4 C84 38.2 77 38.6 66 37.4 Z', c.back),
+      shade(SHEEN, c.sheen),
+      { ...stroke(SCALES, c.scale, 0.55), clip: true },
+      // head: the dark face, the gill cover in one calm tone and its edge
+      shade('M124 18 C125.4 23.6 128.6 27.6 132.8 30.4 C131 36 131 44 134 50 C135 52.6 136.6 54.6 138.6 56.6 L162 60 L162 18 Z', c.mask),
+      shade('M133.4 30.8 C130.4 36.4 130.4 43.6 133 49 C134.4 52 136.4 54 138.6 56 L147 50 C143.4 48.6 141.4 45.4 140.8 42 C140.2 38.4 140.6 35 138.4 32.4 C137 31 135.2 30.4 133.4 30.8 Z', c.cheek),
+      stroke('M133.6 30.6 C130.4 36 130.2 43.4 132.8 48.8 C133.8 51 135.2 52.6 136.8 53.8', c.gill, 1.3),
+      // the mouth's inside, hidden while the jaw is closed, and the upper lip over it
+      { d: 'M152.4 41 L151.4 45.6 L154 44.6 L155.4 41 Z', fill: c.mask },
+      { d: 'M155.6 37 L153.1 41.6 C153 42.8 153.4 43.6 154 44 L155.4 43 C156.2 41.6 156.8 40.2 157 38.8 Z', fill: c.mouth },
+      shade('M153.6 33 C155.8 33.6 157.4 34.4 156.9 36.4 L156 37.5 C154.8 38.8 153.6 40.4 153 42.4 C152 40.6 152 36.8 153.4 33.8 Z', c.lip),
+      // the head's outline again, over its tones; nostril; the eye's ring
+      stroke(`M147.4 49.4 ${THROAT} ${BELLY} C68.4 57.1 67.2 57.6 66.1 58.7 L63.2 61.7`, c.line, 1.6),
+      stroke(`M59.4 34 L63.8 36.3 C65 37 66 37.4 67 37.2 ${BACK} ${NAPE}`, c.line, 1.6),
+      dots([[151.6, 35.6, 0.6]], c.line),
+      dots([[146.4, 38.8, 3.8]], c.ring),
+    ],
+    eyes: [{ cx: 146.4, cy: 38.8, r: 2.9 }],
+  }
+}
+
+/** The "mustard gas": a dark steel body and yellow fins edged in the same blue. */
+const MUSTARD: Palette = {
+  back: '#1B2A5C', flank: '#27437F', sheen: '#3A6C9C', scale: '#2F5688', mask: '#1A2142', cheek: '#2B3F70', gill: '#10142C', lip: '#4A4F72', mouth: '#3A0A22', ring: '#E0A23A',
+  root: '#F2B632', hem: '#2F5AA8', fold: 'rgba(60,24,10,0.2)', ray: 'rgba(60,24,10,0.34)', feather: '#F2B632', featherFar: '#C58420', tip: '#2F5AA8',
+  pec: 'rgba(255,226,150,0.5)', pecLine: '#17264F', line: '#12142B',
+}
+/** The red butterfly: a red body and fins, with a wide white band along every hem. */
+const BUTTERFLY: Palette = {
+  back: '#8E1F2E', flank: '#BE2B36', sheen: '#D4483F', scale: '#B63338', mask: '#6E1A2A', cheek: '#9C2632', gill: '#48101E', lip: '#8F4650', mouth: '#3A0A22', ring: '#F0B24A',
+  root: '#C22B36', hem: '#F4EDE4', fold: 'rgba(70,10,34,0.16)', ray: 'rgba(70,10,34,0.3)', feather: '#F4EDE4', featherFar: '#D3C3BC', tip: '#C22B36',
+  pec: 'rgba(255,226,214,0.55)', pecLine: '#7A1A28', line: '#2C0A16',
+}
+/** The solid white. */
+const WHITE: Palette = {
+  back: '#D3D6E2', flank: '#ECEDF2', sheen: '#FBFBFD', scale: '#DADDE8', mask: '#E6D9D8', cheek: '#F3E9E6', gill: '#A9A4B4', lip: '#DDB9B4', mouth: '#7A3040', ring: '#8FA6C8',
+  root: '#F4F5F9', hem: '#DCE3F1', fold: 'rgba(80,96,150,0.16)', ray: 'rgba(80,96,150,0.32)', feather: '#F4F5F9', featherFar: '#C6CEDF', tip: '#FFFFFF',
+  pec: 'rgba(255,255,255,0.7)', pecLine: '#8E98B4', line: '#2A3048',
+}
+export const betta = make(BLUE)
+export const bettaColours: readonly Colour[] = [
+  { id: 'azul', name: 'Azul e vermelho', art: () => make(BLUE) },
+  { id: 'borboleta', name: 'Borboleta', art: () => make(BUTTERFLY) },
+  { id: 'mostarda', name: 'Mostarda', art: () => make(MUSTARD) },
+  { id: 'branco', name: 'Branco', art: () => make(WHITE) },
 ]
-/** How far down the body (0 back, 1 belly) the point sits, or -1 outside a margin `m` from the edges. */
-function depth(x: number, y: number, m: number): number {
-  for (let i = 1; i < EDGE.length; i++) {
-    const a = EDGE[i - 1]!
-    const b = EDGE[i]!
-    if (x <= b[0]) {
-      const t = (x - a[0]) / (b[0] - a[0])
-      const top = a[1] + (b[1] - a[1]) * t
-      const bottom = a[2] + (b[2] - a[2]) * t
-      return y - m > top && y + m < bottom ? (y - top) / (bottom - top) : -1
-    }
-  }
-  return -1
-}
-/**
- * One thin arc per scale, the visible rear edge of each, in staggered rows: a sheen strongest mid-flank, thinning
- * to every other scale and a fainter tone toward the face, the belly and the tail base, gone at the edges.
- */
-const ARCS = Array.from({ length: 11 }, (_, row) => 32.4 + row * 3.1).flatMap((y, row) =>
-  Array.from({ length: 18 }, (_, k) => ({ x: 74 + (row % 2) * 1.8 + k * 3.6, y, k }))
-    .map((a) => ({ ...a, v: depth(a.x, a.y, 2.6) }))
-    .filter((a) => a.x >= 82 && a.x <= 131 && a.v >= 0 && a.v <= 0.74),
-)
-const arc = (a: { x: number; y: number }) => `M${r1(a.x)} ${r1(a.y - 1.5)} a1.5 1.5 0 0 0 0 3`
-const core = (a: { x: number; v: number }) => a.x >= 92 && a.x <= 124 && a.v >= 0.1 && a.v <= 0.6
-const SCALES = ARCS.filter(core).map(arc).join(' ')
-const SCALES_FAINT = ARCS.filter((a) => !core(a) && a.k % 2 === 0).map(arc).join(' ')
-
-const PIVOT: P = [70, 50.6]
-/** The veil: rays from the peduncle to its ruffled rear edge, from the upper lobe round to the drooping lower tip. */
-const T_BASE: P[] = [[71, 45.6], [71, 46.6], [71, 47.6], [71, 48.6], [71, 49.6], [71, 50.6], [71, 51.6], [71, 52.6], [71, 53.6], [71, 54.6], [71, 55.6]]
-const T_TIPS: P[] = [[40, 29], [30, 28.6], [21, 31], [13, 36.4], [7.4, 43.6], [4.6, 52], [4.8, 61], [7, 70], [10.8, 78.6], [16.2, 85.8], [23, 92.4]]
-const TAIL = `M82 44 L77 42.4 C67 36 53 30.6 40 29${edge(PIVOT, T_TIPS, 1.6)} C31.4 90.6 40 86.4 47 81 C53 76 59 70.6 65.6 66 C70 64 74 61 80 57 L82 56 Z`
-
-const D_BASE: P[] = [[103, 32.2], [99, 33.2], [95, 34.4], [91, 35.8], [87, 37.2], [83.4, 38.6], [80, 40], [76.8, 41.6], [74, 43.2]]
-const D_TIPS: P[] = [[98, 12.6], [90, 8.8], [81, 7], [71.6, 7], [62.4, 8.4], [53.4, 10.8], [45, 14], [37.4, 17.6], [30.4, 21.2]]
-const D_O: P = [86, 42]
-const DORSAL = `M108 33 L104.4 31.8 C103.6 25 101.6 18.4 98 12.6${edge(D_O, D_TIPS, 1.4)} C42 24 54 30.4 62 35.4 C67 38.6 72 41 76.4 43 L80 45 Z`
-
-const A_BASE: P[] = [[129, 61.8], [121, 63], [112, 63.6], [103, 63.4], [94, 62.8], [86, 61.2], [79, 59.6], [74, 58]]
-const A_TIPS: P[] = [[123, 74.6], [113, 80], [102, 84.6], [91, 88.4], [80, 91.6], [69, 94.4], [58.4, 96.6], [46, 98.2]]
-const A_O: P = [98, 56]
-const ANAL = `M133.4 60.2 C132.4 66 129.4 71 123 74.6${edge(A_O, A_TIPS, 1.4)} C52 94 57 86 60.4 78 C63.6 71 67.6 63.4 74.6 58 L80 57.6 Z`
-
-/**
- * Betta — the male Siamese fighting fish, a veiltail in royal blue with the red wash (the pet-shop "red-blue"):
- * deep blue body with big visible scales and a darker face, the bright blue dorsal and drooping veil tail streaked
- * red along the rays, the red anal fin, the long red pelvic fins with white tips, a small clear pectoral, the
- * upturned mouth. The long fins sweep back, fold like cloth and overlap: dorsal over the veil, pelvic over the anal.
- */
-export const betta: FishArt = {
-  body: BODY,
-  tailPivot: PIVOT,
-  tail: [
-    part(TAIL, B.fin),
-    { d: folds(T_BASE, PIVOT, T_TIPS, -0.1, 1.6, 0.3), fill: B.fold },
-    stroke(sweep(T_BASE.slice(1), T_TIPS.slice(1), (i) => -0.11 + i * 0.01, 0.18, 0.9), B.finRay, 0.8),
-    stroke(TAIL, B.line, 1.6),
-  ],
-  layers: [
-    // dorsal: tall, swept back over the tail
-    part(DORSAL, B.fin),
-    { d: folds(D_BASE, D_O, D_TIPS, -0.08, 1.4, 0.3), fill: B.fold },
-    stroke(sweep(D_BASE.slice(1, 8), D_TIPS.slice(1, 8), -0.08, 0.06), B.finRay, 0.8),
-    stroke(DORSAL, B.line, 1.6),
-    // far pelvic, the anal fin, then the near pelvic over it
-    part('M137.6 58 C136 67 132.6 75.6 128.6 82 C126.6 85.4 124.4 88 121.8 90.6 C123.4 86.6 125.2 83 126.4 79 C129 72 131.4 65.6 133.6 59.4 Z', B.redRay, B.line, 1.2),
-    part(ANAL, B.red),
-    { d: folds(A_BASE, A_O, A_TIPS, 0.08, 1.4, 0.3, 0), fill: B.redFold },
-    stroke(sweep(A_BASE.slice(1, 7), A_TIPS.slice(1, 7), 0.08, 0.06), B.redRay, 0.8),
-    stroke(ANAL, B.line, 1.6),
-    part('M139.4 57.2 C137 66 132 75 125.6 81.6 C122 85.4 118.2 88 114 90.4 C117 86.6 120.6 82.8 123.4 78.8 C128.4 72 132.6 65.8 135 59.2 Z', B.pelvic, B.line, 1.2),
-    part('M119.6 87.2 C117.8 88.4 116 89.4 114 90.4 C115.4 88.8 116.8 87.2 118.2 85.4 Z', B.tip),
-    part(BODY, B.body, B.line),
-    // body: the big scales, the darker face in front of the gill cover
-    { ...stroke(SCALES_FAINT, B.scaleFaint, 0.5), clip: true },
-    { ...stroke(SCALES, B.scale, 0.5), clip: true },
-    shade('M141.4 26 L141.4 32.6 C137.6 37.6 136.2 45 137.4 51.8 C138 54.8 139 56.8 140.4 58 L142 62 L160 62 L160 26 Z', B.head),
-    stroke('M141.4 32.6 C137.6 37.6 136.2 45 137.4 51.8 C137.9 54.2 138.7 56 139.8 57.2', B.gill, 1.2),
-    // pectoral: small, rounded, nearly clear
-    part('M137.4 46.4 C134.4 44.2 130.6 44.2 129 46.4 C127.8 48.2 128.6 51 131.2 52.2 C133.4 53 135.6 52.4 136.8 51 Z', B.pec, B.line, 1),
-    stroke(sweep([[137, 48.6]], [[130.6, 45], [129, 48.2], [130, 51.2], [132.8, 52.6]], 0.03, 0.15, 0.9), B.pecRay, 0.6),
-    // mouth: the gape running back and down from the notch between the jaws; the iris ring
-    stroke('M154.8 42.4 C154 42.9 153.2 43.4 152.4 43.9', B.line, 1),
-    part('M143.6 41.4 A3.9 3.9 0 1 0 151.4 41.4 A3.9 3.9 0 1 0 143.6 41.4 Z', B.ring),
-  ],
-  eyes: [{ cx: 147.5, cy: 41.4, r: 3 }],
-}

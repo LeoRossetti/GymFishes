@@ -1,13 +1,15 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { render } from '@testing-library/react'
 import { FISH_IDS } from '@/features/fish/catalog'
 import { Fish, type FishState } from '@/features/fish/Fish'
+import { preloadArt } from '@/features/fish/svg'
 import { pinToday } from './natal.fixture'
 
 const hatOf = (root: ParentNode) => root.querySelector<SVGGElement>('[data-natal="gorro"]')
 const draw = (variant: (typeof FISH_IDS)[number], state: FishState = 'still') =>
   render(<Fish variant={variant} state={state} />).container
 
+beforeAll(() => preloadArt())
 afterEach(() => void vi.useRealTimers())
 
 describe('the santa hat', () => {
