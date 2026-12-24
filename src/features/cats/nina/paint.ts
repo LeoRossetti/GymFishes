@@ -3,29 +3,28 @@ import type { Layer } from '@/features/fish/svg/types'
 import type { Pt } from '../math'
 import type { RigPart } from './rig'
 
-/** Nina's coat: slate, a warm grey in the middle, darker on crown, back and tail, silver on muzzle, chest and toes. */
+/** Nina's coat is one colour, a dark blue-grey: a step darker where the light does not reach, a step lighter where it slides over her. */
 export const N = {
-  coat: '#707482',
-  ghost: '#5B5E6C',
-  dark: '#4B4E5C',
-  deep: '#3D404C',
-  sheen: '#828797',
-  soft: '#787C8B',
-  light: '#9BA1B0',
-  muzzle: '#ABB1C0',
-  silver: '#CFD7E3',
-  rim: '#8C93A6',
-  line: '#1D1E27',
-  ear: '#A9A4B6',
-  earMid: '#7F798B',
-  earDeep: '#494552',
-  nose: '#4A4A56',
-  pad: '#3A3B46',
-  iris: '#DFD24C',
-  irisRim: '#A0952F',
-  pupil: '#0C0F16',
-  glint: '#F2F7FB',
-  whisker: '#F4F6FA',
+  coat: '#657082',
+  shade: '#505A6C',
+  deep: '#3E4555',
+  soft: '#6D788A',
+  sheen: '#768295',
+  light: '#8A95A7',
+  toe: '#929DAF',
+  rim: '#9AA6B9',
+  line: '#181A25',
+  ear: '#897F92',
+  earDeep: '#5B5665',
+  nose: '#2A2C3A',
+  noseShine: '#5C6176',
+  pad: '#33364A',
+  iris: '#D5C54E',
+  irisTop: '#A09036',
+  irisLow: '#EEE59C',
+  pupil: '#0B0D15',
+  glint: '#FFFDF8',
+  whisker: '#F6F7FB',
 }
 
 /** Painted under the fills, so half of it shows. */
@@ -34,6 +33,20 @@ export const LINE = 2.5
 export const clip = (d: string, fill: string): Layer => ({ d, fill, clip: true })
 export const clipLine = (d: string, color: string, width: number): Layer => ({ ...stroke(d, color, width), clip: true })
 export const outline = (d: string, width = LINE): Layer => ({ d, fill: N.line, stroke: N.line, strokeWidth: width })
+
+/**
+ * A piece of a leg: round at both joints, so it turns on either without opening a gap, and full of muscle between them.
+ * `up` and `down` are how far the flesh swells on each side, seen from the first joint to the second lying to the right.
+ */
+export function bone(a: Pt, ra: number, b: Pt, rb: number, up: number, down: number): string {
+  const d = Math.hypot(b[0] - a[0], b[1] - a[1])
+  const [ux, uy] = [(b[0] - a[0]) / d, (b[1] - a[1]) / d]
+  const p = (along: number, off: number) => `${(a[0] + ux * along - uy * off).toFixed(2)} ${(a[1] + uy * along + ux * off).toFixed(2)}`
+  return (
+    `M${p(0, -ra)} C${p(d * 0.32, -ra - up)} ${p(d * 0.62, -rb - up * 0.4)} ${p(d, -rb)} A${rb} ${rb} 0 0 1 ${p(d, rb)} ` +
+    `C${p(d * 0.62, rb + down * 0.4)} ${p(d * 0.32, ra + down)} ${p(0, ra)} A${ra} ${ra} 0 0 1 ${p(0, -ra)} Z`
+  )
+}
 
 /** The shade in a fold: a crescent from `a` to `b`, nothing at both ends, `w` thick in the middle. */
 export function fold(a: Pt, c1: Pt, c2: Pt, b: Pt, w: number): string {
