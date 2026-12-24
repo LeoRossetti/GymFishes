@@ -2,12 +2,11 @@ import { addDays, APP_TZ, dateAtNoon, parseDayKey, type DayKey } from './dates'
 import type { Period } from './periods'
 import { STRINGS } from './strings'
 
+/** "350 ml", "1,25 L", "43,3 L": a day's total keeps every glass; from 10 L up one decimal is enough. */
 export function formatVolume(ml: number): string {
   if (ml < 1000) return `${ml} ml`
-  const liters = Math.round(ml / 100) / 10
-  const fixed = liters.toFixed(1)
-  const trimmed = fixed.endsWith('.0') ? fixed.slice(0, -2) : fixed
-  return `${trimmed.replace('.', ',')} L`
+  const liters = (ml / 1000).toFixed(ml < 9995 ? 2 : 1)
+  return `${String(Number(liters)).replace('.', ',')} L`
 }
 
 const LONG_DATE = new Intl.DateTimeFormat('pt-BR', {

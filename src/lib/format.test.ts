@@ -15,15 +15,19 @@ describe('formatVolume', () => {
     expect(formatVolume(10000)).toBe('10 L')
   })
 
-  it('renders one decimal with a comma', () => {
+  it('renders up to two decimals with a comma below 10 L, so a glass is never rounded away', () => {
     expect(formatVolume(1500)).toBe('1,5 L')
-    expect(formatVolume(1800)).toBe('1,8 L')
-    expect(formatVolume(2050)).toBe('2,1 L')
+    expect(formatVolume(1250)).toBe('1,25 L')
+    expect(formatVolume(2050)).toBe('2,05 L')
+    expect(formatVolume(1049)).toBe('1,05 L')
+    expect(formatVolume(1004)).toBe('1 L')
   })
 
-  it('rounds to the nearest 100 ml', () => {
-    expect(formatVolume(1049)).toBe('1 L')
-    expect(formatVolume(1050)).toBe('1,1 L')
+  it('keeps one decimal from 10 L up, where a glass no longer shows', () => {
+    expect(formatVolume(9994)).toBe('9,99 L')
+    expect(formatVolume(9999)).toBe('10 L')
+    expect(formatVolume(43_250)).toBe('43,3 L')
+    expect(formatVolume(150_000)).toBe('150 L')
   })
 })
 
