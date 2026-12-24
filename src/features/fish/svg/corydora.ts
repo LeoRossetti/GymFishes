@@ -1,150 +1,129 @@
 import { dots, part, rays, shade, stroke } from './helpers'
 import type { Colour, FishArt, Layer } from './types'
 
-/** Corydoras sterbai: pale freckles on dark brown, orange spines. */
-const STERBAI = {
-  body: '#4F3F3C',
-  back: '#362A2B',
-  gill: '#6B5242',
-  seam: '#8F7765',
-  plate: '#F6EBC8',
-  plateLow: '#F4DD9C',
-  shoulder: '#E9C25A',
-  belly: '#F3CD82',
-  throat: '#F8E6C4',
+/** Skin, fins and eye. The freckles and the dark patches come apart (`Marks`): only some species wear them. */
+type Palette = Readonly<
+  Record<
+    | 'body' | 'back' | 'belly' | 'throat' | 'gill' | 'rim' | 'shoulder' | 'seam' | 'line' | 'mouth' | 'barbel' | 'barbelFar'
+    | 'limb' | 'limbFar' | 'web' | 'webRay' | 'fin' | 'finRay' | 'dorsal' | 'dorsalRay' | 'dorsalSpine' | 'socket' | 'iris',
+    string
+  >
+>
+/** Corydoras sterbai: near-black brown under off-white freckles, clear fins, orange only on the paired spines. */
+const STERBAI: Palette = {
+  body: '#3A3130',
+  back: '#2A2425',
+  belly: '#E6D1BD',
+  throat: '#EDDDD0',
+  gill: '#4D413C',
+  rim: '#231D1E',
+  shoulder: '#CDBE93',
+  seam: '#5C504A',
+  line: '#1A1516',
   mouth: '#2A191C',
-  barbel: '#E2AE8C',
-  barbelFar: '#B5836A',
-  limb: '#F5871F',
-  web: '#FFBE55',
-  webRay: '#B4500F',
-  limbFar: '#C9640F',
-  fin: '#EADDB6',
-  finRay: '#BBA782',
-  dorsalSpine: '#8A6C52',
-  mark: '#33272A',
-  iris: '#F2A65A',
-  line: '#1E1718',
-  freckle: '#F6EBC8',
-  crown: '#E9C25A',
-  dash: '#4F3F3C',
-  socket: '#362A2B',
-  rim: '#362A2B',
-  dorsal: '#EADDB6',
-  dorsalRay: '#BBA782',
-  dorsalMark: '#33272A',
-  ridge: '#F6EBC8',
-  nape: '#E9C25A',
-  cape: '#F6EBC8',
+  barbel: '#DCC3B0',
+  barbelFar: '#A58D7E',
+  limb: '#F28C22',
+  limbFar: '#C4691A',
+  web: '#F0D6AE',
+  webRay: '#C98A48',
+  fin: '#E4DCCC',
+  finRay: '#B9AD9A',
+  dorsal: '#E4DCCC',
+  dorsalRay: '#B9AD9A',
+  dorsalSpine: '#8C8074',
+  socket: '#211B1C',
+  iris: '#E39A5C',
 }
-type Palette = Readonly<Record<keyof typeof STERBAI, string>>
-/** The albino aeneus: peach and rose, clear fins, a red eye. */
-const ALBINA: Palette = {
-  body: '#F4B79C',
-  back: '#EDA387',
-  gill: '#F6C2AB',
-  seam: '#DF9378',
-  plate: '#F9CBB4',
-  plateLow: '#FBD8C4',
-  shoulder: '#FBDCCB',
-  belly: '#FCE3D5',
-  throat: '#FDEEE5',
-  mouth: '#7A2F38',
-  barbel: '#F2A190',
-  barbelFar: '#D98374',
-  limb: '#FBD3BF',
-  web: '#FDE8DC',
-  webRay: '#E5A78F',
-  limbFar: '#E8AE98',
-  fin: '#FDEDE4',
-  finRay: '#EDBFAC',
-  dorsalSpine: '#F2B59E',
-  mark: '#F8D9CA',
-  iris: '#E23B4E',
-  line: '#6E2F35',
-  freckle: '#FAD5C2',
-  crown: '#F3B59B',
-  dash: '#F6CDB8',
-  socket: '#E48F7E',
-  rim: '#DB8B74',
-  dorsal: '#FDEDE4',
-  dorsalRay: '#EDBFAC',
-  dorsalMark: '#F8D9CA',
-  ridge: '#F6BFA6',
-  nape: '#F3B59B',
-  cape: '#FAD5C2',
+/** Its freckles: by place on the head, by row on the armour, and the dark dashes of belly and fins. */
+const FRECKLES = {
+  head: '#EAE3D2',
+  crown: '#D8C493',
+  nape: '#E2D5B4',
+  cape: '#EAE3D2',
+  ridge: '#D9CFB8',
+  plate: '#EAE3D2',
+  plateLow: '#E8DAC2',
+  dash: '#4A3E3B',
+  fin: '#2E2627',
 }
-/** Corydoras aeneus: copper back, a green metal flank, a salmon belly and amber fins. */
+/** Corydoras panda: pinkish off-white and three black patches: mask, dorsal, tail stalk. */
+const PANDA: Palette = {
+  body: '#EBD2C3',
+  back: '#DDBDA8',
+  belly: '#F7E7DC',
+  throat: '#F8EAE1',
+  gill: '#EFC9BB',
+  rim: '#CB9C8B',
+  shoulder: '#F4E0CB',
+  seam: '#C09F8F',
+  line: '#2B2023',
+  mouth: '#4A2A2E',
+  barbel: '#EFCDBF',
+  barbelFar: '#C39C8E',
+  limb: '#EFD8CA',
+  limbFar: '#CDAF9F',
+  web: '#FAEFE7',
+  webRay: '#D8BBAB',
+  fin: '#F6EBE2',
+  finRay: '#D2BBAC',
+  dorsal: '#F6EBE2',
+  dorsalRay: '#D2BBAC',
+  dorsalSpine: '#2A262C',
+  socket: '#1B191F',
+  iris: '#C9A877',
+}
+/** Corydoras aeneus: rust-brown head and back, a green-bronze band down a rosy tan flank, clear amber fins. */
 const BRONZE: Palette = {
-  body: '#50492E',
-  back: '#84472A',
-  gill: '#9A5D34',
-  seam: '#7E7A48',
-  plate: '#6C8443',
-  plateLow: '#939A4C',
-  shoulder: '#C6CF5E',
-  belly: '#EFB384',
-  throat: '#F8D9B8',
-  mouth: '#2E1812',
-  barbel: '#E2A07A',
-  barbelFar: '#B07150',
-  limb: '#F0953C',
-  web: '#F8BC74',
-  webRay: '#B4601F',
-  limbFar: '#C06D22',
-  fin: '#EDB07C',
-  finRay: '#B87445',
-  dorsalSpine: '#A65F33',
-  mark: '#DD9A64',
-  iris: '#E8B04A',
-  line: '#26140F',
-  freckle: '#A9B355',
-  crown: '#A5633A',
-  dash: '#D99565',
-  socket: '#5E3320',
-  rim: '#5E3320',
-  dorsal: '#EDB07C',
-  dorsalRay: '#B87445',
-  dorsalMark: '#DD9A64',
-  ridge: '#A8663C',
-  nape: '#A5633A',
-  cape: '#A9B355',
+  body: '#AF7D57',
+  back: '#885738',
+  belly: '#F0D0B0',
+  throat: '#F2DABD',
+  gill: '#BD8D67',
+  rim: '#74492F',
+  shoulder: '#C2BC78',
+  seam: '#6E4C38',
+  line: '#27170F',
+  mouth: '#3A1E18',
+  barbel: '#DDB08E',
+  barbelFar: '#A87C60',
+  limb: '#DFA66E',
+  limbFar: '#AD784A',
+  web: '#F1D6B2',
+  webRay: '#C08D5C',
+  fin: '#EACBA0',
+  finRay: '#B98754',
+  dorsal: '#EACBA0',
+  dorsalRay: '#B98754',
+  dorsalSpine: '#9C6640',
+  socket: '#35231B',
+  iris: '#DDB465',
 }
-/** Corydoras duplicareus (sold as adolfoi): ivory, a black back, mask and dorsal, an orange nape. */
+/** Corydoras adolfoi: pale rosy cream, a black mask and a black band along the back, a bright orange nape between them. */
 const ADOLFOI: Palette = {
-  body: '#EFE3CB',
-  back: '#262230',
-  gill: '#F1DEC4',
-  seam: '#CDB995',
-  plate: '#F9F1DF',
-  plateLow: '#FBF4E5',
-  shoulder: '#F2963A',
-  belly: '#FBF3E2',
-  throat: '#FDF8EC',
-  mouth: '#33222A',
-  barbel: '#EBC2A2',
-  barbelFar: '#BF9578',
-  limb: '#F6E6C8',
-  web: '#FBF3E0',
-  webRay: '#CDB48C',
-  limbFar: '#D3BF9C',
-  fin: '#F6EEDD',
-  finRay: '#CDBE9F',
-  dorsalSpine: '#2C2735',
-  mark: '#E9DCC2',
-  iris: '#F2963A',
-  line: '#1B1722',
-  freckle: '#FAF0DC',
-  crown: '#8F7E70',
-  dash: '#EADBC0',
-  socket: '#262230',
-  rim: '#C9AE86',
-  dorsal: '#5B5368',
-  dorsalRay: '#403A4D',
-  dorsalMark: '#2C2735',
-  ridge: '#3B3548',
-  nape: '#F2963A',
-  cape: '#F8D2A0',
+  body: '#EBDAC8',
+  back: '#DFC9B4',
+  belly: '#F7ECDF',
+  throat: '#F8EEE4',
+  gill: '#EED3C0',
+  rim: '#C6A48B',
+  shoulder: '#F6E7CF',
+  seam: '#C9B09B',
+  line: '#231C1F',
+  mouth: '#3F272A',
+  barbel: '#EACDB9',
+  barbelFar: '#BD9C89',
+  limb: '#EEDDCB',
+  limbFar: '#C9B29E',
+  web: '#FAF1E6',
+  webRay: '#D5BFA9',
+  fin: '#F5ECDF',
+  finRay: '#CFBDA9',
+  dorsal: '#F5ECDF',
+  dorsalRay: '#CFBDA9',
+  dorsalSpine: '#5A4E50',
+  socket: '#1B181C',
+  iris: '#C09A6C',
 }
 
 type P = readonly [number, number]
@@ -192,12 +171,11 @@ const flank = (x: number, t: number): P => {
 }
 
 /**
- * The armour: one column per plate, wider toward the head, its edges meeting in a chevron at the seam between the two
- * rows. Every plate carries its own marks: small dots along the back and behind the gill cover, longer and taller
- * plate by plate until they join into the pale stripes of the tail half.
+ * The freckles of the armour: one column per plate, wider toward the head. Every plate carries its own marks: small dots
+ * along the back and behind the gill cover, longer and taller plate by plate until they join into the pale stripes of
+ * the tail half.
  */
-const armour = (C: Palette): Layer[] => {
-  const seams: string[] = []
+const armour = (S: typeof FRECKLES): Layer[] => {
   const pale: { d: string; fill: string }[] = []
   const low: string[] = []
   const dark: string[] = []
@@ -212,22 +190,26 @@ const armour = (C: Palette): Layer[] => {
       const cx = x + w / 2 + (((i * 3 + r * 7) % 5) - 2) * 0.1 * front
       const d = patch(flank(cx - len, t - h), flank(cx + len, t - h), flank(cx + len, t + h), flank(cx - len, t + h))
       if (r > 3) low.push(d)
-      else pale.push({ d, fill: r === 0 ? C.ridge : C.plate })
+      else pale.push({ d, fill: r === 0 ? S.ridge : S.plate })
     })
     if (i > 2 && i < 14) {
       const cx = x + w / 2
       const h = 0.026 - Math.abs(i - 7) * 0.0018
       dark.push(patch(flank(cx - w * 0.32, 0.885 - h), flank(cx + w * 0.32, 0.885 - h), flank(cx + w * 0.32, 0.885 + h), flank(cx - w * 0.32, 0.885 + h)))
     }
-    seams.push(`M${at(flank(x, 0))} L${at(flank(x, 0.47))} L${at(flank(x, 0.8))}`)
     x += w
   }
   return [
     ...byColour(pale),
-    { d: low.join(' '), fill: C.plateLow, clip: true },
-    { d: dark.join(' '), fill: C.dash, clip: true },
-    { d: seams.join(' '), fill: 'none', stroke: C.seam, strokeWidth: 0.55, clip: true },
+    { d: low.join(' '), fill: S.plateLow, clip: true },
+    { d: dark.join(' '), fill: S.dash, clip: true },
   ]
+}
+/** Where one plate ends and the next begins: all that shows of the armour on a fish without freckles. */
+const seams = (color: string): Layer => {
+  const d: string[] = []
+  for (let i = 0, x = 46.5; i < 15; x += 3.3 + i++ * 0.1) d.push(`M${at(flank(x, 0))} L${at(flank(x, 0.47))} L${at(flank(x, 0.8))}`)
+  return { d: d.join(' '), fill: 'none', stroke: color, strokeWidth: 0.55, clip: true }
 }
 
 /** Fin rays fanned evenly from `root`: `from` degrees above the horizontal (pointing back), `step` apart, one length each. `sag` bows the outer rays outward, as they splay in a living tail. */
@@ -265,6 +247,48 @@ const TAIL: Fan = { root: [47, 60], from: 30.5, step: 6.7, sag: 0.13, lengths: [
 const DORSAL: Fan = { root: [99, 36], from: 46, step: 10.6, sag: 0, lengths: [32, 30.6, 29.6, 29, 28.2, 27] }
 const ANAL: Fan = { root: [64, 70], from: -36, step: 14, sag: 0, lengths: [12.6, 17, 14] }
 
+/** The ragged edge of a dark patch over the armour, drawn from head to tail: one tooth per plate, no two alike. `t0` and `t1` are its height (0 back, 1 belly) at each end. */
+const teeth = (x0: number, x1: number, t0: number, t1: number, deep: number) => {
+  const n = Math.round(Math.abs(x0 - x1) / 3.7)
+  const on = (k: number, down: number): P => flank(x0 + ((x1 - x0) * k) / n, t0 + ((t1 - t0) * k) / n + down)
+  return Array.from({ length: n }, (_, i) => `Q${at(on(i + 0.35, deep * (1 + (((i * 5) % 4) - 1.5) * 0.3)))} ${at(on(i + 1, 0))}`).join(' ')
+}
+/** The dark of a dorsal fin: dense from the root and the spine, breaking into brush strokes along the rays; `reach` is how far it runs up each ray. */
+const shadow = (f: Fan, reach: readonly number[], fill: string): Layer => {
+  const on = (i: number, len: number): P => {
+    const deg = ((f.from - i * f.step) * Math.PI) / 180
+    return [f.root[0] - len * Math.cos(deg), f.root[1] - len * Math.sin(deg)]
+  }
+  const strokes = reach.map((len, i) => `Q${at(on(i - 0.5, len - 3.4))} ${at(on(i, len))}`)
+  return { d: `M100 34 L${at(on(-0.75, (reach[0] ?? 0) - 1.6))} ${strokes.join(' ')} L84 46 L101 42 Z`, fill }
+}
+const FULL_SAIL = [31, 29.4, 26.6, 24.8, 23, 21.4]
+const LOW_SAIL = [20.6, 16.4, 15.4, 13.4, 14.6, 15.6]
+
+/** The mask of the panda and the adolfoi: from the crown down through the eye to the cheek. */
+const MASK =
+  'M118.6 28 L134 33 C134.6 38.4 136.4 41.4 138 44.4 C139.6 47.6 139.8 51.4 138.6 54.6 C137.6 57.2 136.8 58.8 136.6 61 C136.4 63.2 135 64.8 133.4 64.2 C132 63.6 131.4 65.6 129.8 65.8 C127.8 66 127.2 63.6 126.4 61.4 C125.4 58.6 123.6 56.4 123.4 52.4 C123.2 47.6 123.6 45 121.8 41.6 C120.2 38.6 120.4 34 118.6 28 Z'
+/** The panda's black tail stalk, its front edge following the plates. */
+const STALK = 'M38 44 L56.6 44 C57.4 47.4 57.6 49.6 59.4 51.4 C59.2 53.2 61.2 54.4 61.6 56.4 C61 58 62.6 59.8 62.2 61.6 C61 63 61.4 64.8 60 66.2 C58.6 67.2 58.4 69.4 56.6 70.6 C53.4 72.8 50 75 38 76 Z'
+/** The adolfoi's band: narrow, from the front of the dorsal to the tail. */
+const BAND = `M40 40 L106.4 24 C105.4 32 106.4 37.6 104 43 L${at(flank(102.6, 0.29))} ${teeth(102.6, 42, 0.27, 0.37, 0.055)} L38 58 Z`
+/** Its orange nape, between the mask and the dorsal: strong on top, fading into the shoulder. */
+const ORANGE_NAPE = [
+  shade('M96 24 L126 28 C126 40 126 46 122.6 51 C120.4 54.6 117.6 53.6 114.6 55.6 C111 58 107 57.4 104.4 54 C101 49.6 99 36 96 24 Z', '#F3CBA0'),
+  shade('M96 24 L126 28 C126 38 125.6 41.6 122.4 44.8 C120 47.2 117.6 45.8 114.4 47.8 C110.8 50 106.6 49.6 104 46.4 C100 41 99 34 96 24 Z', '#F1902F'),
+]
+/** The bronze's flank: rosy tan below, a dark green-bronze band that narrows from the shoulder to the tail with a quiet gleam along it, and a rusty nape. */
+const BRONZE_SHEEN = [
+  shade(`M38 60 L${at(flank(110, 0.5))} C114 60 117 63 119 68 L119 74 L38 78 Z`, '#DDB08D'),
+  shade('M100 24 L125 28 C124.6 35 123.4 39.6 119.6 42.4 C116.8 44.4 114.6 42.6 111.4 43 C107.4 43.2 104.6 40 103 36 C102 33.4 101.4 29 100 24 Z', '#A65D34'),
+  shade(`M115 53 C114 47.4 111.6 43 109.4 40.4 C103 38.8 98 40 92 41.6 C76 46.4 60 52 42 55.4 L${at(flank(42, 0.66))} ${teeth(42, 111, 0.66, 0.73, 0.05)} C113 61.6 114.6 57.4 115 53 Z`, '#8F6B45'),
+  shade(`M112 52.6 C111 47.6 109 44.4 107 42.4 C102 41.6 97.6 42.8 92 44.4 C76 49 60 54.2 42 57 L${at(flank(42, 0.6))} ${teeth(42, 108, 0.6, 0.67, 0.05)} C110.4 60.4 111.6 56.6 112 52.6 Z`, '#454938'),
+  shade(`M97 55.6 C84 54.2 66 57 44 58.8 L${at(flank(44, 0.55))} ${teeth(44, 98, 0.55, 0.52, 0.06)} Z`, '#5F6A45'),
+]
+
+/** What a species wears over its skin: freckles, tones under the plate seams, patches over them, the dark of its dorsal. */
+type Marks = { spots?: typeof FRECKLES; sheen?: readonly Layer[]; patches?: readonly Layer[]; sail?: readonly number[] }
+
 /** A limb that grows out of the body: `halo` is the outline, pinched in under the fill at the root, so the line thins out to nothing there. */
 const rooted = (d: string, halo: string, fill: string, line: string, width: number): Layer[] => [part(halo, line, line, width * 2), { d, fill }]
 
@@ -272,15 +296,16 @@ const rooted = (d: string, halo: string, fill: string, line: string, width: numb
  * Coridora — Corydoras sterbai, the armoured catfish of the Guaporé (Mato Grosso): pale freckles on a dark bony
  * head, turning plate by plate into the stripes of the flank and then the barred tail; thick orange spines on the
  * paired fins, a stiff sail of a dorsal, the little adipose fin, short barbels at the corners of a fleshy lip.
+ * The panda, the bronze and the adolfoi share the drawing and wear their own patches instead of the freckles.
  */
-const make = (C: Palette): FishArt => ({
+const make = (C: Palette, { spots, sheen = [], patches = [], sail }: Marks): FishArt => ({
   body: BODY,
   headEnd: 119,
   tailPivot: [47, 60],
   tail: [
     part('M54 53 C49 52.4 47 51.8 44 51 C33 48 22 41.6 12 36.6 C8 34.8 4.6 35 4.2 36.8 C8 41.4 14 49 17.2 57 C18.2 59.8 18.2 62 17.4 64.6 C15 72 11.4 78.6 7.6 83 C7.4 85 10.6 85.6 14 84.2 C25 79.6 35 72.6 44 69 C47 68 49 67.6 54 67 Z', C.fin, C.line),
     fanRays(TAIL, C.finRay),
-    fanBars(TAIL, 12, 4.4, 1.25, C.mark),
+    ...(spots ? [fanBars(TAIL, 12, 4.4, 1.25, spots.fin)] : []),
   ],
   fins: [
     {
@@ -290,7 +315,8 @@ const make = (C: Palette): FishArt => ({
       layers: [
         part('M103.4 32.6 C96 24 88.6 15.6 80.6 9.6 C78.4 8.4 75.4 8.8 74.6 10.8 C74.4 13 72.4 14.4 72 16.8 C71.8 19 69.8 20.6 69.8 23 C69.8 25.4 68.2 27 68.4 29.4 C68.6 32 67.8 33.4 68.4 35.6 C69 38 70 39.6 72 41.6 L84 47 L101 42 Z', C.dorsal, C.line),
         fanRays(DORSAL, C.dorsalRay),
-        fanBars(DORSAL, 10, 4.4, 1.25, C.dorsalMark),
+        ...(spots ? [fanBars(DORSAL, 10, 4.4, 1.25, spots.fin)] : []),
+        ...(sail ? [shadow(DORSAL, sail, C.socket)] : []),
         part('M103.4 32.6 C96 24 88.6 15.6 80.6 9.6 C79.4 9 78.2 9.4 78.4 10.4 C85.4 17.4 92.6 26 99 35.6 Z', C.dorsalSpine, C.line, 1),
       ],
     },
@@ -355,20 +381,23 @@ const make = (C: Palette): FishArt => ({
   ],
   layers: [
     part('M60.6 48 C58 45 54.6 43.2 51.6 43 C49.4 43 49 45 49.8 46.6 L51 52 L60 52 Z', C.fin, C.line, 1.2),
-    dots([[54, 46.2, 1.1]], C.mark),
+    ...(spots ? [dots([[54, 46.2, 1.1]], spots.fin)] : []),
     part('M68 74 C65 79.6 59.6 84.4 53 86.6 C51.2 87 50.2 86 50.6 84.4 C51.6 80 53 75.6 55 70 Z', C.fin, C.line),
     fanRays(ANAL, C.finRay),
-    fanBars(ANAL, 6.5, 3.6, 1, C.mark),
+    ...(spots ? [fanBars(ANAL, 6.5, 3.6, 1, spots.fin)] : []),
     part(BODY, C.body),
     // tone zones: the darker back, the yellow belly with its uneven edge, the bony gill cover, the pale throat up to the lip
     shade('M40 40 L160 20 L156 60 C148 52 140 45.4 130 41.4 C120 38 108 37.6 98 40 C84 43.4 70 49 58 52 C52 53.4 46 53.6 40 54 Z', C.back),
     shade('M40 72 C52 69 60 71 68 71.8 C78 73.4 86 71.6 94 71 C102 70.4 106 68.4 112 67.6 L122 66 L128 90 L40 90 Z', C.belly),
     shade('M124 47 C118.4 52.6 117.4 61 122 72 C131 72 137.6 69 139.4 64.4 C140.4 61.4 138 60.2 135 59.4 C130 58 125.6 54 124 47 Z', C.gill),
     shade('M112 90 C113 78 116 71 121 67.6 C125 68.9 128 69 130 68.4 C133 67.4 137.4 64.8 140.2 63.6 L142.4 64.4 L142 68 L128 90 Z', C.throat),
-    ...armour(C),
+    ...sheen,
+    ...(spots ? armour(spots) : []),
+    seams(C.seam),
+    ...patches,
     // the freckles of the head: small and golden over the crown, larger and paler down the shoulder, wormy on the cheek
-    ...freckles([[104.4, 35.6, 1.2, 0.9, 0], [109.2, 34.2, 1, 0.8, 5], [113.4, 35, 1.2, 0.9, 5], [118, 34.4, 0.9, 0.7, 12], [121.6, 36.6, 1.1, 0.8, 22], [126, 37.4, 0.9, 0.7, 25], [129.6, 40.2, 1.1, 0.8, 28], [134, 41, 0.8, 0.65, 32], [137, 44, 1, 0.75, 40], [140.6, 46.2, 0.8, 0.65, 45], [143, 49.6, 0.9, 0.7, 50], [106.8, 39.4, 1.3, 1.1, 0], [111, 38.6, 1.1, 0.9, 10], [115.6, 39.2, 1.3, 1, 15], [119.6, 39.8, 1, 0.85, 20], [123.4, 41.4, 1.2, 0.95, 25], [126.4, 42.6, 0.8, 0.7, 30], [139, 48.8, 0.9, 0.75, 40], [146, 52.4, 0.8, 0.65, 55], [147.8, 56.2, 0.75, 0.65, 65], [139.6, 52.6, 1.1, 0.85, 40], [143.6, 54, 0.95, 0.8, 40], [145.4, 57.6, 0.9, 0.8, 30], [149.2, 59.4, 0.7, 0.6, 65]], C.crown, C.nape),
-    ...freckles([[108.8, 43.8, 1.6, 1.3, 10], [113.2, 43, 1.3, 1.1, 0], [117.4, 44, 1.5, 1.2, 20], [121.4, 45, 1.1, 1, 20], [107.6, 48.8, 1.7, 1.4, 0], [112.2, 47.8, 1.4, 1.6, 0], [116.8, 49, 1.3, 1.6, 12], [110.4, 53, 1.9, 1.4, -8], [114.8, 54.2, 1.3, 1.8, 8], [107.8, 58.2, 1.6, 1.5, 0], [112.6, 59.4, 1.9, 1.4, 12], [110.4, 64.2, 1.8, 1.3, 0], [115, 64.6, 1.3, 1.2, -20], [123, 53.4, 1.1, 2, 18], [122.8, 59.6, 1.8, 1.2, 55], [127.2, 57.8, 2.3, 1.05, 45], [127.6, 63.4, 2.2, 1.2, 18], [133, 58.4, 2.7, 1, -10], [132.8, 62.4, 1.5, 1, -18], [138.4, 56.4, 1.8, 1, -35], [137.6, 60.4, 1.4, 0.9, -25], [141.8, 58.6, 1.1, 0.9, 0]], C.freckle, C.cape),
+    ...(spots ? freckles([[104.4, 35.6, 1.2, 0.9, 0], [109.2, 34.2, 1, 0.8, 5], [113.4, 35, 1.2, 0.9, 5], [118, 34.4, 0.9, 0.7, 12], [121.6, 36.6, 1.1, 0.8, 22], [126, 37.4, 0.9, 0.7, 25], [129.6, 40.2, 1.1, 0.8, 28], [134, 41, 0.8, 0.65, 32], [137, 44, 1, 0.75, 40], [140.6, 46.2, 0.8, 0.65, 45], [143, 49.6, 0.9, 0.7, 50], [106.8, 39.4, 1.3, 1.1, 0], [111, 38.6, 1.1, 0.9, 10], [115.6, 39.2, 1.3, 1, 15], [119.6, 39.8, 1, 0.85, 20], [123.4, 41.4, 1.2, 0.95, 25], [126.4, 42.6, 0.8, 0.7, 30], [139, 48.8, 0.9, 0.75, 40], [146, 52.4, 0.8, 0.65, 55], [147.8, 56.2, 0.75, 0.65, 65], [139.6, 52.6, 1.1, 0.85, 40], [143.6, 54, 0.95, 0.8, 40], [145.4, 57.6, 0.9, 0.8, 30], [149.2, 59.4, 0.7, 0.6, 65]], spots.crown, spots.nape) : []),
+    ...(spots ? freckles([[108.8, 43.8, 1.6, 1.3, 10], [113.2, 43, 1.3, 1.1, 0], [117.4, 44, 1.5, 1.2, 20], [121.4, 45, 1.1, 1, 20], [107.6, 48.8, 1.7, 1.4, 0], [112.2, 47.8, 1.4, 1.6, 0], [116.8, 49, 1.3, 1.6, 12], [110.4, 53, 1.9, 1.4, -8], [114.8, 54.2, 1.3, 1.8, 8], [107.8, 58.2, 1.6, 1.5, 0], [112.6, 59.4, 1.9, 1.4, 12], [110.4, 64.2, 1.8, 1.3, 0], [115, 64.6, 1.3, 1.2, -20], [123, 53.4, 1.1, 2, 18], [122.8, 59.6, 1.8, 1.2, 55], [127.2, 57.8, 2.3, 1.05, 45], [127.6, 63.4, 2.2, 1.2, 18], [133, 58.4, 2.7, 1, -10], [132.8, 62.4, 1.5, 1, -18], [138.4, 56.4, 1.8, 1, -35], [137.6, 60.4, 1.4, 0.9, -25], [141.8, 58.6, 1.1, 0.9, 0]], spots.head, spots.cape) : []),
     // the gill cover's edge, with the bright rim of the shoulder plate widening down to the fin
     shade('M120.4 51.4 C118.6 58.6 119.2 63.6 122.4 68.4 L118.8 69 C115.6 63.6 115.8 58 119 53 Z', C.shoulder),
     stroke('M123.6 47.6 C118.4 53 117.6 61.4 122.4 67.4', C.rim, 1.3),
@@ -386,11 +415,11 @@ const make = (C: Palette): FishArt => ({
   eyes: [{ cx: 131.6, cy: 49.4, r: 3.6 }],
 })
 
-export const corydora = make(STERBAI)
+export const corydora = make(STERBAI, { spots: FRECKLES })
 
 export const corydoraColours: readonly Colour[] = [
   { id: 'sterbai', name: 'Sterbai', art: () => corydora },
-  { id: 'albina', name: 'Albina', art: () => make(ALBINA) },
-  { id: 'bronze', name: 'Bronze', art: () => make(BRONZE) },
-  { id: 'adolfoi', name: 'Adolfoi', art: () => make(ADOLFOI) },
+  { id: 'panda', name: 'Panda', art: () => make(PANDA, { patches: [shade(`${MASK} ${STALK}`, PANDA.socket)], sail: FULL_SAIL }) },
+  { id: 'bronze', name: 'Bronze', art: () => make(BRONZE, { sheen: BRONZE_SHEEN }) },
+  { id: 'adolfoi', name: 'Adolfoi', art: () => make(ADOLFOI, { sheen: ORANGE_NAPE, patches: [shade(`${MASK} ${BAND}`, ADOLFOI.socket)], sail: LOW_SAIL }) },
 ]

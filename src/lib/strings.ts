@@ -198,7 +198,7 @@ export const STRINGS = {
       betta: { azul: 'Azul e vermelho', borboleta: 'Borboleta', mostarda: 'Mostarda', branco: 'Branco' },
       goldfish: { vermelho: 'Vermelho e branco', laranja: 'Laranja', preto: 'Telescópio preto', calico: 'Cálico' },
       clownfish: { laranja: 'Laranja', preto: 'Preto', maroon: 'Maroon', clarkii: 'Clarkii' },
-      corydora: { sterbai: 'Sterbai', albina: 'Albina', bronze: 'Bronze', adolfoi: 'Adolfoi' },
+      corydora: { sterbai: 'Sterbai', panda: 'Panda', bronze: 'Bronze', adolfoi: 'Adolfoi' },
       colisa: { selvagem: 'Selvagem', cobalto: 'Cobalto', coral: 'Coral', mel: 'Mel' },
       pleco: { leopardo: 'Leopardo', albino: 'Albino', chocolate: 'Chocolate', azulado: 'Azulado' },
     },
