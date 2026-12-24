@@ -10,6 +10,7 @@ import { MAX_ML } from '@/lib/keypad'
 import { formatVolume } from '@/lib/format'
 import { STRINGS } from '@/lib/strings'
 import { Button } from '@/ui/Button'
+import { Close } from '@/ui/icons'
 import { BottleGrid } from './BottleGrid'
 import { LooseAmount } from './LooseAmount'
 import { OptionalChips } from './OptionalChips'
@@ -103,9 +104,22 @@ export function RegisterSheet({ entry, onClose }: { entry: Entry | undefined; on
         >
           <div className="h-1 w-10 rounded-[99px] bg-line" />
         </button>
-        <p className="text-center text-[38px] font-extrabold tabular-nums tracking-[-0.4px]">
-          {formatVolume(total)}
-        </p>
+        <div className="relative flex items-center justify-center">
+          <p className="text-center text-[38px] font-extrabold tabular-nums tracking-[-0.4px]">
+            {formatVolume(total)}
+          </p>
+          {total > 0 ? (
+            <button
+              type="button"
+              aria-label={STRINGS.registrar.limpar}
+              onClick={() => dispatch({ type: 'clear' })}
+              className="absolute right-0 flex h-11 w-11 items-center justify-center rounded-[99px] text-ink-2
+                         active:bg-line transition-colors duration-100"
+            >
+              <Close size={20} />
+            </button>
+          ) : null}
+        </div>
         {items.some((i) => i.kind === 'bottle') ? (
           <p className="text-center text-[13px] text-ink-2">{describeComposition(items)}</p>
         ) : null}

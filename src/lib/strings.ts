@@ -216,6 +216,7 @@ export const STRINGS = {
     fechar: 'Fechar',
     maximo: (volume: string) => `Máximo de ${volume} por registro`,
     apagar: 'Apagar',
+    limpar: 'Limpar',
     contador: (n: number, max: number) => `${n}/${max}`,
   },
   sync: {

@@ -97,6 +97,27 @@ describe('RegisterSheet', () => {
     expect(await screen.findAllByText('500 ml')).toHaveLength(2)
   })
 
+  it('Limpar appears once there is an amount and takes it all away', async () => {
+    renderWithProviders(<RegisterSheet entry={undefined} onClose={onClose} />)
+    expect(screen.queryByRole('button', { name: 'Limpar' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Garrafa azul/ }))
+    await userEvent.click(screen.getByRole('button', { name: '+250' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Limpar' }))
+    expect(screen.getByText('0 ml')).toBeInTheDocument()
+    expect(screen.queryByText('×1')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Registrar' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Limpar' })).not.toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('⌫ takes back a bottle tapped by mistake', async () => {
+    renderWithProviders(<RegisterSheet entry={undefined} onClose={onClose} />)
+    await userEvent.click(screen.getByRole('button', { name: '+250' }))
+    await userEvent.click(screen.getByRole('button', { name: /Garrafa azul/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Apagar' }))
+    expect(screen.getByRole('button', { name: /Registrar 250 ml/ })).toBeEnabled()
+  })
+
   it('submits an insert with the composition and closes optimistically', async () => {
     renderWithProviders(<RegisterSheet entry={undefined} onClose={onClose} />)
     await userEvent.click(screen.getByRole('button', { name: /Garrafa azul/ }))
