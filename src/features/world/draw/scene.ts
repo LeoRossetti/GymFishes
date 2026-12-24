@@ -91,9 +91,12 @@ export function newScene(g: Gl, animals: Animals, arrived: () => void) {
     gl.activeTexture(gl.TEXTURE0)
     const scene: Scene = { g, view: [w, h] }
     const order = [...f.actors].sort((a, b) => Number(!!b.swimmer.shadow) - Number(!!a.swimmer.shadow) || a.mind.s.z - b.mind.s.z)
-    for (const a of order) drawFish(scene, f, a)
-    for (const speck of f.specks) if (speck.kind !== 'ring') drawSpeck(scene, inPx(speck, ratio))
+    // the ones somebody wears are never behind a plant
+    const worn = ({ swimmer }: Actor) => swimmer.ml !== null
+    for (const a of order) if (!worn(a)) drawFish(scene, f, a)
     water.planes(sight, ratio, front)
+    for (const a of order) if (worn(a)) drawFish(scene, f, a)
+    for (const speck of f.specks) if (speck.kind !== 'ring') drawSpeck(scene, inPx(speck, ratio))
     for (const speck of f.specks) if (speck.kind === 'ring') drawSpeck(scene, inPx(speck, ratio))
   }
 

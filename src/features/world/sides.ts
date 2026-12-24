@@ -42,6 +42,22 @@ export function swapSides(all: readonly Sided[]): void {
   }
 }
 
+/** Nina, over the canvas: x and y of the screen, and how high the pair stands. */
+export type Cat = { x: number; y: number; tall: number }
+
+/** She swims where she likes, so the one fish with her keeps to the half she is not in. */
+export function giveWay(all: readonly Sided[], cat: Cat, width: number): void {
+  const [fish, second] = all.filter((a) => !a.leaving)
+  if (!fish?.mind.band || second) return
+  const [up, down] = fish.mind.tall
+  if (Math.abs(fish.mind.band.y - cat.y) > (up + down + cat.tall) / 2) return void (fish.side = 0)
+  const off = cat.x - width / 2
+  const side = off < 0 ? 1 : -1
+  if (Math.abs(off) < width * 0.06 || fish.side === side) return
+  fish.side = side
+  takeSide(fish)
+}
+
 /** Swims over there, one a little behind the other's back. */
 function takeSide({ mind, side }: Sided): void {
   const { pond, band, s, sp } = mind

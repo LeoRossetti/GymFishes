@@ -5,7 +5,7 @@ import { homeOf, MOUTH, PANORAMA, type Camera } from './camera'
 import { depthsOf, depthY, type Depths } from './depth'
 import { answer, curious, drawn, knock, noKnocks, type Finger } from './glass'
 import type { Shot, Swimmer } from './shot'
-import { nextSwap, partWays, shareOut, swapSides, type Sided } from './sides'
+import { giveWay, nextSwap, partWays, shareOut, swapSides, type Cat, type Sided } from './sides'
 import { sizeOf } from './size'
 import { goTo } from './swim/acts'
 import { heed, mingle, newMind, notice, settle, startled, think, type Mind, type Stage } from './swim/brain'
@@ -46,7 +46,7 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
   const stage: Stage = { now: 0, freeAt: 1.5, gap: [2, 5], quiet: 0 }
   const knocks = noKnocks()
   const later: { at: number; run: () => void }[] = []
-  const shoal = { actors: [] as Actor[], sync, step, rest, under, tap, hold, feed, calm: () => stage.quiet }
+  const shoal = { actors: [] as Actor[], /** Where Nina is, for the screens that hold her. */ cat: null as Cat | null, sync, step, rest, under, tap, hold, feed, calm: () => stage.quiet }
   let [shot, depths, width, x0]: [Shot | null, Depths | null, number, number] = [null, null, 1, 0]
   let swap = nextSwap(rnd)
   let last = { x: 0, surface: 0, floor: 1 }
@@ -181,8 +181,10 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
     stage.now += dt
     knocks.wary = Math.max(0, knocks.wary - dt / 7)
     for (const l of later.splice(0)) if (l.at <= stage.now) l.run(); else later.push(l)
+    const cat = shot?.scroll === undefined ? shoal.cat : null
+    if (cat) giveWay(shoal.actors, cat, w)
     swap -= dt
-    if (swap < 0) {
+    if (swap < 0 && !cat) {
       swap = nextSwap(rnd)
       swapSides(shoal.actors)
     }

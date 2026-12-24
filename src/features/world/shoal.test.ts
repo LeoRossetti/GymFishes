@@ -191,6 +191,23 @@ describe('two at nearly the same depth', () => {
     expect(crowd([{ ...me, ml: 1250, size: 110 }, { ...ana, ml: 1500, size: 110 }, { key: 'ghost', fish: 'tambaqui', ml: 1350, size: 110, ghost: true }], 60, small).share).toBeLessThan(0.35)
   })
 
+  it('and the fish beside Nina, who swims where she likes, stays out from under her', () => {
+    const under = (cat: boolean) => {
+      const w = water(hoje({ cast: [me] }))
+      let [t, met, all] = [0, 0, 0]
+      w.live(90, () => {
+        t += DT
+        const x = w.cam.x + W / 2 + 115 * Math.sin((t / 18) * 2 * Math.PI)
+        w.shoal.cat = cat ? { x: x - w.cam.x, y: depthY(1000, hoje()), tall: 110 } : null
+        all++
+        if (Math.abs(w.of('me').mind.s.x - x) < 90) met++
+      })
+      return met / all
+    }
+    expect(under(true)).toBeLessThan(0.3)
+    expect(under(true)).toBeLessThan(under(false) * 0.7)
+  })
+
   it('those that never stop only pass each other', () => {
     expect(crowd([{ ...me, fish: 'shark', ml: 1250 }, { ...ana, fish: 'tuna', ml: 1300 }]).longest).toBeLessThan(8)
     expect(crowd([{ ...me, fish: 'mahimahi', ml: 1250 }, { ...ana, fish: 'betta', ml: 1300 }]).longest).toBeLessThan(4)

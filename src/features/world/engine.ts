@@ -11,6 +11,7 @@ import type { Finger } from './glass'
 import { lightOf, skinOf } from './light'
 import { newPace, paced } from './pace'
 import { newShoal, type Build } from './shoal'
+import type { Cat } from './sides'
 import { currentShot, onFeed, onScroll, scrollNow, subscribeShot, type Shot, type Swimmer } from './shot'
 import { sizeOf } from './size'
 import { newSpecks } from './specks'
@@ -23,6 +24,7 @@ export type Host = {
   moved: (ticks: readonly number[], x: number) => void
   /** Everybody is in the picture: the still one can go. */
   living: () => void
+  cat: () => Cat | null
 }
 
 /** Two frames of a 120 Hz screen make one of ours. */
@@ -89,6 +91,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
   function step(dt: number, shot: Shot, camera: Camera): void {
     time += dt
     steer(camera, aimAt(shot), dt)
+    shoal.cat = host.cat()
     shoal.step(dt, camera, width)
     specks.step(dt, camera.surface)
     const k = 1 - Math.exp(-dt / 0.35)

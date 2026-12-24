@@ -6,6 +6,7 @@ import { habitatOf } from '@/features/fish/catalog'
 import { isNatal } from '@/features/natal/natal'
 import { MOUTH } from './camera'
 import { depthY } from './depth'
+import type { Cat } from './sides'
 import { onFeed, type Shot, type Swimmer } from './shot'
 import { sizeOf } from './size'
 
@@ -27,7 +28,7 @@ export function waterOf(shot: Shot, s: Swimmer, width: number) {
   return { roams, size, water: { left, top: shot.top, right, bottom: shot.bottom }, target: { x: (left + right) / 2, y: Math.min(shot.bottom - half, Math.max(shot.top + half, y)) } }
 }
 
-export type Pets = Map<string, { tap: (x: number, y: number) => boolean }>
+export type Pets = Map<string, { tap: (x: number, y: number) => boolean; /** Where the screen holds her; null while she is on her way or roams. */ at: () => Cat | null }>
 
 /** `pan` holds what moves with the panorama; `x` is where the camera is now. */
 export function Nina({ shot, swimmer, width, still, pets, x }: { shot: Shot; swimmer: Swimmer; width: number; still: boolean; pets: RefObject<Pets>; x: () => number }) {
@@ -40,9 +41,12 @@ export function Nina({ shot, swimmer, width, still, pets, x }: { shot: Shot; swi
   useEffect(() => {
     const all = pets.current
     if (ghost) return
-    all.set(key, { tap: (px, py) => nina.current?.tap(px + (roams ? x() : 0), py) ?? false })
+    all.set(key, {
+      tap: (px, py) => nina.current?.tap(px + (roams ? x() : 0), py) ?? false,
+      at: () => (roams || !nina.current ? null : { ...nina.current.at(), tall: size * DOWN }),
+    })
     return () => void all.delete(key)
-  }, [key, ghost, roams, pets, x])
+  }, [key, ghost, roams, size, pets, x])
 
   useEffect(() => onFeed((who) => who === key && nina.current?.eat()), [key])
 
