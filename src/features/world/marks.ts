@@ -1,7 +1,7 @@
 // What the thermometer says beside its bars, and the room it takes from the fish.
 import type { Shot } from './shot'
 
-/** px between two labels at the least. */
+/** px between two labels, where there is room for more than two or three. */
 const APART = 44
 
 /** Half a litre, then 1, 2 and 5 of everything. */
@@ -13,7 +13,12 @@ function* rounds(): Generator<number> {
 /** The amounts on a scale up to `fullMl` that is so many px long: the ones written out, and the small marks between them. */
 export function marksOf(fullMl: number, px: number): { labels: number[]; ticks: number[] } {
   let step = 0
-  for (step of rounds()) if (step >= fullMl || (step / fullMl) * px >= APART) break
+  for (const next of rounds()) {
+    // a scale says more than 0, however little room there is
+    if (next > fullMl) break
+    step = next
+    if ((step / fullMl) * px >= APART) break
+  }
   const upTo = (from: number) => Array.from({ length: Math.max(0, Math.floor((fullMl - from) / step) + 1) }, (_, i) => from + i * step)
   return { labels: upTo(0), ticks: upTo(step / 2) }
 }
