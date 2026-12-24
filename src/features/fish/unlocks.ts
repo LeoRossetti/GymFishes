@@ -17,7 +17,6 @@ export type UnlockFacts = {
   dayTotalsMl: readonly number[]
   /** Per registered day, the earliest São Paulo hour of a register (days with no `drank_at` are absent). */
   firstHours: readonly number[]
-  bestDayMl: number
   totalMl: number
   registers: number
 }
@@ -33,12 +32,7 @@ export function unlockFacts(
 ): UnlockFacts {
   const byDay = dayTotals(entries, profileId)
   const dayTotalsMl = [...byDay.values()]
-  let totalMl = 0
-  let bestDayMl = 0
-  for (const ml of dayTotalsMl) {
-    totalMl += ml
-    if (ml > bestDayMl) bestDayMl = ml
-  }
+  const totalMl = dayTotalsMl.reduce((sum, ml) => sum + ml, 0)
   let registers = 0
   const firstHour = new Map<DayKey, number>()
   for (const e of entries) {
@@ -56,7 +50,6 @@ export function unlockFacts(
     registeredDays: days.size,
     dayTotalsMl,
     firstHours: [...firstHour.values()],
-    bestDayMl,
     totalMl,
     registers,
   }
@@ -82,8 +75,6 @@ export function meets(u: Unlock, f: UnlockFacts): boolean {
       return goalDays(f, u.ml) >= u.days
     case 'days':
       return f.registeredDays >= u.days
-    case 'record':
-      return f.bestDayMl >= u.ml
     case 'count':
       return f.registers >= u.registers
     case 'volume':
@@ -112,8 +103,6 @@ export function unlockProgress(u: Unlock, f: UnlockFacts): Progress | null {
       return progress(goalDays(f, u.ml), u.days)
     case 'days':
       return progress(f.registeredDays, u.days)
-    case 'record':
-      return progress(f.bestDayMl, u.ml)
     case 'count':
       return progress(f.registers, u.registers)
     case 'volume':

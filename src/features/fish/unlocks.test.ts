@@ -63,11 +63,6 @@ describe('unlockedFish', () => {
     expect(unlockedFish(goal(15), 'a').has('tuna')).toBe(true)
   })
 
-  it('needs one day of at least 2,5 L for the mahi-mahi', () => {
-    expect(unlockedFish([e('a', 2000, '2026-06-01'), e('a', 499, '2026-06-01')], 'a').has('mahimahi')).toBe(false)
-    expect(unlockedFish([e('a', 2000, '2026-06-01'), e('a', 500, '2026-06-01')], 'a').has('mahimahi')).toBe(true)
-  })
-
   it('unlocks the dourado at 75 registers and the sailfish at 250, whatever their size', () => {
     const many = (n: number) => Array.from({ length: n }, (_, i) => e('a', 100, addDays('2026-06-01', i % 5)))
     expect(unlockedFish(many(74), 'a').has('dourado')).toBe(false)
@@ -84,23 +79,22 @@ describe('unlockedFish', () => {
     expect(unlockedFish(litres(150), 'a').has('shark')).toBe(true)
   })
 
-  it('unlocks the pintado at 50 days with a register and the whale at 100, in a row or not', () => {
+  it('unlocks the mahi-mahi at 30 days with a register, the pintado at 50 and the whale at 75, in a row or not', () => {
     const days = (n: number) => Array.from({ length: n }, (_, i) => e('a', 100, addDays('2026-06-01', 2 * i)))
+    expect(unlockedFish(days(29), 'a').has('mahimahi')).toBe(false)
+    expect(unlockedFish(days(30), 'a').has('mahimahi')).toBe(true)
     expect(unlockedFish(days(49), 'a').has('pintado')).toBe(false)
     expect(unlockedFish(days(50), 'a').has('pintado')).toBe(true)
-    expect(unlockedFish(days(99), 'a').has('whale')).toBe(false)
-    expect(unlockedFish(days(100), 'a').has('whale')).toBe(true)
+    expect(unlockedFish(days(74), 'a').has('whale')).toBe(false)
+    expect(unlockedFish(days(75), 'a').has('whale')).toBe(true)
   })
 
   it('ignores deleted rows and other members', () => {
     const noise = [
       ...run(3).map((r) => ({ ...r, deleted_at: '2026-06-09T00:00:00Z' })),
       ...run(3).map((r) => ({ ...r, profile_id: 'b' })),
-      e('a', 3500, '2026-06-01', { deleted_at: '2026-06-09T00:00:00Z' }),
     ]
-    const set = unlockedFish(noise, 'a')
-    expect(set.has('clownfish')).toBe(false)
-    expect(set.has('mahimahi')).toBe(false)
+    expect(unlockedFish(noise, 'a').has('clownfish')).toBe(false)
   })
 })
 
@@ -121,7 +115,6 @@ describe('unlockFacts', () => {
       registeredDays: 4,
       dayTotalsMl: [500, 4500, 500, 100],
       firstHours: [7],
-      bestDayMl: 4500,
       totalMl: 5600,
       registers: 5,
     })
@@ -134,7 +127,6 @@ describe('unlockFacts', () => {
       registeredDays: 0,
       dayTotalsMl: [],
       firstHours: [],
-      bestDayMl: 0,
       totalMl: 0,
       registers: 0,
     })
@@ -190,12 +182,6 @@ describe('the counted achievements', () => {
     expect(meets(DAYS, unlockFacts([...twice, { ...july30, deleted_at: '2026-07-31T00:00:00Z' }], 'a'))).toBe(false)
     expect(meets(DAYS, unlockFacts([...twice, july30], 'a'))).toBe(true)
   })
-
-  it('record: a best day of exactly 3,5 L meets', () => {
-    const RECORD: Unlock = { kind: 'record', ml: 3500 }
-    expect(meets(RECORD, unlockFacts([e('a', 2000, '2026-06-01'), e('a', 1499, '2026-06-01')], 'a'))).toBe(false)
-    expect(meets(RECORD, unlockFacts([e('a', 2000, '2026-06-01'), e('a', 1500, '2026-06-01')], 'a'))).toBe(true)
-  })
 })
 
 describe('unlockProgress', () => {
@@ -224,14 +210,12 @@ describe('unlockProgress', () => {
     expect(unlockProgress({ kind: 'mornings', before: 9, days: 5 }, facts)).toEqual({ current: 2, target: 5 })
     expect(unlockProgress({ kind: 'goalDays', ml: 2000, days: 10 }, facts)).toEqual({ current: 2, target: 10 })
     expect(unlockProgress({ kind: 'days', days: 60 }, facts)).toEqual({ current: 3, target: 60 })
-    expect(unlockProgress({ kind: 'record', ml: 3500 }, facts)).toEqual({ current: 2500, target: 3500 })
     expect(unlockProgress({ kind: 'count', registers: 100 }, facts)).toEqual({ current: 3, target: 100 })
   })
 
   it('never passes the target', () => {
     const facts = unlockFacts(run(40), 'a', TODAY)
     expect(unlockProgress({ kind: 'count', registers: 30 }, facts)).toEqual({ current: 30, target: 30 })
-    expect(unlockProgress({ kind: 'record', ml: 400 }, facts)).toEqual({ current: 400, target: 400 })
   })
 
   it('shows no progress for the starters', () => {
@@ -275,7 +259,6 @@ describe('the regular user (pacing fixture)', () => {
     expect(goalDays(f.dayTotalsMl)).toBe(days.filter((d) => regularUserMl(d) >= 2000).length)
     expect(f.registers).toBe(3 * 122)
     expect(f.totalMl).toBe(days.reduce((sum, d) => sum + regularUserMl(d), 0))
-    expect(f.bestDayMl).toBe(2600)
   })
 })
 
@@ -292,8 +275,11 @@ describe('the ladder, for the regular user', () => {
     expect(earned(14).size - STARTERS.length).toBeGreaterThanOrEqual(2)
   })
 
-  it('lands the whale after day 99, and every fish by day 150', () => {
-    expect(earned(99).has('whale')).toBe(false)
-    expect(earned(150)).toEqual(new Set(FISH_IDS))
+  it('never leaves more than three weeks without a new fish, and gives every one by day 100', () => {
+    const days = Array.from({ length: 100 }, (_, i) => i + 1)
+    const news = days.filter((n) => earned(n).size > (n > 1 ? earned(n - 1).size : STARTERS.length))
+    const waits = news.map((n, i) => n - (news[i - 1] ?? 0))
+    expect(Math.max(...waits)).toBeLessThanOrEqual(21)
+    expect(earned(100)).toEqual(new Set(FISH_IDS))
   })
 })

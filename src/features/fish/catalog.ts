@@ -3,8 +3,7 @@ import { STRINGS } from '@/lib/strings'
 
 /**
  * M10 spec §3 table order: the four starters, then the fourteen achievements from the quickest to
- * the slowest to earn, which is also the animals' real size, the whale last. It is the gallery order
- * and the priority among fish unlocked by the same register.
+ * the slowest to earn. It is the gallery order and the priority among fish unlocked by the same register.
  */
 export const FISH_IDS = [
   'guppy',
@@ -22,9 +21,9 @@ export const FISH_IDS = [
   'pintado',
   'pirarucu',
   'tuna',
+  'whale',
   'sailfish',
   'shark',
-  'whale',
 ] as const
 
 export type FishId = (typeof FISH_IDS)[number]
@@ -36,13 +35,12 @@ export type Unlock =
   | { kind: 'mornings'; before: number; days: number }
   | { kind: 'goalDays'; ml: number; days: number }
   | { kind: 'days'; days: number }
-  | { kind: 'record'; ml: number }
   | { kind: 'count'; registers: number }
   | { kind: 'volume'; ml: number }
 
 /**
- * The ladder (M10 spec §3, eased 2026-11-13): nothing before day 3, and someone who misses about a day a
- * week and drinks about 1,7 L lands the whale around month four.
+ * The ladder (M10 spec §3, eased 2026-11-13 and 2026-12-24): nothing before day 3, nothing that asks for more
+ * than 2 L in a day, and someone who misses about a day a week and drinks about 1,7 L has them all by day 100.
  */
 export const UNLOCKS: Record<FishId, Unlock> = {
   guppy: { kind: 'starter' },
@@ -55,14 +53,14 @@ export const UNLOCKS: Record<FishId, Unlock> = {
   tambaqui: { kind: 'goalDays', ml: 2000, days: 5 },
   dourado: { kind: 'count', registers: 75 },
   barracuda: { kind: 'streak', days: 10 },
-  mahimahi: { kind: 'record', ml: 2500 },
+  mahimahi: { kind: 'days', days: 30 },
   grouper: { kind: 'volume', ml: 60_000 },
   pintado: { kind: 'days', days: 50 },
   pirarucu: { kind: 'streak', days: 14 },
   tuna: { kind: 'goalDays', ml: 2000, days: 15 },
+  whale: { kind: 'days', days: 75 },
   sailfish: { kind: 'count', registers: 250 },
   shark: { kind: 'volume', ml: 150_000 },
-  whale: { kind: 'days', days: 100 },
 }
 
 /** Where the fish lives: it turns the member's tube water river green or reef blue as the day fills. */
@@ -145,8 +143,6 @@ export function unlockLabel(u: Unlock): string {
       return STRINGS.peixes.diasCom(u.days, formatVolume(u.ml))
     case 'days':
       return STRINGS.peixes.diasComRegistro(u.days)
-    case 'record':
-      return STRINGS.peixes.umDiaCom(formatVolume(u.ml))
     case 'count':
       return STRINGS.peixes.registros(u.registers)
     case 'volume':

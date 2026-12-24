@@ -102,7 +102,7 @@ describe('Ranking', () => {
 
   it('shows the July wrap-up, and the comparison card on the month period', async () => {
     renderRanking()
-    expect(screen.getByText('Julho encerrado — Ana venceu 🏆')).toBeInTheDocument()
+    expect(screen.getByText('Julho encerrado: Ana venceu 🏆')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Mês' }))
     expect(screen.getByText('Médias e recordes')).toBeInTheDocument()
   })

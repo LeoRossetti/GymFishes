@@ -78,7 +78,7 @@ export const STRINGS = {
     registros: 'Registros',
     de: (a: number, b: number) => `${a} de ${b}`,
     semDados: '—',
-    encerrado: (mes: string, resultado: string) => `${mes} encerrado — ${resultado}`,
+    encerrado: (mes: string, resultado: string) => `${mes} encerrado: ${resultado}`,
     venceu: (nome: string) => `${nome} venceu 🏆`,
     empate: 'Empate',
     versus: ' × ',
@@ -155,7 +155,6 @@ export const STRINGS = {
     },
     inicial: 'Inicial',
     sequenciaDias: (dias: number) => `Sequência de ${dias} ${dias === 1 ? 'dia' : 'dias'}`,
-    umDiaCom: (volume: string) => `Um dia com ${volume}`,
     registros: (n: number) => `${n} registros`,
     acumulados: (volume: string) => `${volume} acumulados`,
     antesDasEmDias: (hora: number, dias: number) => `Antes das ${hora}h em ${dias} dias`,
@@ -222,7 +221,7 @@ export const STRINGS = {
   sync: {
     pendente: 'Aguardando envio',
     falhou: 'Falha ao enviar',
-    falhaTentarNovamente: 'Falha ao enviar — tentar novamente',
+    falhaTentarNovamente: 'Falha ao enviar, tentar novamente',
     desatualizado: 'Pode estar desatualizado',
   },
   atualizacao: {

@@ -27,7 +27,7 @@ function remember(key: string): void {
 }
 
 /**
- * "Julho encerrado — Ela venceu 🏆" at the top of Ranking during the following month, until
+ * "Julho encerrado: Ela venceu 🏆" at the top of Ranking during the following month, until
  * dismissed on this device (spec §5.3). Not synced on purpose.
  */
 export function MonthWrapUp({ entries, members, userId, today }: Props) {

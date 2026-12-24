@@ -58,7 +58,7 @@ describe('FishGrid', () => {
         : id === 'shark'
           ? { current: 84_500, target: 150_000 }
           : id === 'mahimahi'
-            ? { current: 2300, target: 2500 }
+            ? { current: 23, target: 30 }
             : id === 'pufferfish'
               ? { current: 5, target: 5 }
               : null
@@ -83,11 +83,11 @@ describe('FishGrid', () => {
       expect(card).toHaveAccessibleDescription('150 L acumulados 84 de 150')
     })
 
-    it('a record shows litres with one decimal comma', () => {
+    it('days with a register show whole days', () => {
       renderWithProgress()
       const card = screen.getByRole('button', { name: 'Mahi-mahi' })
-      expect(card).toHaveTextContent('2,3 de 2,5')
-      expect(card).toHaveAccessibleDescription('Um dia com 2,5 L 2,3 de 2,5')
+      expect(card).toHaveTextContent('23 de 30')
+      expect(card).toHaveAccessibleDescription('30 dias com registro 23 de 30')
     })
 
     it('an unlocked fish shows no progress', () => {

@@ -8,7 +8,7 @@ describe('catalog', () => {
     expect(ALL_FISH_AVAILABLE).toBe(false)
   })
 
-  it('orders the fourteen achievements from the quickest to the slowest, the whale last', () => {
+  it('orders the fourteen achievements from the quickest to the slowest', () => {
     expect(FISH_IDS.slice(4)).toEqual([
       'clownfish',
       'pufferfish',
@@ -21,9 +21,9 @@ describe('catalog', () => {
       'pintado',
       'pirarucu',
       'tuna',
+      'whale',
       'sailfish',
       'shark',
-      'whale',
     ])
   })
 
@@ -39,14 +39,14 @@ describe('catalog', () => {
       tambaqui: { kind: 'goalDays', ml: 2000, days: 5 },
       dourado: { kind: 'count', registers: 75 },
       barracuda: { kind: 'streak', days: 10 },
-      mahimahi: { kind: 'record', ml: 2500 },
+      mahimahi: { kind: 'days', days: 30 },
       grouper: { kind: 'volume', ml: 60_000 },
       pintado: { kind: 'days', days: 50 },
       pirarucu: { kind: 'streak', days: 14 },
       tuna: { kind: 'goalDays', ml: 2000, days: 15 },
       sailfish: { kind: 'count', registers: 250 },
       shark: { kind: 'volume', ml: 150_000 },
-      whale: { kind: 'days', days: 100 },
+      whale: { kind: 'days', days: 75 },
     })
   })
 
@@ -97,13 +97,13 @@ describe('catalog', () => {
     expect(unlockLabel(UNLOCKS.tambaqui)).toBe('5 dias com 2 L')
     expect(unlockLabel(UNLOCKS.dourado)).toBe('75 registros')
     expect(unlockLabel(UNLOCKS.barracuda)).toBe('Sequência de 10 dias')
-    expect(unlockLabel(UNLOCKS.mahimahi)).toBe('Um dia com 2,5 L')
+    expect(unlockLabel(UNLOCKS.mahimahi)).toBe('30 dias com registro')
     expect(unlockLabel(UNLOCKS.grouper)).toBe('60 L acumulados')
     expect(unlockLabel(UNLOCKS.pintado)).toBe('50 dias com registro')
     expect(unlockLabel(UNLOCKS.pirarucu)).toBe('Sequência de 14 dias')
     expect(unlockLabel(UNLOCKS.tuna)).toBe('15 dias com 2 L')
     expect(unlockLabel(UNLOCKS.sailfish)).toBe('250 registros')
     expect(unlockLabel(UNLOCKS.shark)).toBe('150 L acumulados')
-    expect(unlockLabel(UNLOCKS.whale)).toBe('100 dias com registro')
+    expect(unlockLabel(UNLOCKS.whale)).toBe('75 dias com registro')
   })
 })

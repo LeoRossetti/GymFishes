@@ -35,19 +35,19 @@ describe('MonthWrapUp', () => {
 
   it('announces last month winner and both totals', () => {
     render(<MonthWrapUp entries={july} members={members} userId="u2" today={today} />)
-    expect(screen.getByText('Julho encerrado — Leo venceu 🏆')).toBeInTheDocument()
+    expect(screen.getByText('Julho encerrado: Leo venceu 🏆')).toBeInTheDocument()
     expect(screen.getByText('Leo 68,4 L × Você 61,2 L')).toBeInTheDocument()
   })
 
   it('says Você when you won', () => {
     render(<MonthWrapUp entries={july} members={members} userId="u1" today={today} />)
-    expect(screen.getByText('Julho encerrado — Você venceu 🏆')).toBeInTheDocument()
+    expect(screen.getByText('Julho encerrado: Você venceu 🏆')).toBeInTheDocument()
   })
 
   it('says Empate on a tie', () => {
     const tie = [row('e1', 'u1', 1000, '2026-07-10'), row('e2', 'u2', 1000, '2026-07-20')]
     render(<MonthWrapUp entries={tie} members={members} userId="u1" today={today} />)
-    expect(screen.getByText('Julho encerrado — Empate')).toBeInTheDocument()
+    expect(screen.getByText('Julho encerrado: Empate')).toBeInTheDocument()
   })
 
   it('hides after dismissal and stays hidden on the next mount', async () => {

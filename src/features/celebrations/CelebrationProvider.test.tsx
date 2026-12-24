@@ -93,14 +93,15 @@ describe('CelebrationProvider', () => {
     expect(screen.getByTestId('inline')).toHaveTextContent('')
   })
 
-  it('a first day of 2,5 L earns the mahi-mahi in one register: a full screen that can pick it now', async () => {
-    renderTrigger([], [row('e1', 'u1', 2500, today)])
+  it('the third day in a row earns the clownfish: a full screen that can pick it now', async () => {
+    const two = fourDays().slice(0, 2)
+    renderTrigger(two, [...two, row('e1', 'u1', 500, today)])
     await userEvent.click(screen.getByRole('button', { name: 'go' }))
-    const dialog = screen.getByRole('dialog', { name: 'Novo peixe! Mahi-mahi' })
-    expect(dialog).toHaveTextContent('Um dia com 2,5 L')
-    expect(stored()).toEqual(['guppy', 'betta', 'goldfish', 'neon', 'mahimahi'])
+    const dialog = screen.getByRole('dialog', { name: 'Novo peixe! Peixe-palhaço' })
+    expect(dialog).toHaveTextContent('Sequência de 3 dias')
+    expect(stored()).toEqual(['guppy', 'betta', 'goldfish', 'neon', 'clownfish'])
     await userEvent.click(screen.getByRole('button', { name: 'Escolher agora' }))
-    expect(updateProfile).toHaveBeenCalledWith('u1', { fish_variant: 'mahimahi' })
+    expect(updateProfile).toHaveBeenCalledWith('u1', { fish_variant: 'clownfish' })
     // the screen fades out (C5), so it leaves the tree a moment later
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
@@ -119,10 +120,10 @@ describe('CelebrationProvider', () => {
   })
 
   it('a register that unlocks a fish and takes the lead shows the trophy on the unlock screen, with no toast', async () => {
-    const partner = row('e0', 'u2', 1000, today)
-    renderTrigger([partner], [partner, row('e1', 'u1', 2500, today)])
+    const before = [row('e0', 'u2', 1000, today), ...fourDays().slice(0, 2)]
+    renderTrigger(before, [...before, row('e1', 'u1', 1200, today)])
     await userEvent.click(screen.getByRole('button', { name: 'go' }))
-    const dialog = screen.getByRole('dialog', { name: 'Novo peixe! Mahi-mahi' })
+    const dialog = screen.getByRole('dialog', { name: 'Novo peixe! Peixe-palhaço' })
     expect(within(dialog).getByRole('img', { name: 'Você está na frente' })).toBeInTheDocument()
     expect(screen.queryByText('Você assumiu a liderança 🏆')).toBeNull()
   })
@@ -159,9 +160,9 @@ describe('CelebrationProvider', () => {
     const OLD_THIRTEEN = ['guppy', 'betta', 'goldfish', 'neon', 'pufferfish', 'clownfish', 'octopus', 'seahorse', 'tambaqui', 'turtle', 'dolphin', 'shark', 'whale']
     localStorage.setItem(SEEN_UNLOCKS_KEY, JSON.stringify(OLD_THIRTEEN))
     // 20 days ending yesterday, five noon registers of 500 ml each: 100 registers, a 20-day run, 20 days of 2,5 L.
-    // Met already: clownfish and tambaqui (seen); tucunaré, dourado, barracuda, mahi-mahi, pirarucu and tuna
-    // (new, so the tucunaré shows first). The puffer (no mornings), the shark (50 L of 150 L) and the whale
-    // (20 of 100 days) re-lock.
+    // Met already: clownfish and tambaqui (seen); tucunaré, dourado, barracuda, pirarucu and tuna (new, so
+    // the tucunaré shows first). The puffer (no mornings), the shark (50 L of 150 L) and the whale (20 of 75
+    // days) re-lock.
     const history = Array.from({ length: 100 }, (_, i) => row(`h${i}`, 'u1', 500, addDays(today, -(Math.floor(i / 5) + 1))))
     const first = [...history, row('e1', 'u1', 500, today)]
     renderTrigger(history, first)

@@ -153,7 +153,7 @@ describe('EntryRow', () => {
     const onRetry = vi.fn()
     renderRow({ failed: true, onRetry })
     await userEvent.click(
-      screen.getByRole('button', { name: 'Falha ao enviar — tentar novamente' }),
+      screen.getByRole('button', { name: 'Falha ao enviar, tentar novamente' }),
     )
     expect(onRetry).toHaveBeenCalled()
   })
