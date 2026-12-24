@@ -15,8 +15,14 @@
 .natal-brilho-1 { animation-delay: -1.4s; }
 .natal-brilho-2 { animation-delay: -2.8s; }
 
+/* A press drops the button 3px: its snow hangs where it was, then lands. */
+@keyframes natal-neve-cai {
+  from { transform: translateY(-3px); }
+}
+button:active > .natal-neve-mais { animation: natal-neve-cai 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+
 [data-waves='paused'] .natal-pompom,
 [data-waves='paused'] .natal-brilho { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
-  .natal-pompom, .natal-brilho { animation: none; }
+  .natal-pompom, .natal-brilho, button:active > .natal-neve-mais { animation: none; }
 }

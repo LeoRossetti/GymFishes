@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router'
+import { PlusSnow, TabBarSnow } from '@/features/natal/Snow'
 import { TAB_ROUTES, type TabRoute } from './routes'
 import { STRINGS } from '@/lib/strings'
 import { Plus } from '@/ui/icons'
@@ -45,6 +46,7 @@ export function TabBar({ onRegister }: { onRegister: () => void }) {
 
   return (
     <nav aria-label={STRINGS.nav.abas} className="relative z-10 flex shrink-0 items-start border-t border-line bg-bg">
+      <TabBarSnow />
       {left.map((route) => (
         <Tab key={route.path} route={route} />
       ))}
@@ -55,10 +57,11 @@ export function TabBar({ onRegister }: { onRegister: () => void }) {
           type="button"
           aria-label={STRINGS.nav.registrarAgua}
           onClick={onRegister}
-          className="-mt-[18px] flex h-[55px] w-[52px] items-center justify-center rounded-full border-b-[3px]
+          className="relative -mt-[18px] flex h-[55px] w-[52px] items-center justify-center rounded-full border-b-[3px]
                      border-water-edge bg-water text-ink-on-water active:h-[52px] active:translate-y-[3px] active:border-b-0"
         >
           <Plus size={26} strokeWidth={2.6} />
+          <PlusSnow />
         </button>
       </div>
       {right.map((route) => (
