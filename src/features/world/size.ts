@@ -1,6 +1,9 @@
 import type { Swimmer } from './shot'
 import { speciesOf } from './swim/species'
 
+/** How high Nina and Fred stand together, in her lengths. */
+export const PAIR = 0.8
+
 /**
  * px from nose to tail. Two alone are about as big as each other; where all of them swim, a whale is a whale. In little
  * water, `free` px of it, two are smaller: they have to stand apart on a short scale.

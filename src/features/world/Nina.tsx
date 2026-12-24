@@ -1,21 +1,33 @@
 // Nina (with Fred) in the water: she is not a mesh but a canvas of her own over the big one, and swims by herself. This gives her the
 // water, the depth, the finger and the food that every other fish gets from the shoal.
-import { Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { LivingNina } from '@/features/cats/living'
 import { onFrame } from '@/features/cats/loop'
 import type { NinaHandle } from '@/features/cats/NinaEFred'
 import { isNatal } from '@/features/natal/natal'
 import { depthY } from './depth'
 import { roomOf } from './marks'
-import type { Cat } from './sides'
+import { leanApart, type Cat } from './sides'
 import { onFeed, type Shot, type Swimmer } from './shot'
-import { sizeOf } from './size'
+import { PAIR, sizeOf } from './size'
 import { acrossOf, slotOf } from './slot'
+import { speciesOf } from './swim/species'
 
 /** px of water between them and the side of the screen. */
 const EDGE = 6
-/** What the pair takes, in her lengths. */
-const [ACROSS, DOWN] = [1.4, 0.8]
+/** What the pair takes across, in her lengths. */
+const ACROSS = 1.4
+
+/** Her level, or a little off it where she would swim over another Nina or one that never stops. */
+function levelOf(shot: Shot, s: Swimmer & { ml: number }): number {
+  if (s.ghost) return depthY(s.ml, shot)
+  const held = shot.cast.flatMap((o) => (o.key === s.key ? [s] : o.ml === null || o.ghost ? [] : [{ ...o, ml: o.ml }]))
+  const at = leanApart(held.map((o) => {
+    const nina = o.fish === 'nina'
+    return { y: depthY(o.ml, shot), height: sizeOf(o, shot.bottom - shot.top) * (nina ? PAIR : 0.45), nina, restless: speciesOf(o.fish).still === 0 }
+  }))
+  return at[held.findIndex((o) => o.key === s.key)] ?? depthY(s.ml, shot)
+}
 
 /** Where she lives in this shot, px of the screen; in the Aquário that is her `page`, which begins there in the panorama. */
 export function waterOf(shot: Shot, s: Swimmer, width: number) {
@@ -23,16 +35,16 @@ export function waterOf(shot: Shot, s: Swimmer, width: number) {
   const { top } = shot
   const bottom = shot.bottom - (tank?.lift ?? 0)
   const { wide, right } = roomOf(shot, width, EDGE)
-  const size = Math.min(sizeOf(s, bottom - top), (wide - 16) / ACROSS, (bottom - top - 8) / DOWN)
-  const half = (size * DOWN) / 2 + 4
-  const y = s.ml === null ? top + (bottom - top) * slotOf(shot.cast, s) : depthY(s.ml, shot)
+  const size = Math.min(sizeOf(s, bottom - top), (wide - 16) / ACROSS, (bottom - top - 8) / PAIR)
+  const half = (size * PAIR) / 2 + 4
+  const y = s.ml === null ? top + (bottom - top) * slotOf(shot.cast, s) : levelOf(shot, { ...s, ml: s.ml })
   return { page: tank?.left ?? null, size, water: { left: EDGE, top, right, bottom }, target: { x: wide * (tank ? 0.5 : acrossOf(shot, s.ghost ?? s.key)), y: Math.min(bottom - half, Math.max(top + half, y)) } }
 }
 
 export type Pets = Map<string, { tap: (x: number, y: number) => boolean; /** Where the screen holds her; null while she is on her way or roams. */ at: () => Cat | null }>
 
 /** `pan` holds what moves with the panorama; `x` is where the camera is now. */
-export function Nina({ shot, swimmer, width, still, pets, x }: { shot: Shot; swimmer: Swimmer; width: number; still: boolean; pets: RefObject<Pets>; x: () => number }) {
+export function Nina({ shot, swimmer, width, still, pets, x, onReady }: { shot: Shot; swimmer: Swimmer; width: number; still: boolean; pets: RefObject<Pets>; x: () => number; /** She is there: her file came later than the others. */ onReady: () => void }) {
   const { key, shadow } = swimmer
   const root = useRef<HTMLDivElement>(null)
   const nina = useRef<NinaHandle>(null)
@@ -42,12 +54,16 @@ export function Nina({ shot, swimmer, width, still, pets, x }: { shot: Shot; swi
   const roams = page !== null
   const [asleep, setAsleep] = useState(false)
   const { left, right } = water
+  const arrive = useCallback((handle: NinaHandle | null) => {
+    nina.current = handle
+    if (handle) onReady()
+  }, [onReady])
 
   useEffect(() => {
     const all = pets.current
     all.set(key, {
       tap: (px, py) => nina.current?.tap(px + (page === null ? 0 : x() - page), py) ?? false,
-      at: () => (roams || !nina.current ? null : { ...nina.current.at(), tall: size * DOWN, to }),
+      at: () => (roams || !nina.current ? null : { ...nina.current.at(), tall: size * PAIR, to }),
     })
     return () => void all.delete(key)
   }, [key, page, roams, size, to, pets, x])
@@ -74,23 +90,32 @@ export function Nina({ shot, swimmer, width, still, pets, x }: { shot: Shot; swi
       className="absolute inset-y-0 transition-opacity duration-300 starting:opacity-0"
       style={{ left: page ?? 0, width, opacity: shadow ? 0.34 : undefined, filter: shadow ? 'brightness(0)' : undefined }}
     >
-      {to === undefined ? null : <Landing own={root} off={to - ty} still={still} />}
+      {to === undefined ? null : <Landing own={root} at={() => nina.current?.at().y ?? ty} off={to - ty} half={(size * PAIR) / 2} water={water} still={still} />}
       <Suspense>
-        <LivingNina ref={nina} water={area} size={size} target={goal} place={goal} still={still || asleep} hats={isNatal()} />
+        <LivingNina ref={arrive} water={area} size={size} target={goal} place={goal} still={still || asleep} hats={isNatal()} />
       </Suspense>
     </div>
   )
 }
 
+type Column = { top: number; bottom: number }
+
+/** px that bring somebody `half` as high back into the water, who would be `off` px under `y`. */
+export const insideOf = (y: number, off: number, half: number, { top, bottom }: Column) => Math.min(bottom - half, Math.max(top + half, y + off)) - (y + off)
+
+type LandingProps = { own: RefObject<HTMLElement | null>; /** Her middle just now. */ at: () => number; off: number; half: number; water: Column; still: boolean }
+
 /** Where she would land: her own picture once more, see-through, `off` px under her. */
-function Landing({ own, off, still }: { own: RefObject<HTMLElement | null>; off: number; still: boolean }) {
+function Landing({ own, at, off, half, water, still }: LandingProps) {
   const copy = useRef<HTMLCanvasElement>(null)
+  const inside = useRef<() => number>(() => 0)
+  useEffect(() => void (inside.current = () => insideOf(at(), off, half, water)))
   useEffect(() => onFrame(() => {
     const from = own.current?.querySelector<HTMLCanvasElement>('[data-fish] canvas')
     const to = copy.current
     if (!from || !to) return
     Object.assign(to, { width: from.width, height: from.height })
-    Object.assign(to.style, { width: from.style.width, height: from.style.height, transform: from.style.transform })
+    Object.assign(to.style, { width: from.style.width, height: from.style.height, transform: `translateY(${inside.current()}px) ${from.style.transform}` })
     to.getContext('2d')?.drawImage(from, 0, 0)
   }), [own])
   return (

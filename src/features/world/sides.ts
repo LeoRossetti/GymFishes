@@ -16,11 +16,13 @@ function meet(a: Mind, b: Mind): boolean {
 /** px each of the two leaves its level at most. */
 const LEAN = 20
 
-/** Those that never stop cannot keep to a half: where they pass each other, the one who drank more goes over the other. */
-export function leanApart(all: readonly { y: number; height: number; restless: boolean; ghost?: string }[]): number[] {
+type Level = { y: number; height: number; /** Never stops. */ restless?: boolean; nina?: boolean; ghost?: string }
+
+/** Those that never stop cannot keep to a half, and neither can two Ninas: where they pass each other, the one who drank more goes over the other. */
+export function leanApart(all: readonly Level[]): number[] {
   const at = all.map((a) => a.y)
   for (const [i, a] of all.entries()) for (const [j, b] of all.entries()) {
-    if (j <= i || a.ghost || b.ghost || !(a.restless || b.restless)) continue
+    if (j <= i || a.ghost || b.ghost || !(a.restless || b.restless || (a.nina && b.nina))) continue
     const lack = (a.height + b.height) / 2 + 4 - Math.abs(a.y - b.y)
     if (lack <= 0) continue
     const [up, down] = a.y <= b.y ? [i, j] : [j, i]

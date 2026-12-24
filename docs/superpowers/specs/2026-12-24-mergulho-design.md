@@ -28,7 +28,7 @@ the right, each in their accent, with the amount in 44px numbers under the name,
 right edge of the water, `0` at the bottom and 2 L on top, or the largest amount when somebody passed 2 L. One thin bar for each person, in their
 accent and in the order of the placar, filled up to what they drank. Every fish swims at its own level: nothing drunk is
 at the bottom, and more water is higher. Levels are exact; fish that would lie over each other keep to a half each, as before.
-Two that never stop swimming (shark, tuna, whale, sailfish) lean up to 20 px apart instead. In little water, as over the add
+Two that never stop swimming (shark, tuna, sailfish, mahi-mahi), or two Ninas, lean up to 20 px apart instead, and two names that meet make way up and down. In little water, as over the add
 sheet, fish are a bit smaller, and one at 0 or 2 L may stand a few px off its mark so that all of it shows.
 It stands on Hoje, Histórico, Ranking and the add sheet, where the see-through part of your bar is where you would land,
 and the see-through fish rises out of your own and goes along with it. Fish never swim over its numbers.

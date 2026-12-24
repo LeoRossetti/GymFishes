@@ -20,6 +20,7 @@ export function World() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const strip = useRef<HTMLDivElement>(null)
   const tags = useRef<HTMLDivElement>(null)
+  const places = useRef<readonly Place[]>([])
   const water = useRef<Water | null>(null)
   const pets = useRef<Pets>(new Map())
   const x = useRef(0)
@@ -34,7 +35,8 @@ export function World() {
   }, [])
 
   /** The names go along with their fish, and with Nina, who swims over the canvas. */
-  const name = useCallback((fish: readonly Place[]) => {
+  const name = useCallback((fish: readonly Place[] = places.current) => {
+    places.current = fish
     const now = currentShot()
     if (!tags.current || !now?.scale) return
     const cats = [...pets.current].flatMap(([key, pet]) => {
@@ -48,9 +50,9 @@ export function World() {
     const el = canvas.current
     if (!el || !canLive()) return
     let gone = false
-    const moved = (to: number, fish: readonly Place[]) => {
+    const moved = (to: number, fish: readonly Place[] | null) => {
       pan(to)
-      name(fish)
+      if (fish) name(fish)
     }
     const start = async () => {
       const { startWater } = await import('./engine')
@@ -124,7 +126,7 @@ export function World() {
       <canvas ref={canvas} className="absolute inset-0 block size-full transition-opacity duration-300" style={{ opacity: living ? 1 : 0 }} />
       <div ref={strip} className="absolute inset-0">
         {shot?.cast.map((s) =>
-          s.fish === 'nina' && !s.ghost ? <Nina key={s.key} shot={shot} swimmer={s} width={width} still={reduced} pets={pets} x={cameraX} /> : null,
+          s.fish === 'nina' && !s.ghost ? <Nina key={s.key} shot={shot} swimmer={s} width={width} still={reduced} pets={pets} x={cameraX} onReady={name} /> : null,
         )}
       </div>
       {shot ? <NameTags ref={tags} shot={shot} /> : null}

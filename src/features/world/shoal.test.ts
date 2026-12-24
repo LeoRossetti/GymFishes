@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { aimAt, homeOf, MOUTH, newCamera, PANORAMA, steer } from './camera'
 import { depthY } from './depth'
 import { RAIL } from './marks'
+import { waterOf } from './Nina'
 import type { Shot, Swimmer } from './shot'
 import { newShoal } from './shoal'
 import { extentOf } from './extent'
@@ -356,6 +357,22 @@ describe('two at nearly the same depth', () => {
       if (one !== two) expect(Math.sign(b - a)).toBe(Math.sign(one - two))
       for (const [y, ml] of [[a, one], [b, two]] as const) expect(Math.abs(y - depthY(ml, shot))).toBeLessThan(20.01)
     }
+  })
+
+  it.each(['shark', 'tuna', 'sailfish', 'mahimahi', 'betta', 'whale'] as const)('%s swims about its level, not over it', (fish) => {
+    const w = water(hoje({ cast: [{ ...me, fish, ml: 1000 }] }))
+    w.live(3)
+    let [sum, n] = [0, 0]
+    w.live(60, () => { sum += w.of('me').mind.s.y - w.of('me').mind.band!.y; n++ })
+    expect(Math.abs(sum / n)).toBeLessThan(10)
+  })
+
+  it('one that never stops leans away from Nina, who leans the other way', () => {
+    const cast: Swimmer[] = [{ ...me, fish: 'shark', ml: 1000 }, { key: 'ana', fish: 'nina', ml: 1000 }]
+    const shot = hoje({ cast })
+    const w = water(shot, (s) => (s.fish === 'nina' ? null : body))
+    expect(w.of('me').mind.band!.y).toBeCloseTo(depthY(1000, shot) - 20, 0)
+    expect(waterOf(shot, cast[1]!, W).target.y).toBeCloseTo(depthY(1000, shot) + 20, 0)
   })
 
   it('the see-through fish pushes nobody off a level', () => {

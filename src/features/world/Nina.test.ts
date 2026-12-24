@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { RAIL } from './marks'
-import { waterOf } from './Nina'
+import { insideOf, waterOf } from './Nina'
 import type { Shot, Swimmer } from './shot'
 
 const nina: Swimmer = { key: 'me', fish: 'nina', ml: 1000 }
@@ -27,6 +27,28 @@ describe('the water Nina gets', () => {
     const { water, target } = waterOf({ ...hoje, scale: true }, nina, 393)
     expect(water.right).toBe(393 - RAIL - 8)
     expect(Math.abs(target.x - (water.left + water.right) / 2)).toBeLessThan(2)
+  })
+
+  it('leans away from another Nina at the same amount, and only then', () => {
+    const y = (one: number, two: number) => {
+      const cast: Swimmer[] = [{ ...nina, ml: one }, { key: 'ana', fish: 'nina', ml: two }]
+      return cast.map((s) => waterOf({ ...hoje, cast }, s, 393).target.y) as [number, number]
+    }
+    const [up, down] = y(1000, 1000)
+    expect(down - up).toBeCloseTo(40, 0)
+    const [low, high] = y(1000, 1100)
+    expect(low - high).toBeGreaterThan(40)
+    expect(y(0, 2000)[0]).toBe(waterOf({ ...hoje, cast: [{ ...nina, ml: 0 }] }, { ...nina, ml: 0 }, 393).target.y)
+    // a betta makes room for her by itself
+    const betta: Swimmer = { key: 'ana', fish: 'betta', ml: 1000 }
+    expect(waterOf({ ...hoje, cast: [nina, betta] }, nina, 393).target.y).toBe(waterOf(hoje, nina, 393).target.y)
+  })
+
+  it('shows where she would land inside the water, wherever she is just now', () => {
+    const area = { top: 210, bottom: 640 }
+    expect(insideOf(400, -60, 50, area)).toBe(0)
+    expect(insideOf(270, -60, 50, area)).toBe(50)
+    expect(insideOf(560, 60, 50, area)).toBe(-30)
   })
 
   it('stands beside the other fish when nothing moves', () => {

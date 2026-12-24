@@ -150,7 +150,7 @@ export function think(me: Mind, dt: number, stage: Stage): void {
   // its own depth holds it gently, whatever it is doing
   if (me.band && !AWAY.has(me.act.name)) {
     const off = me.band.y - me.s.y
-    me.s.y += Math.sign(off) * Math.max(0, Math.abs(off) - me.band.slack) * (1 - Math.exp(-dt / 0.9))
+    me.s.y += Math.sign(off) * Math.max(0, Math.abs(off) - me.band.slack) * (1 - Math.exp(-dt / (me.sp.still === 0 ? 0.6 : 0.9)))
   }
   me.s.y += (Math.min(r.y1, Math.max(r.y0 - me.tall[0] * 0.6, me.s.y)) - me.s.y) * k
 }

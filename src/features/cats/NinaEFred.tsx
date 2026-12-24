@@ -14,7 +14,7 @@ export type NinaHandle = {
 }
 export type NinaProps = {
   ref?: Ref<NinaHandle>
-  /** The water she may use, px of the positioned parent. In a zoomies she leaves it by the sides. */
+  /** The water she may use, px of the positioned parent. She never leaves it. */
   water: Water
   /** Px from nose to tail; the pair takes about 1.4 of this across and 0.8 down. */
   size: number

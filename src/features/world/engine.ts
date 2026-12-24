@@ -22,8 +22,8 @@ import { onTheme, themeNow } from './theme'
 
 export type Water = { tap: (x: number, y: number) => string | null; hold: (at: Finger | null) => void; stop: () => void }
 export type Host = {
-  /** Where the camera is now, x of the panorama, and where whoever has a name is, on the screen. */
-  moved: (x: number, fish: readonly Place[]) => void
+  /** Where the camera is now, x of the panorama, and where whoever has a name is, on the screen: null until the canvas shows. */
+  moved: (x: number, fish: readonly Place[] | null) => void
   /** Everybody is in the picture: the still one can go. */
   living: () => void
   cat: () => Cat | null
@@ -107,6 +107,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
 
   /** What stands over the canvas follows it. */
   function tell({ x }: Camera): void {
+    if (!shown) return host.moved(x, null)
     const named = shoal.actors.filter((a) => a.swimmer.name && !a.swimmer.ghost && !a.leaving)
     // hanging feelers may swing over the name: it belongs to the body
     host.moved(x, named.map(({ key, mind: { s, tall } }) => ({ key, x: s.x - x, y: s.y, down: Math.min(tall[1], s.length * 0.3) })))

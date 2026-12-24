@@ -8,7 +8,7 @@ import { answer, curious, drawn, knock, noKnocks, type Finger } from './glass'
 import type { Shot, Swimmer } from './shot'
 import { roomOf } from './marks'
 import { giveWay, leanApart, nextSwap, partWays, shareOut, swapSides, type Cat, type Sided } from './sides'
-import { sizeOf } from './size'
+import { PAIR, sizeOf } from './size'
 import { acrossOf, slotOf } from './slot'
 import { goTo } from './swim/acts'
 import { heed, mingle, newMind, notice, settle, startled, think, type Mind, type Stage } from './swim/brain'
@@ -33,8 +33,8 @@ const ease = (from: number, to: number, dt: number, tau: number) => to + (from -
 const [COMING, GOING] = [0.45, 0.3]
 /** px of water between a worn fish and the edge of the screen, and over and under it: the wave of the shore is 11 high. */
 const [EDGE, BRIM] = [12, 12]
-/** px a fish may stray from the level of what it drank, and those it has for it at the ends of the scale. */
-const [SLACK, EASE] = [13, 6]
+/** px a fish may stray from the level of what it drank, one that never stops and climbs as it goes, and those they have for it at the ends of the scale. */
+const [SLACK, TIGHT, EASE] = [13, 3, 6]
 
 const seedOf = (key: string) => [...key].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7)
 
@@ -130,17 +130,23 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
   function level(fresh: ReadonlySet<Actor>): void {
     const [view, scale] = [shot, depths]
     if (!view || !scale) return
-    const held = shoal.actors.flatMap((a) => {
+    const nth = (s: Swimmer) => view.cast.findIndex((o) => o.key === s.key)
+    // Nina swims over the canvas, but at a level as well
+    const ninas = view.cast.flatMap((s) => (s.fish === 'nina' && s.ml !== null && !s.ghost ? [{ s, y: depthY(s.ml, view, scale), height: sizeOf(s, view.bottom - view.top) * PAIR, nina: true }] : []))
+    const actors = shoal.actors.flatMap((a) => {
       if (a.leaving || a.swimmer.ml === null) return []
       const [up, down] = a.mind.tall.map((h) => (h * fits(a)) / a.mind.s.length) as [number, number]
-      return [{ a, up, down, y: depthY(a.swimmer.ml, view, scale), height: up + down, restless: a.mind.sp.still === 0, ghost: a.swimmer.ghost }]
+      return [{ a, s: a.swimmer, up, down, y: depthY(a.swimmer.ml, view, scale), height: up + down, restless: a.mind.sp.still === 0, ghost: a.swimmer.ghost }]
     })
+    const held = [...actors, ...ninas].sort((one, two) => nth(one.s) - nth(two.s))
     leanApart(held).forEach((at, i) => {
-      const { a: { mind }, a, up, down } = held[i]!
+      const it = held[i]!
+      if (!('a' in it)) return
+      const { a: { mind }, a, up, down } = it
       // where all of it fits: against the glass it would never be content
       const y = clamp(at, view.top + up + BRIM + EASE, view.bottom - down - BRIM - EASE)
       const moved = !mind.band || Math.abs(mind.band.y - y) > 6 || Math.abs(mind.s.y - y) > 60
-      mind.band = { y, slack: SLACK }
+      mind.band = { y, slack: mind.sp.still === 0 ? TIGHT : SLACK }
       if (moved && !(fresh.has(a) && Math.abs(mind.s.y - y) < 6)) heed(mind)
     })
   }
