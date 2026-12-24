@@ -23,16 +23,25 @@ the camera. Everything you read or press is plain HTML above it: the **placar** 
 **Placar.** The same block, in the same place, on Hoje, Ranking and Histórico: `Você` on the left and the partner on
 the right, each in their accent, with the amount in 44px numbers under the name, and one sentence below
 ("Ana está 250 ml na frente"). It is the first thing on the screen. In the add sheet your number counts up as you type.
-Fish still swim at their depth (more water, deeper), with quiet 1 L and 2 L ticks; there are no marks or lines on the edge.
+
+**Thermometer** (picked by Leo on 2026-12-24 out of four, in place of the dive and its 1 L and 2 L ticks). A scale at the
+right edge of the water, `0` at the bottom and 2 L on top, or the largest amount when somebody passed 2 L. One thin bar for each person, in their
+accent and in the order of the placar, filled up to what they drank. Every fish swims at its own level: nothing drunk is
+at the bottom, and more water is higher. Levels are exact; fish that would lie over each other keep to a half each, as before.
+It stands on Hoje, Histórico, Ranking and the add sheet, where the see-through part of your bar is where you would land.
+Fish never swim over its numbers.
+
+**Name tags.** A small tag under each fish in its owner's accent (`Você`, or the partner's name), so that two of the same
+fish can be told apart. Not on the see-through fish, not in the Aquário, not in a celebration.
 
 **Shore.** The dark ground with the waved edge from the mockup. On Hoje it holds the last register and pulls up into the day.
 
-**Hoje.** Placar, date and streak, the two fish at their depths, the shore.
+**Hoje.** Placar, date and streak, the two fish at their levels beside the thermometer, the shore.
 
-**Ranking.** Placar for the period, the two fish at the depths of the gap, shore with Semana/Mês/Total and the comparison.
+**Ranking.** Placar for the period, the two fish at their levels beside the thermometer, the winner on top, shore with Semana/Mês/Total and the comparison.
 
-**Histórico.** Hoje for any day. The water shows the chosen day: its placar, both fish at that day's depths; they dive or
-rise when the day changes. Under it, on the shore: the month as a calendar in which every day is a small glass split in two,
+**Histórico.** Hoje for any day. The water shows the chosen day: its placar, both fish at that day's levels; they rise or
+sink when the day changes. Under it, on the shore: the month as a calendar in which every day is a small glass split in two,
 your water and the partner's; then that day's registers in two columns with bottle, note and photo; then the month's photos
 in a strip. It opens on the last day with a register, so it is never empty. Swiping the water also changes the day.
 
@@ -65,16 +74,17 @@ export type Shot = {
   /** Screen y between which the water is free to be seen (under the placar, above the shore). */
   top: number
   bottom: number
-  /** Who swims, and at how many ml of depth (`null`: roams freely). */
+  /** Who swims, and at the level of how many ml (`null`: roams freely). */
   cast: readonly Swimmer[]
-  /** ml at the floor; the scale is `max(2000, …totals)`. */
-  floorMl: number
-  ticks?: readonly number[]
+  /** ml on top of the scale: `max(2000, …totals)`. */
+  fullMl: number
+  /** The thermometer at the right edge. */
+  scale?: boolean
   /** Aquário only: how far the panorama is scrolled, px. */
   scroll?: number
   hats?: boolean
 }
-export type Swimmer = { key: string; fish: FishId; colour?: string; ml: number | null; ghost?: boolean; shadow?: boolean }
+export type Swimmer = { key: string; fish: FishId; colour?: string; ml: number | null; name?: string; accent?: Accent; ghost?: boolean; shadow?: boolean }
 
 export function useShot(shot: Shot): void            // the screen's only way in
 export function useWorldTap(on: (key: string | null, x: number, y: number) => void): void
