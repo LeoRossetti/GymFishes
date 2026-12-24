@@ -5,12 +5,12 @@ import type { FishId } from '@/features/fish/catalog'
 import { isDrawn, loadArt } from '@/features/fish/svg'
 import { GULPS } from '../swim/feats'
 import { speciesOf } from '../swim/species'
-import { freeAnimal, makeAnimal, type Animal } from './animal'
+import { animalOf, freeAnimal, freeShapes, makeShape, type Animal, type Shape } from './animal'
 import type { Drawing, Stages } from './art'
 import { withEye } from './eyes'
 import type { Gl } from './gl'
 
-type Held = { drawing: Drawing | null; stages?: Stages; animal: Animal | null; /** Device px per art unit it was built for, and is wanted at. */ scale: number; wanted: number; seen: number }
+type Held = { drawing: Drawing | null; stages?: Stages; animal: Animal | null; /** Device px per art unit it was built for, and is wanted at. */ scale: number; wanted: number; seen: number; /** Its stages so far, for one of several. */ making: { scale: number; shapes: Shape[] } | null }
 export type Animals = ReturnType<typeof newAnimals>
 
 /** A little finer than the screen, so that a moving fish stays crisp; a big one has pixels enough. */
@@ -36,7 +36,7 @@ export function newAnimals(g: Gl, arrived: () => void) {
     const variant = variantOf(fish, colour)
     let held = all.get(variant)
     if (!held) {
-      const fresh: Held = { drawing: null, animal: null, scale: 0, wanted: 0, seen: now }
+      const fresh: Held = { drawing: null, animal: null, scale: 0, wanted: 0, seen: now, making: null }
       held = fresh
       all.set(variant, fresh)
       drawingOf(fish, colour)
@@ -53,22 +53,30 @@ export function newAnimals(g: Gl, arrived: () => void) {
     return held.animal
   }
 
-  /** At most one of them a frame. Returns whether it made one: there may be more. */
+  function drop({ animal, making }: Held): void {
+    if (animal) freeAnimal(g, animal)
+    if (making) freeShapes(g, making.shapes)
+  }
+
+  /** At most one shape a frame: seven sizes of a puffer at once stop the picture. Returns whether it made one: there may be more. */
   function build(now: number): boolean {
     if (closed) return false
     for (const [variant, h] of all) {
       if (h.animal && now - h.seen > FORGOTTEN) {
-        freeAnimal(g, h.animal)
+        drop(h)
         all.delete(variant)
         return false
       }
     }
-    const next = [...all].find(([, h]) => h.drawing && h.wanted > 0 && (!h.animal || h.wanted > h.scale * 1.3))
+    const next = [...all].find(([, h]) => h.making || (h.drawing && h.wanted > 0 && (!h.animal || h.wanted > h.scale * 1.3)))
     if (!next?.[1].drawing) return false
     const [variant, h] = next
+    const art = h.stages?.art ?? [next[1].drawing]
+    const { scale, shapes } = (h.making ??= { scale: h.wanted, shapes: [] })
+    const made = makeShape(g, art[shapes.length]!, speciesOf(variant.split(':')[0]!), scale)
+    if (shapes.push(made) < art.length) return true
     const old = h.animal
-    h.scale = h.wanted
-    h.animal = makeAnimal(g, next[1].drawing, speciesOf(variant.split(':')[0]!), h.scale, h.stages)
+    Object.assign(h, { scale, making: null, animal: animalOf([shapes[0] ?? made, ...shapes.slice(1)], h.stages?.by) })
     if (old) freeAnimal(g, old)
     else arrived()
     return true
@@ -79,7 +87,7 @@ export function newAnimals(g: Gl, arrived: () => void) {
     build,
     close() {
       closed = true
-      for (const h of all.values()) if (h.animal) freeAnimal(g, h.animal)
+      all.forEach(drop)
       all.clear()
     },
   }

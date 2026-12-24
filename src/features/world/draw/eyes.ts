@@ -11,6 +11,9 @@ export function withEye(art: FishArt): Drawing {
   const path = svg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'path'))
   /** Does it lie around the eye, no further than `reach` radii, and to all its sides (`over`)? */
   const around = (d: string, reach: number, over: number) => {
+    // a path that starts further away is not worth asking the page about: that is slow, and most of them do
+    const [x = 0, y = 0] = d.match(/-?\d*\.?\d+/g)?.map(Number) ?? []
+    if (Math.max(Math.abs(x - e.cx), Math.abs(y - e.cy)) >= reach * e.r) return false
     path.setAttribute('d', d)
     const b = path.getBBox()
     const [l, t, r, u] = [(b.x - e.cx) / e.r, (b.y - e.cy) / e.r, (b.x + b.width - e.cx) / e.r, (b.y + b.height - e.cy) / e.r]

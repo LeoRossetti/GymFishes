@@ -8,6 +8,10 @@ describe('the box of a path', () => {
   it('holds its points and the control points of its curves', () => {
     expect(boxOf('M10 20 L-4.5 30 C0 0 50 60.5 12 20 Z')).toEqual([-4.5, 0, 50, 60.5])
   })
+  it('follows a line drawn from where the pen is, and a curve with one point that pulls', () => {
+    expect(boxOf('M10 20 l5 -8 l-20 0 Z')).toEqual([-5, 12, 15, 20])
+    expect(boxOf('M0 0 Q40 -9 20 5')).toEqual([0, -9, 40, 5])
+  })
   it('holds a whole arc, also one drawn from where the pen is', () => {
     const [left, top, right, bottom] = boxOf('M10 10 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0 Z')
     expect(left).toBeLessThanOrEqual(10)

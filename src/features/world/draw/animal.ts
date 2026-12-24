@@ -14,7 +14,8 @@ const STILL = 0.4
 export type Shape = { body: Body; frame: Frame }
 export type Animal = Shape & { stages: { by: Stages['by']; shapes: readonly Shape[] } | null }
 
-function shape(g: Gl, rig: Drawing, species: Species, scale: number): Shape {
+/** `scale`: device pixels per art unit. The texture is a little finer than the screen, so a moving fish stays crisp. */
+export function makeShape(g: Gl, rig: Drawing, species: Species, scale: number): Shape {
   const sprite = makeSprite(rig, scale, (name, nth) => species.oars || (species.groove > 0 && name === 'dorsal' && nth === 0))
   const { outline } = sprite
   const frame: Frame = {
@@ -51,13 +52,10 @@ function shape(g: Gl, rig: Drawing, species: Species, scale: number): Shape {
   return { body, frame }
 }
 
-/** `scale`: device pixels per art unit. The texture is a little finer than the screen, so a moving fish stays crisp. */
-export function makeAnimal(g: Gl, art: Drawing, species: Species, scale: number, stages?: Stages): Animal {
-  if (!stages) return { ...shape(g, art, species, scale), stages: null }
-  const shapes = stages.art.map((a) => shape(g, a, species, scale))
-  // at rest a puffer is full, an eye is open
-  const rest = (stages.by === 'puff' ? shapes.at(-1) : shapes[0]) ?? shape(g, art, species, scale)
-  return { ...rest, stages: { by: stages.by, shapes } }
+/** One shape, or all the stages of a change: at rest a puffer is full, an eye is open. */
+export function animalOf(shapes: readonly [Shape, ...Shape[]], by?: Stages['by']): Animal {
+  const rest = by === 'puff' ? shapes.at(-1)! : shapes[0]
+  return { ...rest, stages: by ? { by, shapes } : null }
 }
 
 /** The shape for this moment. */
@@ -67,8 +65,9 @@ export function shapeAt(a: Animal, now: { puff: number; lid: number }): Shape {
   return shapes[Math.round(Math.min(1, Math.max(0, now[by])) * (shapes.length - 1))] ?? a
 }
 
-export function freeAnimal(g: Gl, a: Animal): void {
-  for (const { body } of a.stages?.shapes ?? [a]) {
+export const freeAnimal = (g: Gl, a: Animal) => freeShapes(g, a.stages?.shapes ?? [a])
+export function freeShapes(g: Gl, shapes: readonly Shape[]): void {
+  for (const { body } of shapes) {
     if (body.jaw) g.free(body.jaw.model)
     g.free(body.model)
   }

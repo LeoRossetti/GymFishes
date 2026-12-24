@@ -8,7 +8,7 @@ const both = (a: Box, b: Box): Box => [Math.min(a[0], b[0]), Math.min(a[1], b[1]
 const shared = (a: Box, b: Box): Box => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]
 const wider = ([l, t, r, b]: Box, by: number): Box => [l - by, t - by, r + by, b + by]
 
-/** A box a path surely fits in: its points, those that pull its curves, and the disc round each arc. It knows what the pair is drawn with: M L C A a Z. */
+/** A box a path surely fits in: its points, those that pull its curves, and the disc round each arc. It knows what the animals are drawn with: M L l C Q A a Z. */
 export function boxOf(d: string): Box {
   let box = NOTHING
   let [x, y] = [0, 0]
@@ -18,8 +18,9 @@ export function boxOf(d: string): Box {
   for (const [, cmd, rest = ''] of d.matchAll(/([A-Za-z])([^A-Za-z]*)/g)) {
     const n = rest.match(/-?(?:\d+\.?\d*|\.\d+)/g)?.map(Number) ?? []
     const arc = cmd === 'A' || cmd === 'a'
+    const from = cmd === 'a' || cmd === 'l'
     for (let i = 0; i + (arc ? 6 : 1) < n.length; i += arc ? 7 : 2) {
-      const [ex, ey] = arc ? [n[i + 5]! + (cmd === 'a' ? x : 0), n[i + 6]! + (cmd === 'a' ? y : 0)] : [n[i]!, n[i + 1]!]
+      const [ex, ey] = [n[i + (arc ? 5 : 0)]! + (from ? x : 0), n[i + (arc ? 6 : 1)]! + (from ? y : 0)]
       if (arc) {
         const [rx, ry, , large] = n.slice(i)
         // the short way round never leaves the disc that has the chord across it
