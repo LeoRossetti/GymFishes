@@ -121,6 +121,12 @@ describe('the cast', () => {
     expect(w.shoal.actors).toHaveLength(2)
   })
 
+  it('stands beside Nina in a still picture, who is not one of these', () => {
+    const w = water(hoje({ cast: [{ key: 'ana', fish: 'nina', ml: 1000 }, me] }), (s) => (s.fish === 'nina' ? null : body))
+    w.shoal.rest(w.cam, W)
+    expect(w.of('me').mind.s.x - w.cam.x).toBeGreaterThan(W * 0.6)
+  })
+
   it('has it over or under your fish in a still picture, too', () => {
     const shot = hoje({ cast: [me, ana, { ...me, key: 'ghost', ml: 1900, ghost: 'me' }] })
     const w = water(shot)

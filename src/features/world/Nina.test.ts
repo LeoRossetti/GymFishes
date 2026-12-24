@@ -29,6 +29,13 @@ describe('the water Nina gets', () => {
     expect(Math.abs(target.x - (water.left + water.right) / 2)).toBeLessThan(2)
   })
 
+  it('stands beside the other fish when nothing moves', () => {
+    const at = (cast: Swimmer[]) => waterOf({ ...hoje, cast }, nina, 393).target.x
+    const ana: Swimmer = { key: 'ana', fish: 'betta', ml: 1000 }
+    expect(at([nina, ana])).toBeLessThan(393 * 0.4)
+    expect(at([ana, nina, { ...nina, key: 'pouso', ghost: 'me' }])).toBeGreaterThan(393 * 0.6)
+  })
+
   it('is her page in the Aquário, and the screen again when she comes to the glass', () => {
     const tank = { left: 1107, right: 1500, lift: 68 }
     const wide = { ...hoje, scroll: 1107 }

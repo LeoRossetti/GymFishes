@@ -10,7 +10,7 @@ import { roomOf } from './marks'
 import type { Cat } from './sides'
 import { onFeed, type Shot, type Swimmer } from './shot'
 import { sizeOf } from './size'
-import { slotOf } from './slot'
+import { acrossOf, slotOf } from './slot'
 
 /** px of water between them and the side of the screen. */
 const EDGE = 6
@@ -26,7 +26,7 @@ export function waterOf(shot: Shot, s: Swimmer, width: number) {
   const size = Math.min(sizeOf(s, bottom - top), (wide - 16) / ACROSS, (bottom - top - 8) / DOWN)
   const half = (size * DOWN) / 2 + 4
   const y = s.ml === null ? top + (bottom - top) * slotOf(shot.cast, s) : depthY(s.ml, shot)
-  return { page: tank?.left ?? null, size, water: { left: EDGE, top, right, bottom }, target: { x: wide / 2, y: Math.min(bottom - half, Math.max(top + half, y)) } }
+  return { page: tank?.left ?? null, size, water: { left: EDGE, top, right, bottom }, target: { x: wide * (tank ? 0.5 : acrossOf(shot, s.ghost ?? s.key)), y: Math.min(bottom - half, Math.max(top + half, y)) } }
 }
 
 export type Pets = Map<string, { tap: (x: number, y: number) => boolean; /** Where the screen holds her; null while she is on her way or roams. */ at: () => Cat | null }>

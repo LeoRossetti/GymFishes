@@ -41,7 +41,7 @@ export function Thermometer({ shot, still }: { shot: Shot; still: boolean }) {
           <span className="absolute top-[-1px] right-0 h-0.5 w-2 rounded-full bg-white" />
           <span
             className="absolute top-[-8px] right-3 text-[13px] leading-4 font-extrabold whitespace-nowrap text-white"
-            style={{ textShadow: '0 0 4px color-mix(in srgb, var(--color-bg) 55%, transparent)' }}
+            style={{ textShadow: '0 0 2px var(--color-bg), 0 0 3px var(--color-bg), 0 0 6px var(--color-bg)' }}
           >
             {ml === 0 ? '0' : formatVolume(ml)}
           </span>

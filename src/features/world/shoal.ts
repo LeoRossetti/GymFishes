@@ -9,7 +9,7 @@ import type { Shot, Swimmer } from './shot'
 import { roomOf } from './marks'
 import { giveWay, leanApart, nextSwap, partWays, shareOut, swapSides, type Cat, type Sided } from './sides'
 import { sizeOf } from './size'
-import { slotOf } from './slot'
+import { acrossOf, slotOf } from './slot'
 import { goTo } from './swim/acts'
 import { heed, mingle, newMind, notice, settle, startled, think, type Mind, type Stage } from './swim/brain'
 import type { Bubble, Pond, Spot } from './swim/pond'
@@ -230,9 +230,9 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
     width = w
     x0 = cam.x
     shoal.actors = shoal.actors.filter((a) => !a.leaving)
-    shoal.actors.filter((a) => !tankOf(a) && !a.swimmer.ghost).forEach((a, i, all) => (a.mind.s.x = cam.x + (room().wide * (i + 1)) / (all.length + 1)))
     for (const a of shoal.actors) {
       a.shown = 1
+      if (shot && !tankOf(a)) a.mind.s.x = cam.x + room().wide * acrossOf(shot, a.key)
       water(a, cam)
       grow(a, fits(a))
       if (a.mind.band) a.mind.s.y = a.mind.band.y
