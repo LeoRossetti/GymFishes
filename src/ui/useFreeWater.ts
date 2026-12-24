@@ -1,0 +1,23 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+
+/** The water a screen leaves free, in screen px: from the foot of `headRef` to the top of `shoreRef`. */
+export function useFreeWater() {
+  const headRef = useRef<HTMLDivElement>(null)
+  const shoreRef = useRef<HTMLElement & HTMLDivElement>(null)
+  const [water, setWater] = useState({ top: 0, bottom: 0 })
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const top = headRef.current?.getBoundingClientRect().bottom ?? 0
+      const bottom = shoreRef.current?.getBoundingClientRect().top ?? window.innerHeight
+      setWater((was) => (was.top === top && was.bottom === bottom ? was : { top, bottom }))
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(measure)
+    for (const el of [headRef.current, shoreRef.current, document.documentElement]) if (el) watch.observe(el)
+    return () => watch.disconnect()
+  }, [])
+
+  return { headRef, shoreRef, ...water }
+}
