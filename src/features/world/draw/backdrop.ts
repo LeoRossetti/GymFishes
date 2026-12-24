@@ -90,19 +90,23 @@ export function newBackdrops(g: Gl, arrived: () => void) {
   function stand(s: Stood, { cam, bottom, width, height, time, light, on }: Stand): Plane | null {
     const { layer: l, biome } = s
     const x = l.x - (cam.x - (biome === 'mar' ? MOUTH : 0)) * l.parallax
-    // far things sink more slowly than the camera dives, as they pass more slowly
-    const y = l.anchor === 'surface' ? cam.surface : bottom + (cam.floor - bottom) * Math.min(1, l.parallax) - (l.lift ?? 0) - l.height
+    // far things sink more slowly than the camera dives, as they pass more slowly; those before the fish are on the shore at once
+    const stands = l.parallax > 1 ? Math.max(bottom, cam.floor) : bottom + (cam.floor - bottom) * l.parallax
+    const y = l.anchor === 'surface' ? cam.surface : stands - (l.lift ?? 0) - l.height
     const soft = l.parallax < 0.9 ? 320 : 150
     // the other water's planes end at the river's mouth
     if (!l.through && (biome === 'rio' ? cam.x > MOUTH + soft + 150 : cam.x + width < MOUTH - soft - 150)) return null
     const [left, wide, lean] = [l.repeat ? 0 : x, l.repeat ? width : l.width, l.sway?.amp ?? 0]
     if (left + wide + lean < 0 || left - lean > width || y > height || y + l.height < 0) return null
-    const [top, foot] = [Math.max(y, 0), Math.min(y + l.height, height)]
+    // the water just got deeper and the camera is still on its way: the bed reaches the shore all the same
+    const tall = l.anchor === 'floor' && l.parallax === 1 && !l.lift ? Math.max(l.height, bottom - y) : l.height
+    const [top, foot] = [Math.max(y, 0), Math.min(y + tall, height)]
     const deep = (at: number) => Math.min(1, Math.max(0, (at - cam.surface - cam.pad) / Math.max(1, cam.floor - cam.surface - 2 * cam.pad)))
     const middle = deep((top + foot) / 2)
     return {
       texture: s.texture,
-      box: [left, y, wide, l.height],
+      box: [left, y, wide, tall],
+      tall: tall / l.height,
       uv: l.repeat ? [-x / l.width, width / l.width] : [0, 1],
       sway: l.sway ? [lean, time * l.sway.hz * 2 * Math.PI + l.x] : [0, 0],
       sea: biome === 'mar',

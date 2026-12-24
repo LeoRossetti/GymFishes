@@ -71,6 +71,7 @@ layout(location=0) in vec2 a_q;
 uniform vec4 u_box;    // CSS px: left, top, width, height
 uniform vec4 u_uv;     // u at the left, u across, sway px, its phase
 uniform vec2 u_size;   // the target in CSS px
+uniform float u_tall;  // heights of its picture: past the first its last row goes on
 out vec2 v_uv;
 out vec2 v_q;
 void main() {
@@ -78,7 +79,7 @@ void main() {
   float up = 1. - a_q.y;
   q.x += u_uv.z * up * sqrt(up) * sin(u_uv.w + a_q.x * u_box.z * .012);
   v_q = q;
-  v_uv = vec2(u_uv.x + a_q.x * u_uv.y, a_q.y);
+  v_uv = vec2(u_uv.x + a_q.x * u_uv.y, a_q.y * u_tall);
   gl_Position = vec4(q.x / u_size.x * 2. - 1., 1. - q.y / u_size.y * 2., 0., 1.);
 }`
 const PLANE_FS = `${HEAD}
@@ -132,7 +133,7 @@ void main() { o = vec4(texture(u_tex, gl_FragCoord.xy / u_size).rgb + grain(gl_F
 
 /** The camera as the shaders want it, CSS px. */
 export type Sight = { width: number; height: number; x: number; surface: number; floor: number; pad: number; ink: number; time: number; mouth: number }
-export type Plane = { texture: WebGLTexture; box: readonly [number, number, number, number]; uv: readonly [number, number]; sway: readonly [number, number]; sea: boolean; through: boolean; soft: number; alpha: number; dry: boolean; tint: Rgb; /** The water's colour over it, at the top and the bottom of what shows (`span`, of its height). */ haze: number; water: readonly [Rgb, Rgb]; span: readonly [number, number] }
+export type Plane = { texture: WebGLTexture; box: readonly [number, number, number, number]; /** The box in heights of the picture. */ tall: number; uv: readonly [number, number]; sway: readonly [number, number]; sea: boolean; through: boolean; soft: number; alpha: number; dry: boolean; tint: Rgb; /** The water's colour over it, at the top and the bottom of what shows (`span`, of its height). */ haze: number; water: readonly [Rgb, Rgb]; span: readonly [number, number] }
 
 export function waterPrograms(gl: WebGL2RenderingContext, gridVao: WebGLVertexArrayObject, gridCount: number) {
   const [water, plane, mote, show] = [link(gl, FULL_VS, WATER_FS), link(gl, PLANE_VS, PLANE_FS), link(gl, MOTE_VS, MOTE_FS), link(gl, FULL_VS, SHOW_FS)]
@@ -163,6 +164,7 @@ export function waterPrograms(gl: WebGL2RenderingContext, gridVao: WebGLVertexAr
       for (const p of all) {
         gl.bindTexture(gl.TEXTURE_2D, p.texture)
         gl.uniform4f(plane.at('u_box'), ...p.box)
+        gl.uniform1f(plane.at('u_tall'), p.tall)
         gl.uniform4f(plane.at('u_uv'), ...p.uv, ...p.sway)
         gl.uniform4f(plane.at('u_side'), p.through ? -1 : p.sea ? 1 : 0, p.soft, p.alpha, p.dry ? 0 : 1)
         gl.uniform3f(plane.at('u_tint'), ...p.tint)
