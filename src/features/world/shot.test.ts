@@ -1,0 +1,68 @@
+import { renderHook } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { clearShot, currentShot, emitTap, feed, onFeed, subscribeShot, useShot, useWorldTap, type Shot } from './shot'
+
+const hoje: Shot = {
+  biome: 'rio',
+  top: 150,
+  bottom: 700,
+  floorMl: 2000,
+  cast: [{ key: 'me', fish: 'tambaqui', ml: 1250 }],
+}
+
+afterEach(clearShot)
+
+describe('useShot', () => {
+  it('tells the world what the screen wants to see', () => {
+    renderHook(() => useShot(hoje))
+    expect(currentShot()).toEqual(hoje)
+  })
+
+  it('stays quiet when a render asks for the same thing again', () => {
+    const heard = vi.fn()
+    const { rerender } = renderHook(() => useShot({ ...hoje, cast: [...hoje.cast] }))
+    const stop = subscribeShot(heard)
+    rerender()
+    expect(heard).not.toHaveBeenCalled()
+    stop()
+  })
+
+  it('announces a change', () => {
+    const heard = vi.fn()
+    const { rerender } = renderHook(({ ml }) => useShot({ ...hoje, cast: [{ key: 'me', fish: 'tambaqui', ml }] }), {
+      initialProps: { ml: 1250 },
+    })
+    const stop = subscribeShot(heard)
+    rerender({ ml: 1500 })
+    expect(heard).toHaveBeenCalledTimes(1)
+    expect(currentShot()?.cast[0]?.ml).toBe(1500)
+    stop()
+  })
+
+  it('keeps the last view when a screen leaves, so the next one can glide from it', () => {
+    renderHook(() => useShot(hoje)).unmount()
+    expect(currentShot()).toEqual(hoje)
+  })
+})
+
+describe('taps and food', () => {
+  it('hands a tap on a fish to the screen, and stops when the screen leaves', () => {
+    const tapped = vi.fn()
+    const { unmount } = renderHook(() => useWorldTap(tapped))
+    emitTap('me', 10, 20)
+    expect(tapped).toHaveBeenCalledWith('me', 10, 20)
+    unmount()
+    emitTap(null, 1, 2)
+    expect(tapped).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells the world whom to feed', () => {
+    const eats = vi.fn()
+    const stop = onFeed(eats)
+    feed('me')
+    expect(eats).toHaveBeenCalledWith('me')
+    stop()
+    feed('me')
+    expect(eats).toHaveBeenCalledTimes(1)
+  })
+})

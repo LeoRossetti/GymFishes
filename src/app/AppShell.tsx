@@ -9,6 +9,7 @@ import { useOutboxFlush } from '@/features/entries/flush'
 import { useAppUpdate } from '@/features/pwa/registerSW'
 import { UpdatePrompt } from '@/features/pwa/UpdatePrompt'
 import { useBootstrap } from '@/features/profile/useBootstrap'
+import { World } from '@/features/world/World'
 import { RegisterSheet } from '@/screens/registrar/RegisterSheet'
 import { ToastProvider } from '@/ui/Toast'
 import { ErrorBoundary } from './ErrorBoundary'
@@ -34,7 +35,11 @@ export function AppShell() {
   return (
     <ToastProvider>
       <CelebrationProvider>
-        <div className="flex min-h-0 flex-1 flex-col">
+        {/* The water lies behind every tab and never unmounts; it runs up under the status bar. */}
+        <div className="relative isolate flex min-h-0 flex-1 flex-col">
+          <div className="absolute inset-x-0 -top-[env(safe-area-inset-top)] bottom-0 -z-10">
+            <World />
+          </div>
           {/* Keyed by route: a tab opens at the top (M9). The remount also resets the error boundary.
               pb-8: the plus rises 18px over the region, so the last card ends 14px clear of it. */}
           <main key={location.pathname} className="scroll-region pb-8">
