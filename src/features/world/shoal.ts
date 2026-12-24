@@ -29,8 +29,8 @@ const clamp = (v: number, a: number, b: number) => Math.min(Math.max(a, b), Math
 const ease = (from: number, to: number, dt: number, tau: number) => to + (from - to) * Math.exp(-dt / tau)
 /** Seconds to come out of the haze, and to go back into it. */
 const [COMING, GOING] = [0.45, 0.3]
-/** px of water between a worn fish and the edge of the screen, and over and under it, where a soft fin may stray. */
-const [EDGE, BRIM] = [12, 10]
+/** px of water between a worn fish and the edge of the screen, and over and under it: the wave of the shore is 11 high. */
+const [EDGE, BRIM] = [12, 12]
 /** px a fish may stray from the depth of what it drank. */
 const SLACK = 13
 

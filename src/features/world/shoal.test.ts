@@ -310,7 +310,7 @@ describe('two at nearly the same depth', () => {
       const shot = hoje({ cast: [{ ...me, fish: 'shark', ml: one }, { ...ana, fish: 'tuna', ml: two }] })
       const w = water(shot, () => boxed(140, 28, 24))
       const [a, b] = [w.of('me').mind.band!.y, w.of('ana').mind.band!.y]
-      expect(Math.abs(a - b)).toBeGreaterThan(one === 2000 ? 19 : 39)
+      expect(Math.abs(a - b)).toBeGreaterThan(one === 2000 ? 17 : 39)
       if (one !== two) expect(Math.sign(b - a)).toBe(Math.sign(one - two))
       for (const [y, ml] of [[a, one], [b, two]] as const) expect(Math.abs(y - depthY(ml, shot))).toBeLessThan(20.01)
     }

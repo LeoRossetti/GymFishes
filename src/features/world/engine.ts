@@ -10,6 +10,7 @@ import { newScene } from './draw/scene'
 import { buildOf, type Build } from './extent'
 import type { Finger } from './glass'
 import { lightOf, skinOf } from './light'
+import type { Place } from './NameTags'
 import { newPace, paced } from './pace'
 import { newShoal } from './shoal'
 import type { Cat } from './sides'
@@ -21,8 +22,8 @@ import { onTheme, themeNow } from './theme'
 
 export type Water = { tap: (x: number, y: number) => string | null; hold: (at: Finger | null) => void; stop: () => void }
 export type Host = {
-  /** Where the camera is now, x of the panorama. */
-  moved: (x: number) => void
+  /** Where the camera is now, x of the panorama, and where whoever has a name is, on the screen. */
+  moved: (x: number, fish: readonly Place[]) => void
   /** Everybody is in the picture: the still one can go. */
   living: () => void
   cat: () => Cat | null
@@ -104,6 +105,13 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
     }
   }
 
+  /** What stands over the canvas follows it. */
+  function tell({ x }: Camera): void {
+    const named = shoal.actors.filter((a) => a.swimmer.name && !a.swimmer.ghost && !a.leaving)
+    // hanging feelers may swing over the name: it belongs to the body
+    host.moved(x, named.map(({ key, mind: { s, tall } }) => ({ key, x: s.x - x, y: s.y, down: Math.min(tall[1], s.length * 0.3) })))
+  }
+
   function paint(dt: number, shot: Shot, camera: Camera): void {
     if (animals.build(time)) again()
     const biome = camera.x + width / 2 < MOUTH ? 'rio' : 'mar'
@@ -129,7 +137,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
     light.set(goal)
     scenery = sceneryOn() ? 1 : 0
     paint(0, shot, cam)
-    host.moved(cam.x)
+    tell(cam)
   }
   function again(): void {
     if (still && !raf && !document.hidden) raf = requestAnimationFrame(rest)
@@ -148,7 +156,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
     const steps = Math.ceil(dt / 0.021)
     for (let i = 0; i < steps; i++) step(dt / steps, shot, cam)
     paint(dt, shot, cam)
-    host.moved(cam.x)
+    tell(cam)
   }
 
   function wake(): void {

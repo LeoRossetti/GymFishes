@@ -30,6 +30,21 @@ describe('World without WebGL', () => {
     expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true')
   })
 
+  it('says whose each fish is, beside a thermometer', () => {
+    const named = { ...hoje, scale: true, cast: [
+      { ...hoje.cast[0]!, name: 'Você', accent: 'blue' },
+      { ...hoje.cast[1]!, name: 'Ana', accent: 'pink' },
+      { key: 'neon', fish: 'neon', ml: 300 },
+      { key: 'pouso', fish: 'tambaqui', ml: 1900, name: 'Você', accent: 'blue', ghost: true },
+    ] } satisfies Shot
+    const { container } = render(<World />)
+    const names = () => [...container.querySelectorAll('[data-tag]')].map((t) => t.textContent)
+    act(() => void renderHook(() => useShot(named)))
+    expect(names()).toEqual(['Você', 'Ana'])
+    act(() => void renderHook(() => useShot({ ...named, scale: undefined, scroll: 0 })))
+    expect(names()).toEqual([])
+  })
+
   it('has a thermometer where a screen asks for it', () => {
     const { container } = render(<World />)
     act(() => void renderHook(() => useShot(hoje)))
