@@ -275,6 +275,7 @@ export const STRINGS = {
     fica: (nome: string, volume: string) => `${nome} fica ${volume} na frente`,
     ficamEmpatados: 'Vocês ficam empatados',
     fotoErro: 'Não foi possível usar essa imagem.',
+    preparandoFoto: 'Preparando a foto…',
     removerFoto: 'Remover foto',
     fechar: 'Fechar',
     maximo: (volume: string) => `Máximo de ${volume} por registro`,

@@ -1,10 +1,10 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { fireEvent, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@/test/utils'
 import { ToastProvider } from '@/ui/Toast'
 import { RegisterSheet } from './RegisterSheet'
-import type { Draft } from './draft'
+import type { Kept } from './useDraft'
 import type { Entry } from '@/features/entries/cache'
 import { clearShot, currentShot, onFeed } from '@/features/world/shot'
 
@@ -54,8 +54,15 @@ vi.mock('@/features/celebrations/CelebrationProvider', () => ({
   useCelebrations: () => ({ celebrate: (...args: unknown[]) => celebrate(...args), inline: null }),
 }))
 
-let drafts: Map<string, Draft>
-const sheet = (entry?: Entry) => <RegisterSheet entry={entry} drafts={drafts} onClose={onClose} />
+const photo = vi.hoisted(() => ({ ready: (() => {}) as (made: unknown) => void, broken: (() => {}) as () => void }))
+vi.mock('@/lib/image', () => ({ processPhoto: () => new Promise((resolve, reject) => Object.assign(photo, { ready: resolve, broken: reject })) }))
+
+let kept: { current: Kept | null }
+const sheet = (entry?: Entry) => <RegisterSheet entry={entry} kept={kept} onClose={onClose} />
+const stored = {
+  id: 'e1', profile_id: 'u1', group_id: 'g1', total_ml: 500, composition: [{ kind: 'loose', amount_ml: 500 }], note: null, photo_path: null, thumb_path: null,
+  drank_at: '2026-12-24T12:00:00Z', drank_on: '2026-12-24', created_at: '', updated_at: 'T1', deleted_at: null,
+} as Entry
 const total = () => screen.getByTestId('total').textContent
 const typeDigits = async (...keys: string[]) => {
   await userEvent.click(screen.getByRole('button', { name: 'Teclado' }))
@@ -64,7 +71,7 @@ const typeDigits = async (...keys: string[]) => {
 
 describe('RegisterSheet', () => {
   beforeEach(() => {
-    drafts = new Map()
+    kept = { current: null }
     clearShot()
     insertMutate.mockReset()
     updateMutate.mockReset()
@@ -375,15 +382,91 @@ describe('RegisterSheet', () => {
     expect(total()).toBe('0 ml')
   })
 
+  it('an edit given up is given up: the register opens as it is', () => {
+    const first = renderWithProviders(sheet(stored))
+    fireEvent.click(screen.getByRole('button', { name: '+500' }))
+    expect(total()).toBe('1 L')
+    first.unmount()
+    renderWithProviders(sheet(stored))
+    expect(total()).toBe('500 ml')
+  })
+
+  it('what is touched while the sheet leaves does not come back in the next one', async () => {
+    const first = renderWithProviders(sheet())
+    fireEvent.click(screen.getByRole('button', { name: '+500' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar 500 ml' }))
+    fireEvent.click(screen.getByRole('button', { name: '+250' }))
+    first.unmount()
+    renderWithProviders(sheet())
+    expect(total()).toBe('0 ml')
+  })
+
+  describe('a photo still being prepared', () => {
+    const pick = () => {
+      URL.createObjectURL = () => 'blob:photo'
+      fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [new File(['x'], 'a.jpg', { type: 'image/jpeg' })] } })
+    }
+
+    it('is waited for, and goes with the register', async () => {
+      renderWithProviders(sheet())
+      fireEvent.click(screen.getByRole('button', { name: '+500' }))
+      pick()
+      expect(screen.getByRole('button', { name: 'Preparando a foto…' })).toBeDisabled()
+      const [blob, thumb] = [new Blob(['p']), new Blob(['t'])]
+      await act(async () => photo.ready({ photo: blob, thumb }))
+      fireEvent.click(screen.getByRole('button', { name: 'Registrar 500 ml' }))
+      expect(insertMutate).toHaveBeenCalledWith(expect.objectContaining({ photo: { photo: blob, thumb } }))
+    })
+
+    it('does not hold the register when it cannot be used', async () => {
+      renderWithProviders(<ToastProvider>{sheet()}</ToastProvider>)
+      fireEvent.click(screen.getByRole('button', { name: '+500' }))
+      pick()
+      await act(async () => photo.broken())
+      expect(screen.getByRole('button', { name: 'Registrar 500 ml' })).toBeEnabled()
+    })
+  })
+
+  describe('a time chosen and the sheet closed', () => {
+    const NOON = '2026-12-24T15:00:00Z'
+    beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date(NOON) }))
+    afterEach(() => void vi.useRealTimers())
+    const yesterday = () => fireEvent.change(screen.getByLabelText('Hora do registro'), { target: { value: '2026-12-23T22:00' } })
+
+    it('says nothing about the next register when nothing had been drunk', () => {
+      const first = renderWithProviders(sheet())
+      yesterday()
+      first.unmount()
+      renderWithProviders(sheet())
+      expect(screen.getByText('agora, 12:00')).toBeInTheDocument()
+    })
+
+    it('comes back with its amount right after, and not later', () => {
+      const first = renderWithProviders(sheet())
+      fireEvent.click(screen.getByRole('button', { name: '+500' }))
+      yesterday()
+      first.unmount()
+      vi.setSystemTime(new Date('2026-12-24T15:09:00Z'))
+      const second = renderWithProviders(sheet())
+      expect(total()).toBe('500 ml')
+      expect(screen.getByText('quarta, 23 de dezembro, 22:00')).toBeInTheDocument()
+      second.unmount()
+      vi.setSystemTime(new Date('2026-12-24T15:11:00Z'))
+      renderWithProviders(sheet())
+      expect(total()).toBe('0 ml')
+      expect(screen.getByText('agora, 12:11')).toBeInTheDocument()
+    })
+  })
+
   it('a kept draft that was never dated is still about now', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T15:00:00Z') })
     try {
       const first = renderWithProviders(sheet())
       fireEvent.click(screen.getByRole('button', { name: '+100' }))
       first.unmount()
-      vi.setSystemTime(new Date('2026-12-24T18:00:00Z'))
+      vi.setSystemTime(new Date('2026-12-24T15:05:00Z'))
       renderWithProviders(sheet())
-      expect(screen.getByText('agora, 15:00')).toBeInTheDocument()
+      expect(screen.getByText('agora, 12:05')).toBeInTheDocument()
     } finally {
       vi.useRealTimers()
     }

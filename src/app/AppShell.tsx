@@ -12,7 +12,7 @@ import { UpdatePrompt } from '@/features/pwa/UpdatePrompt'
 import { useBootstrap } from '@/features/profile/useBootstrap'
 import { World } from '@/features/world/World'
 import { RegisterSheet } from '@/screens/registrar/RegisterSheet'
-import type { Drafts } from '@/screens/registrar/useDraft'
+import type { Kept } from '@/screens/registrar/useDraft'
 import { ToastProvider } from '@/ui/Toast'
 import { wayBack } from '@/ui/wayBack'
 import { ErrorBoundary } from './ErrorBoundary'
@@ -44,7 +44,7 @@ function Shell() {
   const [sheet, setSheet] = useState<{ entry?: Entry; id: number } | null>(null)
   const [covered, setCovered] = useState(false)
   const opened = useRef(0)
-  const drafts = useRef<Drafts>(new Map()).current
+  const kept = useRef<Kept>(null)
   const goBack = useRef<(() => void) | null>(null)
   const { celebrating } = useCelebrations()
   const location = useLocation()
@@ -90,7 +90,7 @@ function Shell() {
           <TabBar onRegister={() => openRegister()} />
         </div>
         <AnimatePresence onExitComplete={() => setCovered(false)}>
-          {sheet ? <RegisterSheet key={sheet.id} entry={sheet.entry} drafts={drafts} onClose={() => setSheet(null)} /> : null}
+          {sheet ? <RegisterSheet key={sheet.id} entry={sheet.entry} kept={kept} onClose={() => setSheet(null)} /> : null}
         </AnimatePresence>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type RefObject } from 'react'
 import { motion, useDragControls, useReducedMotion } from 'motion/react'
 import { useLocation } from 'react-router'
 import { useBottles } from '@/features/bottles/queries'
@@ -27,9 +27,9 @@ import { landing } from './landing'
 import { NewBottle } from './NewBottle'
 import { shouldCloseSheet } from './sheetGesture'
 import { submitDraft } from './submit'
-import { useDraft, type Drafts } from './useDraft'
+import { useDraft, type Kept } from './useDraft'
 
-type Props = { entry: Entry | undefined; drafts: Drafts; onClose: () => void }
+type Props = { entry: Entry | undefined; kept: RefObject<Kept | null>; onClose: () => void }
 
 const DEEP_ML = 2000
 const RISE = { duration: 0.42, ease: [0.32, 0.72, 0, 1] } as const
@@ -40,12 +40,13 @@ const FADE = { duration: 0.12, ease: 'easeOut' } as const
  * The add sheet (Mergulho §4.2): it comes up from below and leaves the water in sight, with the placar already
  * counting what you type and your ghost where it will land.
  */
-export function RegisterSheet({ entry, drafts, onClose }: Props) {
+export function RegisterSheet({ entry, kept, onClose }: Props) {
   const { userId, groupId, members, entries } = useGroupData()
   const bottles = useBottles(userId)
   const ops = useEntryOps(groupId ?? '', userId ?? '')
   const { celebrate } = useCelebrations()
-  const { draft, dispatch, forget } = useDraft(entry, drafts)
+  const { draft, dispatch, finish } = useDraft(entry, kept)
+  const [developing, setDeveloping] = useState(false)
   const [zone, setZone] = useState<'garrafas' | 'teclado' | 'nota' | 'nova'>('garrafas')
   const { headRef, shoreRef, top, bottom } = useFreeWater()
   const submitted = useRef(false)
@@ -58,7 +59,7 @@ export function RegisterSheet({ entry, drafts, onClose }: Props) {
   const now = new Date()
   const items = draftItems(draft)
   const total = totalMl(items)
-  const canSave = total >= 1 && total <= MAX_ML && Boolean(userId) && Boolean(groupId)
+  const canSave = total >= 1 && total <= MAX_ML && Boolean(userId) && Boolean(groupId) && !developing
   const { people, cast, biome, line } = landing({ members, userId: userId ?? '', entries, at: draft.drankAt, now, ml: total, entry })
   const hora = formatTime(draft.drankAt)
   const when = !draft.drankAtEdited
@@ -72,7 +73,7 @@ export function RegisterSheet({ entry, drafts, onClose }: Props) {
     if (!canSave || !userId || submitted.current) return
     submitted.current = true
     const inserted = submitDraft(ops, userId, draft, entry)
-    forget()
+    finish()
     if (inserted) {
       // no meal under a celebration: the fish is needed there
       if (!celebrate(entries, upsertEntry(entries, inserted))) feed(userId)
@@ -80,6 +81,7 @@ export function RegisterSheet({ entry, drafts, onClose }: Props) {
     onClose()
   }
 
+  const save = entry ? STRINGS.registrar.salvarAlteracoes : total > 0 ? STRINGS.registrar.registrar(formatVolume(total)) : STRINGS.registrar.registrarVazio
   const toggle = (to: typeof zone) => setZone((z) => (z === to ? 'garrafas' : to))
   const pull = { onPointerDown: (e: React.PointerEvent) => { dragged.current = false; drag.start(e) }, style: { touchAction: 'none' } } as const
 
@@ -172,9 +174,9 @@ export function RegisterSheet({ entry, drafts, onClose }: Props) {
                   )}
                 </div>
                 <div className="mt-3 -ml-2.5 flex items-center">
-                  <Extras draft={draft} dispatch={dispatch} entry={entry} noting={zone === 'nota'} onNote={() => toggle('nota')} />
+                  <Extras draft={draft} dispatch={dispatch} entry={entry} onDeveloping={setDeveloping} noting={zone === 'nota'} onNote={() => toggle('nota')} />
                   <Button disabled={!canSave} onClick={submit} className="ml-3 min-w-0 flex-1">
-                    {entry ? STRINGS.registrar.salvarAlteracoes : total > 0 ? STRINGS.registrar.registrar(formatVolume(total)) : STRINGS.registrar.registrarVazio}
+                    {developing && total > 0 ? STRINGS.registrar.preparandoFoto : save}
                   </Button>
                 </div>
               </>

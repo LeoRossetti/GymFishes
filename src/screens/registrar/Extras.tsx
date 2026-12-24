@@ -14,12 +14,17 @@ const ICON = 'relative flex size-11 shrink-0 items-center justify-center rounded
 const tone = (on: boolean) => (on ? 'text-water' : 'text-ink-2')
 
 type Props = { draft: Draft; dispatch: (a: DraftAction) => void }
+type PhotoProps = Props & {
+  entry: Entry | undefined
+  /** A photo is being made small: the register waits for it. */
+  onDeveloping: (on: boolean) => void
+}
 
 /** Photo, note and time: none of them needed, all of them one tap from the thumb. */
-export function Extras({ draft, dispatch, entry, noting, onNote }: Props & { entry: Entry | undefined; noting: boolean; onNote: () => void }) {
+export function Extras({ draft, dispatch, entry, onDeveloping, noting, onNote }: PhotoProps & { noting: boolean; onNote: () => void }) {
   return (
     <>
-      <Photo draft={draft} dispatch={dispatch} entry={entry} />
+      <Photo draft={draft} dispatch={dispatch} entry={entry} onDeveloping={onDeveloping} />
       <button type="button" aria-label={STRINGS.registrar.nota} aria-expanded={noting} onClick={onNote} className={`${ICON} ${tone(noting || draft.note !== '')} ${noting ? 'bg-surface' : ''}`}>
         <Note />
       </button>
@@ -39,7 +44,7 @@ export function Extras({ draft, dispatch, entry, noting, onNote }: Props & { ent
   )
 }
 
-function Photo({ draft, dispatch, entry }: Props & { entry: Entry | undefined }) {
+function Photo({ draft, dispatch, entry, onDeveloping }: PhotoProps) {
   const picker = useRef<HTMLInputElement>(null)
   const toast = useToast()
   const stored = entry?.photo_path && !draft.photoRemoved ? entry.thumb_path : null
@@ -48,11 +53,14 @@ function Photo({ draft, dispatch, entry }: Props & { entry: Entry | undefined })
 
   async function pick(file: File | undefined) {
     if (!file) return
+    onDeveloping(true)
     try {
       const { photo, thumb } = await processPhoto(file)
       dispatch({ type: 'setPhoto', photo: { blob: photo, thumb, previewUrl: URL.createObjectURL(photo) } })
     } catch {
       toast(STRINGS.registrar.fotoErro) // spec §14: the register proceeds without the photo
+    } finally {
+      onDeveloping(false)
     }
   }
 
