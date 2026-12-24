@@ -11,7 +11,7 @@ describe('ThemePicker (spec M7 §7.4)', () => {
   })
 
   it('offers the five themes by name with the current one pressed', () => {
-    render(<ThemePicker />)
+    render(<ThemePicker water="rio" />)
     expect(screen.getByRole('heading', { name: 'Tema' })).toBeInTheDocument()
     const names = ['Fundo do mar', 'Aquário', 'Meia-noite', 'Areia', 'Breu']
     for (const name of names) expect(screen.getByRole('button', { name })).toBeInTheDocument()
@@ -20,7 +20,7 @@ describe('ThemePicker (spec M7 §7.4)', () => {
   })
 
   it('tapping a tile applies and stores that theme at once, no save step', async () => {
-    render(<ThemePicker />)
+    render(<ThemePicker water="rio" />)
     await userEvent.click(screen.getByRole('button', { name: 'Areia' }))
     expect(screen.getByRole('button', { name: 'Areia' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Fundo do mar' })).toHaveAttribute('aria-pressed', 'false')
@@ -28,9 +28,19 @@ describe('ThemePicker (spec M7 §7.4)', () => {
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('areia')
   })
 
-  it('each tile previews its own theme, not the current one', () => {
-    render(<ThemePicker />)
-    const breu = screen.getByRole('button', { name: 'Breu' })
-    expect(breu.querySelector('[data-preview="bg"]')).toHaveStyle({ backgroundColor: '#0D0F12' })
+  it('each sample is its own theme, in your water, not the current one', () => {
+    const { rerender } = render(<ThemePicker water="rio" />)
+    const samples = () => screen.getAllByRole('button').map((b) => b.querySelector('[data-preview]')?.getAttribute('style'))
+    const river = samples()
+    expect(new Set(river).size).toBe(5)
+    rerender(<ThemePicker water="mar" />)
+    expect(samples()[0]).not.toBe(river[0])
+  })
+
+  it('says the name of the one that is on', async () => {
+    render(<ThemePicker water="rio" />)
+    expect(screen.getByText('Fundo do mar')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Breu' }))
+    expect(screen.getByText('Breu')).toBeInTheDocument()
   })
 })

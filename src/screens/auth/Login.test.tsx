@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
+import { currentShot } from '@/features/world/shot'
 import { Login } from './Login'
 
 const signInWithPassword = vi.fn()
@@ -14,6 +15,16 @@ describe('Login', () => {
   beforeEach(() => {
     signInWithPassword.mockReset()
     signInWithPassword.mockResolvedValue({ error: null })
+  })
+
+  it('the four starters swim behind it', () => {
+    render(
+      <MemoryRouter>
+        <Login />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('heading', { level: 1, name: 'GymFishes' })).toBeInTheDocument()
+    expect(currentShot()?.cast.map((s) => s.fish)).toEqual(['guppy', 'betta', 'goldfish', 'neon'])
   })
 
   it('shows a validation error and does not call Supabase', async () => {

@@ -1,0 +1,13 @@
+/* The scroller is the glass itself: a bar on it would be a scratch. */
+.panorama { scrollbar-width: none; }
+.panorama::-webkit-scrollbar { display: none; }
+
+@keyframes chest-bubble {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.5); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--drift), var(--rise)) scale(1); }
+}
+.chest-bubble { animation: chest-bubble 640ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .chest-bubble { display: none; }
+}

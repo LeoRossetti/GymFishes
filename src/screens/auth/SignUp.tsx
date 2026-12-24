@@ -5,6 +5,7 @@ import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { signUp } from '@/features/auth/api'
 import { validateCredentials, type CredentialErrors } from '@/features/auth/validate'
+import { Failure, Waterfront } from './Waterfront'
 
 export function SignUp() {
   const [email, setEmail] = useState('')
@@ -35,35 +36,40 @@ export function SignUp() {
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="px-4 pt-16">
-      <h1 className="mb-8 text-[24px] font-extrabold tracking-tight">{STRINGS.app.nome}</h1>
-      <Field
-        label={STRINGS.auth.email}
-        type="email"
-        autoComplete="email"
-        value={email}
-        error={errors.email}
-        onChange={(e) => setEmail(e.target.value)}
-      />
-      <Field
-        label={STRINGS.auth.senha}
-        type="password"
-        autoComplete="new-password"
-        value={password}
-        error={errors.password}
-        onChange={(e) => setPassword(e.target.value)}
-      />
-      {failure ? <p className="mb-4 text-[13px] text-danger">{failure}</p> : null}
-      {confirmacao ? <p className="mb-4 text-[13px] text-ok">{STRINGS.auth.confirmeEmail}</p> : null}
-      <Button type="submit" disabled={busy} aria-busy={busy || undefined}>
-        {busy ? STRINGS.auth.criandoConta : STRINGS.auth.criarConta}
-      </Button>
-      <Link
-        to="/entrar"
-        className="mt-3 flex min-h-[44px] items-center justify-center text-[13px] font-bold text-ink-2"
-      >
-        {STRINGS.auth.jaTenhoConta}
-      </Link>
-    </form>
+    <Waterfront title={STRINGS.app.nome}>
+      <form onSubmit={onSubmit} noValidate>
+        <Field
+          label={STRINGS.auth.email}
+          type="email"
+          autoComplete="email"
+          value={email}
+          error={errors.email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <Field
+          label={STRINGS.auth.senha}
+          type="password"
+          autoComplete="new-password"
+          value={password}
+          error={errors.password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        {failure ? <Failure>{failure}</Failure> : null}
+        {confirmacao ? (
+          <p role="status" className="mb-4 text-[15px] leading-5 font-bold text-ok">
+            {STRINGS.auth.confirmeEmail}
+          </p>
+        ) : null}
+        <Button type="submit" disabled={busy} aria-busy={busy || undefined}>
+          {busy ? STRINGS.auth.criandoConta : STRINGS.auth.criarConta}
+        </Button>
+        <Link
+          to="/entrar"
+          className="mt-2 flex min-h-[48px] items-center justify-center text-[17px] font-bold text-ink-2"
+        >
+          {STRINGS.auth.jaTenhoConta}
+        </Link>
+      </form>
+    </Waterfront>
   )
 }

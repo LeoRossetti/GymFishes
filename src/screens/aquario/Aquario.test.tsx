@@ -1,0 +1,246 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { SINCE } from '@/features/fish/catalog'
+import { artNow } from '@/features/fish/svg'
+import type { UnlockEntry } from '@/features/fish/unlocks'
+import { homeOf } from '@/features/world/camera'
+import { clearShot, currentShot, emitTap, scrollNow } from '@/features/world/shot'
+import { addDays, dateAtNoon } from '@/lib/dates'
+import { renderWithProviders } from '@/test/utils'
+import { Aquario } from './Aquario'
+
+const updateProfile = vi.fn()
+const me = vi.hoisted(() => ({ fish: 'guppy', entries: [] as UnlockEntry[] }))
+const sync = vi.hoisted(() => ({ offline: false, stale: false }))
+vi.mock('@/features/auth/AuthProvider', () => ({ useSession: () => ({ session: { user: { id: 'u1' } }, loading: false }) }))
+vi.mock('@/features/profile/useBootstrap', () => ({
+  useBootstrap: () => ({
+    data: { profile: { id: 'u1', display_name: 'Leo', fish_variant: me.fish, accent: 'blue' }, groupId: 'g1' },
+  }),
+}))
+vi.mock('@/features/profile/mutations', () => ({ updateProfile: (...args: unknown[]) => updateProfile(...args) }))
+vi.mock('@/features/group/queries', () => ({ useMembers: () => ({ data: [] }) }))
+vi.mock('@/features/entries/queries', () => ({ useEntries: () => ({ data: me.entries }), useSyncStatus: () => ({ ...sync }) }))
+
+const SECRETS = /Coridora|Colisa|Cascudo|Nina|Fred|corydora|colisa|pleco|nina/
+const today = addDays(SINCE, 30)
+/** One register a day for the last `days` days, all of them since version 2. */
+const run = (days: number): UnlockEntry[] =>
+  Array.from({ length: days }, (_, i) => ({ profile_id: 'u1', total_ml: 500, drank_on: addDays(today, -i), deleted_at: null }))
+const swimmer = (fish: string) => currentShot()?.cast.find((s) => s.fish === fish)
+const tap = (key: string | null) => act(() => emitTap(key, 100, 300))
+
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: dateAtNoon(today) })
+  // jsdom scrolls nothing
+  HTMLElement.prototype.scrollTo = function (this: HTMLElement, to?: ScrollToOptions | number) {
+    if (typeof to !== 'object') return
+    this.scrollLeft = to.left ?? 0
+    this.dispatchEvent(new Event('scroll'))
+  }
+})
+afterAll(() => void vi.useRealTimers())
+beforeEach(() => {
+  clearShot()
+  updateProfile.mockReset().mockResolvedValue(undefined)
+  Object.assign(me, { fish: 'guppy', entries: [] })
+  sync.offline = false
+})
+
+describe('Aquário', () => {
+  // The first of all: afterwards the drawings are here already.
+  it('has every drawing ready, so nobody arrives late', async () => {
+    expect(artNow('sailfish')).toBeUndefined()
+    renderWithProviders(<Aquario />)
+    await waitFor(() => expect(artNow('sailfish')).toBeDefined(), { timeout: 15_000 })
+  }, 20_000)
+
+  it('says how many fish are yours and offers the settings', () => {
+    renderWithProviders(<Aquario />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Aquário' })).toBeInTheDocument()
+    expect(screen.getByText('4 de 22 peixes')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('href', '/aquario/ajustes')
+  })
+
+  it('every earned fish swims, the older locked ones are shadows, the new ones are not in the water at all', () => {
+    renderWithProviders(<Aquario />)
+    expect(swimmer('betta')).toMatchObject({ key: 'betta', ml: null })
+    expect(swimmer('betta')?.shadow).toBeFalsy()
+    expect(swimmer('shark')).toMatchObject({ shadow: true, ml: null })
+    for (const fish of ['corydora', 'colisa', 'pleco', 'nina']) expect(swimmer(fish)).toBeUndefined()
+  })
+
+  it('the fish you wear keeps your key from the other tabs, and its colour', () => {
+    me.fish = 'guppy:azul'
+    renderWithProviders(<Aquario />)
+    expect(swimmer('guppy')).toMatchObject({ key: 'u1', colour: 'azul' })
+  })
+
+  it('opens where your fish lives, and Rio and Mar go to each water', async () => {
+    renderWithProviders(<Aquario />)
+    expect(currentShot()?.biome).toBe('rio')
+    expect(screen.getByRole('button', { name: 'Rio', pressed: true })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Mar' }))
+    expect(currentShot()?.biome).toBe('mar')
+    expect(screen.getByRole('button', { name: 'Mar', pressed: true })).toBeInTheDocument()
+  })
+
+  it('the water follows the finger at once, and the view keeps the place for when a sheet gives it back', async () => {
+    renderWithProviders(<Aquario />)
+    const scroller = document.querySelector<HTMLElement>('.panorama')!
+    act(() => {
+      scroller.scrollLeft = 300
+      scroller.dispatchEvent(new Event('scroll'))
+    })
+    expect(scrollNow()).toBe(300)
+    await waitFor(() => expect(currentShot()?.scroll).toBe(300))
+    expect(homeOf('rio')).not.toBe(300)
+  })
+
+  it('opens in the sea for whoever is a sea fish', () => {
+    me.fish = 'whale'
+    renderWithProviders(<Aquario />)
+    expect(currentShot()?.biome).toBe('mar')
+  })
+
+  it('shows the offline pill', () => {
+    sync.offline = true
+    renderWithProviders(<Aquario />)
+    expect(screen.getByText('Sem conexão')).toBeInTheDocument()
+  })
+})
+
+describe('touching a fish', () => {
+  it('brings it to the front with its name, how it was earned, and puts it on', async () => {
+    renderWithProviders(<Aquario />)
+    tap('betta')
+    const sheet = screen.getByRole('dialog', { name: 'Betta' })
+    expect(sheet).toHaveTextContent('Com você desde o começo')
+    expect(swimmer('betta')?.size).toBeGreaterThan(180)
+    expect(swimmer('goldfish')?.size).toBeUndefined()
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Usar este peixe' }))
+    expect(updateProfile).toHaveBeenCalledWith('u1', { fish_variant: 'betta' })
+  })
+
+  it('shows a colour on the fish as soon as it is touched, and saves it with the fish', async () => {
+    renderWithProviders(<Aquario />)
+    tap('betta')
+    await userEvent.click(screen.getByRole('button', { name: 'Mostarda' }))
+    expect(swimmer('betta')).toMatchObject({ colour: 'mostarda' })
+    await userEvent.click(screen.getByRole('button', { name: 'Usar este peixe' }))
+    expect(updateProfile).toHaveBeenCalledWith('u1', { fish_variant: 'betta:mostarda' })
+  })
+
+  it('your own fish says so, and only another colour gives something to save', async () => {
+    renderWithProviders(<Aquario />)
+    tap('u1')
+    const sheet = screen.getByRole('dialog', { name: 'Guppy' })
+    expect(sheet).toHaveTextContent('Seu peixe')
+    expect(within(sheet).queryByRole('button', { name: /Usar/ })).toBeNull()
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Azul' }))
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Usar esta cor' }))
+    expect(updateProfile).toHaveBeenCalledWith('u1', { fish_variant: 'guppy:azul' })
+  })
+
+  it('a locked one says how to earn it and how far you are, and cannot be used', () => {
+    me.entries = run(3)
+    renderWithProviders(<Aquario />)
+    tap('pirarucu')
+    const sheet = screen.getByRole('dialog', { name: 'Pirarucu' })
+    expect(sheet).toHaveTextContent('Sequência de 14 dias')
+    expect(sheet).toHaveTextContent('3 de 14')
+    expect(within(sheet).queryByRole('button', { name: /Usar/ })).toBeNull()
+  })
+
+  it('says when saving failed', async () => {
+    updateProfile.mockRejectedValueOnce(new Error('down'))
+    renderWithProviders(<Aquario />)
+    tap('betta')
+    await userEvent.click(screen.getByRole('button', { name: 'Usar este peixe' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Algo deu errado. Tente de novo.')
+  })
+
+  it('another fish touched takes its place; the water, the X and Escape close it', async () => {
+    renderWithProviders(<Aquario />)
+    tap('betta')
+    tap('neon')
+    expect(screen.getByRole('dialog', { name: 'Neon' })).toBeInTheDocument()
+    tap(null)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(swimmer('neon')?.size).toBeUndefined()
+    tap('neon')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+})
+
+describe('the secrets', () => {
+  it('lie on the river bed as "?" and tell only how to find out', async () => {
+    me.entries = run(1)
+    renderWithProviders(<Aquario />)
+    const stones = screen.getAllByRole('button', { name: /Peixe secreto/ })
+    expect(stones).toHaveLength(4)
+    await userEvent.click(stones[0]!)
+    const sheet = screen.getByRole('dialog', { name: 'Peixe secreto' })
+    expect(sheet).toHaveTextContent('2 dias com registro')
+    expect(sheet).toHaveTextContent('1 de 2')
+  })
+
+  it('no name or id of theirs is anywhere on the page, not even in the list', async () => {
+    renderWithProviders(<Aquario />)
+    await userEvent.click(screen.getByRole('button', { name: 'Conquistas' }))
+    expect(document.body.innerHTML).not.toMatch(SECRETS)
+  })
+
+  it('one that is earned leaves its stone and swims', () => {
+    me.entries = run(2)
+    renderWithProviders(<Aquario />)
+    expect(screen.getAllByRole('button', { name: /Peixe secreto/ })).toHaveLength(3)
+    expect(swimmer('corydora')).toMatchObject({ ml: null })
+  })
+})
+
+describe('Conquistas', () => {
+  const open = async () => {
+    renderWithProviders(<Aquario />)
+    await userEvent.click(screen.getByRole('button', { name: 'Conquistas' }))
+    return screen.getByRole('dialog', { name: 'Conquistas' })
+  }
+
+  it('the chest opens the whole collection: the closest first, then the river and the sea', async () => {
+    me.entries = run(4)
+    const list = await open()
+    expect(list).toHaveTextContent('6 de 22')
+    const close = within(list).getByRole('region', { name: 'Quase lá' })
+    expect(within(close).getAllByRole('listitem')).toHaveLength(3)
+    const rio = within(within(list).getByRole('region', { name: 'Rio' })).getAllByRole('listitem')
+    const mar = within(within(list).getByRole('region', { name: 'Mar' })).getAllByRole('listitem')
+    expect(rio.length + mar.length).toBe(22)
+  })
+
+  it('says of each one whether it is earned, and how far it is', async () => {
+    me.entries = run(4)
+    const list = await open()
+    const rio = within(within(list).getByRole('region', { name: 'Rio' }))
+    const mar = within(within(list).getByRole('region', { name: 'Mar' }))
+    expect(rio.getByRole('button', { name: /^Guppy/ })).toHaveTextContent('Seu peixe')
+    expect(rio.getByRole('button', { name: /^Betta/ })).toHaveAccessibleName(/Conquistado/)
+    expect(mar.getByRole('button', { name: /^Peixe-palhaço/ })).toHaveAccessibleName(/Conquistado/)
+    expect(mar.getByRole('button', { name: /^Tubarão/ })).toHaveTextContent('2 de 150')
+  })
+
+  it('does not call it close before the first register', async () => {
+    const list = await open()
+    expect(within(list).getByRole('region', { name: 'Para começar' })).toBeInTheDocument()
+  })
+
+  it('a fish touched in the list comes to the glass; closing it brings the list back', async () => {
+    const list = await open()
+    await userEvent.click(within(list).getByRole('button', { name: /^Tubarão/ }))
+    const sheet = await screen.findByRole('dialog', { name: 'Tubarão' })
+    expect(currentShot()?.biome).toBe('mar')
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Fechar' }))
+    expect(await screen.findByRole('dialog', { name: 'Conquistas' })).toBeInTheDocument()
+  })
+})

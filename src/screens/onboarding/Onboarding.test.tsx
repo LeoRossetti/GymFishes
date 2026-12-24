@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { clearShot, currentShot, emitTap } from '@/features/world/shot'
 import { Onboarding } from './Onboarding'
 
 const createProfile = vi.fn()
@@ -29,6 +30,7 @@ async function throughNameAndFish(fish = 'Guppy') {
 
 describe('Onboarding', () => {
   beforeEach(() => {
+    clearShot()
     createProfile.mockReset().mockResolvedValue(undefined)
     updateProfile.mockReset().mockResolvedValue(undefined)
     createGroup.mockReset().mockResolvedValue({ id: 'group-1', inviteCode: 'ABC234' })
@@ -55,6 +57,37 @@ describe('Onboarding', () => {
     expect(await screen.findByText('Escolha seu peixe')).toBeInTheDocument()
     expect(screen.getAllByRole('listitem')).toHaveLength(4)
     expect(screen.getByRole('button', { name: 'Kinguio' })).toBeEnabled()
+  })
+
+  it('takes the name from the keyboard too', async () => {
+    render(<Onboarding onDone={vi.fn()} />)
+    await userEvent.type(screen.getByLabelText('Seu nome'), 'Leo{Enter}')
+    expect(createProfile).toHaveBeenCalledWith('user-1', 'Leo')
+  })
+
+  it('the starters swim while you choose, and only yours stays', async () => {
+    render(<Onboarding onDone={vi.fn()} />)
+    expect(currentShot()?.cast.map((s) => s.fish)).toEqual(['guppy', 'betta', 'goldfish', 'neon'])
+    await throughNameAndFish('Betta')
+    await screen.findByRole('button', { name: 'Criar grupo' })
+    expect(currentShot()?.cast).toMatchObject([{ key: 'betta', fish: 'betta' }])
+  })
+
+  it('a touch on a swimming fish picks it, but not before its turn', async () => {
+    render(<Onboarding onDone={vi.fn()} />)
+    act(() => emitTap('neon', 100, 200))
+    expect(updateProfile).not.toHaveBeenCalled()
+    await userEvent.type(screen.getByLabelText('Seu nome'), 'Leo{Enter}')
+    await screen.findByText('Escolha seu peixe')
+    act(() => emitTap('neon', 100, 200))
+    expect(updateProfile).toHaveBeenCalledWith('user-1', { fish_variant: 'neon' })
+    expect(await screen.findByRole('button', { name: 'Criar grupo' })).toBeInTheDocument()
+  })
+
+  it('each step is announced: its title takes the focus', async () => {
+    render(<Onboarding onDone={vi.fn()} />)
+    await throughNameAndFish()
+    expect(await screen.findByRole('heading', { name: 'Vocês competem em grupo' })).toHaveFocus()
   })
 
   it('picking a fish saves it and offers both group options', async () => {

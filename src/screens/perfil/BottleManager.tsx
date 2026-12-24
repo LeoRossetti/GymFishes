@@ -6,6 +6,7 @@ import { BottleForm } from '@/features/bottles/BottleForm'
 import { formatVolume } from '@/lib/format'
 import { STRINGS } from '@/lib/strings'
 import { Button } from '@/ui/Button'
+import { ChevronUp } from '@/ui/icons'
 
 export function BottleManager({ userId }: { userId: string | undefined }) {
   const bottles = useBottles(userId)
@@ -39,37 +40,46 @@ export function BottleManager({ userId }: { userId: string | undefined }) {
   const list = bottles.data ?? []
 
   return (
-    <section className="mb-3 rounded-card border border-line bg-surface p-4">
-      <h2 className="mb-2 text-[10px] font-extrabold uppercase tracking-[1px] text-ink-3">
-        {STRINGS.garrafas.titulo}
-      </h2>
+    <section>
+      <h2 className="text-[22px] leading-7 font-extrabold">{STRINGS.garrafas.titulo}</h2>
 
-      {error ? <p className="mb-2 text-[13px] text-danger">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="mt-2 text-[15px] font-bold text-danger">
+          {error}
+        </p>
+      ) : null}
 
       {list.length === 0 ? (
-        <p className="py-2 text-[15px] text-ink-2">{STRINGS.garrafas.vazio}</p>
+        <p className="mt-2 text-[15px] leading-5 font-semibold text-ink-2">{STRINGS.garrafas.vazio}</p>
       ) : (
-        <ul>
+        <ul className="mt-1">
           {list.map((bottle) => (
-            <li key={bottle.id} className="border-b border-line last:border-b-0">
+            <li key={bottle.id}>
               <button
                 type="button"
-                className="flex min-h-[44px] w-full items-center gap-2 py-2 text-left text-[15px] text-ink"
+                aria-expanded={editing === bottle.id}
+                className="flex min-h-[52px] w-full items-center gap-3 py-2 text-left text-[17px] leading-6"
                 onClick={() => selectEditing(editing === bottle.id ? null : bottle.id)}
               >
-                <span className="min-w-6 shrink-0 text-center">{bottle.emoji ?? ''}</span>
-                <span className="min-w-0 flex-1">{bottle.name}</span>
-                <span className="text-ink-2">{formatVolume(bottle.volume_ml)}</span>
+                {bottle.emoji ? <span className="w-7 shrink-0 text-center text-[22px]">{bottle.emoji}</span> : null}
+                <span className="min-w-0 flex-1 font-bold break-words">{bottle.name}</span>
+                <span className="shrink-0 font-bold text-ink-2 tabular-nums">{formatVolume(bottle.volume_ml)}</span>
+                <ChevronUp
+                  size={20}
+                  strokeWidth={2.6}
+                  className={`shrink-0 text-ink-2 transition-transform duration-200 ease-out ${editing === bottle.id ? '' : 'rotate-180'}`}
+                />
               </button>
 
               {editing === bottle.id ? (
-                <div className="pb-3">
+                <div className="pt-2 pb-5">
                   <BottleForm
                     initial={{ name: bottle.name, volume_ml: bottle.volume_ml, emoji: bottle.emoji }}
                     busy={busy}
                     onSave={(input) => void run(() => updateBottle(bottle.id, input))}
                   />
                   <Button
+                    className="mt-3"
                     variant={confirmando === bottle.id ? 'armed' : 'danger'}
                     disabled={busy}
                     onClick={() => {
@@ -89,7 +99,7 @@ export function BottleManager({ userId }: { userId: string | undefined }) {
       )}
 
       {editing === 'nova' ? (
-        <div className="pt-3">
+        <div className="pt-4">
           <BottleForm
             busy={busy}
             onSave={(input) => void run(() => createBottle(userId!, input))}

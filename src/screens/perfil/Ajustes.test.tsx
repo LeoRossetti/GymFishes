@@ -1,8 +1,9 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { screen, within } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { clearShot, currentShot } from '@/features/world/shot'
 import { renderWithProviders } from '@/test/utils'
-import { Perfil } from './Perfil'
+import { Ajustes } from './Ajustes'
 
 const updateProfile = vi.fn()
 const signOut = vi.fn()
@@ -47,8 +48,10 @@ vi.mock('@/features/entries/queries', () => ({
   useSyncStatus: () => ({ ...syncStatus }),
 }))
 
-describe('Perfil', () => {
+describe('Ajustes', () => {
   beforeEach(() => {
+    localStorage.clear()
+    clearShot()
     updateProfile.mockReset().mockResolvedValue(undefined)
     signOut.mockReset().mockResolvedValue({ error: null })
     syncStatus.offline = false
@@ -57,14 +60,14 @@ describe('Perfil', () => {
   })
 
   it('shows group name, invite code and members', () => {
-    renderWithProviders(<Perfil />)
+    renderWithProviders(<Ajustes />)
     expect(screen.getByText('Casa')).toBeInTheDocument()
     expect(screen.getByText('ABC234')).toBeInTheDocument()
-    expect(screen.getByText('Ana')).toBeInTheDocument()
+    expect(screen.getByText('Leo, Ana')).toBeInTheDocument()
   })
 
   it('saves an edited name', async () => {
-    renderWithProviders(<Perfil />)
+    renderWithProviders(<Ajustes />)
     const field = screen.getByLabelText('Nome')
     await userEvent.clear(field)
     await userEvent.type(field, 'Leonardo')
@@ -73,20 +76,20 @@ describe('Perfil', () => {
   })
 
   it('changes the accent color', async () => {
-    renderWithProviders(<Perfil />)
+    renderWithProviders(<Ajustes />)
     await userEvent.click(screen.getByRole('button', { name: 'Rosa' }))
     expect(updateProfile).toHaveBeenCalledWith('u1', { accent: 'pink' })
   })
 
   it('marks the chosen accent swatch as pressed', () => {
-    renderWithProviders(<Perfil />)
+    renderWithProviders(<Ajustes />)
     expect(screen.getByRole('button', { name: 'Azul', pressed: true })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Rosa', pressed: false })).toBeInTheDocument()
   })
 
   it('shows an error when saving the name fails', async () => {
     updateProfile.mockRejectedValueOnce(new Error('down'))
-    renderWithProviders(<Perfil />)
+    renderWithProviders(<Ajustes />)
     const field = screen.getByLabelText('Nome')
     await userEvent.clear(field)
     await userEvent.type(field, 'Leonardo')
@@ -95,7 +98,7 @@ describe('Perfil', () => {
   })
 
   it('says why the name cannot be saved yet', async () => {
-    renderWithProviders(<Perfil />)
+    renderWithProviders(<Ajustes />)
     const field = screen.getByLabelText('Nome')
     await userEvent.clear(field)
     await userEvent.type(field, 'L')
@@ -105,79 +108,67 @@ describe('Perfil', () => {
 
   it('shows the offline pill in the header', () => {
     syncStatus.offline = true
-    renderWithProviders(<Perfil />)
+    renderWithProviders(<Ajustes />)
     expect(screen.getByText('Sem conexão')).toBeInTheDocument()
   })
 
   it('hides the copy button when the clipboard API is unavailable', () => {
-    renderWithProviders(<Perfil />)
+    renderWithProviders(<Ajustes />)
     expect(screen.queryByRole('button', { name: 'Copiar código' })).not.toBeInTheDocument()
   })
 
   it('signs out only on the second tap', async () => {
-    renderWithProviders(<Perfil />)
+    renderWithProviders(<Ajustes />)
     await userEvent.click(screen.getByRole('button', { name: 'Sair' }))
     expect(signOut).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Sair mesmo?' }))
     expect(signOut).toHaveBeenCalled()
   })
 
-  it('shows your fish and opens the gallery in place: starters open, the rest locked with their achievement', async () => {
-    renderWithProviders(<Perfil />)
-    expect(screen.getByText('Guppy')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Baiacu' })).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: /Trocar peixe/ }))
-    expect(screen.getByRole('button', { name: 'Betta' })).not.toHaveAttribute('aria-disabled')
-    expect(screen.getByRole('button', { name: 'Baiacu' })).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByRole('button', { name: 'Baiacu' })).toHaveTextContent('Antes das 10h em 5 dias')
-    expect(screen.getByRole('button', { name: 'Tambaqui' })).toHaveTextContent('5 dias com 2 L')
-    expect(screen.getByRole('button', { name: 'Guppy' })).toHaveAttribute('aria-pressed', 'true')
-  })
-
-  it('picking an unlocked fish saves it', async () => {
-    renderWithProviders(<Perfil />)
-    await userEvent.click(screen.getByRole('button', { name: /Trocar peixe/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Betta' }))
-    expect(updateProfile).toHaveBeenCalledWith('u1', { fish_variant: 'betta' })
-  })
-
   it('shows the app version and build date under Sair', () => {
-    renderWithProviders(<Perfil />)
+    renderWithProviders(<Ajustes />)
     expect(screen.getByText(/^Versão \d+\.\d+\.\d+ · \d{2}\/\d{2}\/\d{4}$/)).toBeInTheDocument()
   })
 
-  it('offers the theme picker under the colours', () => {
-    renderWithProviders(<Perfil />)
-    expect(screen.getByRole('heading', { name: 'Tema' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Aquário' })).toBeInTheDocument()
+  it('has a way back to the Aquário, and your own fish in the water', () => {
+    renderWithProviders(<Ajustes />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Ajustes' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Fechar' })).toHaveAttribute('href', '/aquario')
+    expect(currentShot()).toMatchObject({ biome: 'rio', cast: [{ key: 'u1', fish: 'guppy' }] })
   })
 
-  it('offers the Tubo switch under Tema, Com cenário by default, and stores Só água per device', async () => {
-    localStorage.clear()
-    renderWithProviders(<Perfil />)
-    expect(screen.getByRole('heading', { name: 'Tubo' })).toBeInTheDocument()
-    const group = within(screen.getByRole('group', { name: 'Tubo' }))
-    expect(group.getByRole('button', { name: 'Com cenário' })).toHaveAttribute('aria-pressed', 'true')
-    await userEvent.click(group.getByRole('button', { name: 'Só água' }))
-    expect(group.getByRole('button', { name: 'Só água' })).toHaveAttribute('aria-pressed', 'true')
+  it('offers the themes, and says which one is on', async () => {
+    renderWithProviders(<Ajustes />)
+    expect(screen.getByRole('heading', { name: 'Tema' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Areia' }))
+    expect(screen.getByText('Areia')).toBeInTheDocument()
+  })
+
+  it('turns the scenery off and on, per device', async () => {
+    renderWithProviders(<Ajustes />)
+    const scenery = screen.getByRole('switch', { name: /Cenário/ })
+    expect(scenery).toBeChecked()
+    await userEvent.click(scenery)
+    expect(scenery).not.toBeChecked()
     expect(localStorage.getItem('gymfishes:tube')).toBe('agua')
-    localStorage.clear()
+    await userEvent.click(scenery)
+    expect(localStorage.getItem('gymfishes:tube')).toBe('cenario')
   })
 
   it('offers Instalar o app only when the browser can install', async () => {
-    const { unmount } = renderWithProviders(<Perfil />)
+    const { unmount } = renderWithProviders(<Ajustes />)
     expect(screen.queryByRole('button', { name: 'Instalar o app' })).toBeNull()
     unmount()
     const install = vi.fn().mockResolvedValue(undefined)
     installMock.mockReturnValue({ install, iphone: false })
-    renderWithProviders(<Perfil />)
+    renderWithProviders(<Ajustes />)
     await userEvent.click(screen.getByRole('button', { name: 'Instalar o app' }))
     expect(install).toHaveBeenCalledTimes(1)
   })
 
   it('shows the iPhone hint instead on an iPhone browser', () => {
     installMock.mockReturnValue({ install: null, iphone: true })
-    renderWithProviders(<Perfil />)
+    renderWithProviders(<Ajustes />)
     expect(screen.getByText(/Adicionar à Tela de Início/)).toBeInTheDocument()
   })
 })

@@ -1,218 +1,138 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
+import { useSession } from '@/features/auth/AuthProvider'
+import { STARTERS, type FishId } from '@/features/fish/catalog'
+import { createGroup, joinGroup } from '@/features/group/mutations'
+import { createProfile, updateProfile } from '@/features/profile/mutations'
+import { useWorldTap } from '@/features/world/shot'
 import { STRINGS } from '@/lib/strings'
+import { EVERYONE, Failure, Waterfront } from '@/screens/auth/Waterfront'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
-import { useSession } from '@/features/auth/AuthProvider'
-import { createProfile, updateProfile } from '@/features/profile/mutations'
-import { createGroup, joinGroup } from '@/features/group/mutations'
-import { STARTERS, type FishId } from '@/features/fish/catalog'
-import { FishGrid } from '@/features/fish/FishGrid'
+import { InviteCode } from './InviteCode'
+import { StarterPicker } from './StarterPicker'
+import { Ask, Step } from './Step'
 
 type Stage = 'nome' | 'peixe' | 'grupo' | 'criar' | 'entrar' | 'codigo'
 
+/** The first run: a name, a fish out of the four in the water, and the group you compete in. */
 export function Onboarding({ onDone }: { onDone: () => void }) {
   const { session } = useSession()
   const userId = session?.user.id
   const [stage, setStage] = useState<Stage>('nome')
-  const [nome, setNome] = useState('')
-  const [grupo, setGrupo] = useState('')
-  const [codigo, setCodigo] = useState('')
+  const [name, setName] = useState('')
+  const [fish, setFish] = useState<FishId | null>(null)
+  const [group, setGroup] = useState('')
+  const [code, setCode] = useState('')
   const [inviteCode, setInviteCode] = useState('')
-  const [copiado, setCopiado] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const t = STRINGS.onboarding
 
-  useEffect(() => () => clearTimeout(copyTimer.current), [])
-
-  function copyInviteCode() {
-    if (typeof navigator === 'undefined' || !navigator.clipboard) return
-    navigator.clipboard
-      .writeText(inviteCode)
-      .then(() => {
-        setCopiado(true)
-        clearTimeout(copyTimer.current)
-        copyTimer.current = setTimeout(() => setCopiado(false), 2000)
-      })
-      .catch(() => {})
-  }
-
-  async function submitNome() {
+  function go(to: Stage) {
     setError('')
-    const trimmed = nome.trim()
-    if (trimmed.length < 2) return setError(STRINGS.onboarding.nomeCurto)
-    if (trimmed.length > 20) return setError(STRINGS.onboarding.nomeLongo)
-    if (!userId) return setError(STRINGS.erro.generico)
-
-    setBusy(true)
-    try {
-      await createProfile(userId, trimmed)
-      setStage('peixe')
-    } catch {
-      setError(STRINGS.erro.generico)
-    } finally {
-      setBusy(false)
-    }
+    setStage(to)
   }
 
-  async function pickPeixe(fish: FishId) {
+  async function run(op: (id: string) => Promise<void>) {
     setError('')
     if (!userId) return setError(STRINGS.erro.generico)
     setBusy(true)
     try {
-      await updateProfile(userId, { fish_variant: fish })
-      setStage('grupo')
-    } catch {
-      setError(STRINGS.erro.generico)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function submitCriar() {
-    setError('')
-    if (grupo.trim().length < 1 || !userId) return setError(STRINGS.erro.generico)
-    setBusy(true)
-    try {
-      const group = await createGroup(grupo, userId)
-      setInviteCode(group.inviteCode)
-      setStage('codigo')
-    } catch {
-      setError(STRINGS.erro.generico)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function submitEntrar() {
-    setError('')
-    setBusy(true)
-    try {
-      await joinGroup(codigo)
-      onDone()
+      await op(userId)
     } catch (err) {
-      setError(
-        err instanceof Error && err.message.includes('invalid_code')
-          ? STRINGS.onboarding.codigoInvalido
-          : STRINGS.erro.generico,
-      )
+      setError(err instanceof Error && err.message.includes('invalid_code') ? t.codigoInvalido : STRINGS.erro.generico)
     } finally {
       setBusy(false)
     }
   }
+
+  function submitName() {
+    const trimmed = name.trim()
+    if (trimmed.length < 2) return setError(t.nomeCurto)
+    if (trimmed.length > 20) return setError(t.nomeLongo)
+    void run(async (id) => {
+      await createProfile(id, trimmed)
+      go('peixe')
+    })
+  }
+
+  function pick(chosen: FishId) {
+    void run(async (id) => {
+      await updateProfile(id, { fish_variant: chosen })
+      setFish(chosen)
+      go('grupo')
+    })
+  }
+
+  function submitGroup() {
+    if (group.trim().length < 1) return setError(STRINGS.erro.generico)
+    void run(async (id) => {
+      setInviteCode((await createGroup(group, id)).inviteCode)
+      go('codigo')
+    })
+  }
+
+  useWorldTap((key) => {
+    const touched = STARTERS.find((id) => id === key)
+    if (stage === 'peixe' && !busy && touched) pick(touched)
+  })
 
   return (
-    <div className="px-4 pt-16">
+    <Waterfront cast={fish ? EVERYONE.filter((s) => s.fish === fish) : EVERYONE}>
       {stage === 'nome' ? (
-        <>
-          <h1 className="mb-8 text-[24px] font-extrabold tracking-tight">
-            {STRINGS.onboarding.tituloNome}
-          </h1>
-          <Field
-            label={STRINGS.onboarding.campoNome}
-            value={nome}
-            maxLength={20}
-            error={error}
-            onChange={(e) => setNome(e.target.value)}
-          />
-          <Button onClick={submitNome} disabled={busy} aria-busy={busy || undefined}>
-            {busy ? STRINGS.onboarding.salvando : STRINGS.onboarding.continuar}
-          </Button>
-        </>
+        <Ask title={t.tituloNome} first busy={busy} onSubmit={submitName}>
+          <Field label={t.campoNome} value={name} maxLength={20} autoComplete="nickname" error={error} onChange={(e) => setName(e.target.value)} />
+        </Ask>
       ) : null}
 
       {stage === 'peixe' ? (
-        <>
-          <h1 className="mb-8 text-[24px] font-extrabold tracking-tight">
-            {STRINGS.onboarding.tituloPeixe}
-          </h1>
-          <FishGrid
-            variants={STARTERS}
-            unlocked={new Set(STARTERS)}
-            selected={null}
-            disabled={busy}
-            onSelect={pickPeixe}
-          />
-          {error ? <p className="mt-2 text-[13px] text-danger">{error}</p> : null}
-        </>
+        <Step title={t.tituloPeixe}>
+          {error ? <Failure>{error}</Failure> : null}
+          <StarterPicker busy={busy} onPick={pick} />
+        </Step>
       ) : null}
 
       {stage === 'grupo' ? (
-        <>
-          <h1 className="mb-8 text-[24px] font-extrabold tracking-tight">
-            {STRINGS.onboarding.tituloGrupo}
-          </h1>
-          <Button onClick={() => setStage('criar')}>
-            {STRINGS.onboarding.criarGrupo}
+        <Step title={t.tituloGrupo}>
+          <Button onClick={() => go('criar')}>{t.criarGrupo}</Button>
+          <Button variant="ghost" className="mt-3" onClick={() => go('entrar')}>
+            {t.entrarComCodigo}
           </Button>
-          <Button variant="ghost" className="mt-3" onClick={() => setStage('entrar')}>
-            {STRINGS.onboarding.entrarComCodigo}
-          </Button>
-        </>
+        </Step>
       ) : null}
 
       {stage === 'criar' ? (
-        <>
-          <h1 className="mb-8 text-[24px] font-extrabold tracking-tight">
-            {STRINGS.onboarding.criarGrupo}
-          </h1>
-          <Field
-            label={STRINGS.onboarding.campoGrupo}
-            value={grupo}
-            maxLength={40}
-            error={error}
-            onChange={(e) => setGrupo(e.target.value)}
-          />
-          <Button onClick={submitCriar} disabled={busy} aria-busy={busy || undefined}>
-            {busy ? STRINGS.onboarding.salvando : STRINGS.onboarding.continuar}
-          </Button>
-          <Button variant="ghost" className="mt-3" disabled={busy} onClick={() => { setError(''); setStage('grupo') }}>
-            {STRINGS.onboarding.voltar}
-          </Button>
-        </>
+        <Ask title={t.criarGrupo} busy={busy} onSubmit={submitGroup} onBack={() => go('grupo')}>
+          <Field label={t.campoGrupo} value={group} maxLength={40} autoComplete="off" error={error} onChange={(e) => setGroup(e.target.value)} />
+        </Ask>
       ) : null}
 
       {stage === 'entrar' ? (
-        <>
-          <h1 className="mb-8 text-[24px] font-extrabold tracking-tight">
-            {STRINGS.onboarding.entrarComCodigo}
-          </h1>
+        <Ask
+          title={t.entrarComCodigo}
+          busy={busy}
+          onSubmit={() =>
+            void run(async () => {
+              await joinGroup(code)
+              onDone()
+            })
+          }
+          onBack={() => go('grupo')}
+        >
           <Field
-            label={STRINGS.onboarding.campoCodigo}
-            value={codigo}
+            label={t.campoCodigo}
+            value={code}
             maxLength={6}
             autoCapitalize="characters"
+            autoCorrect="off"
+            autoComplete="off"
             error={error}
-            onChange={(e) => setCodigo(e.target.value)}
+            onChange={(e) => setCode(e.target.value)}
           />
-          <Button onClick={submitEntrar} disabled={busy} aria-busy={busy || undefined}>
-            {busy ? STRINGS.onboarding.salvando : STRINGS.onboarding.continuar}
-          </Button>
-          <Button variant="ghost" className="mt-3" disabled={busy} onClick={() => { setError(''); setStage('grupo') }}>
-            {STRINGS.onboarding.voltar}
-          </Button>
-        </>
+        </Ask>
       ) : null}
 
-      {stage === 'codigo' ? (
-        <>
-          <h1 className="mb-8 text-[24px] font-extrabold tracking-tight">
-            {STRINGS.grupo.codigoDoConvite}
-          </h1>
-          <p className="mb-2 text-center text-[38px] font-extrabold tracking-[6px]">
-            {inviteCode}
-          </p>
-          <p className="mb-8 text-center text-[13px] text-ink-2">
-            {STRINGS.grupo.mostreEsteCodigo}
-          </p>
-          {typeof navigator !== 'undefined' && navigator.clipboard ? (
-            <Button className="mb-3" variant="ghost" onClick={copyInviteCode}>
-              {copiado ? STRINGS.grupo.copiado : STRINGS.grupo.copiarCodigo}
-            </Button>
-          ) : null}
-          <Button onClick={onDone}>{STRINGS.onboarding.continuar}</Button>
-        </>
-      ) : null}
-    </div>
+      {stage === 'codigo' ? <InviteCode code={inviteCode} onDone={onDone} /> : null}
+    </Waterfront>
   )
 }

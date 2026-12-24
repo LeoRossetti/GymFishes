@@ -46,7 +46,7 @@ export function BottleForm({ initial, busy, onSave }: Props) {
         maxLength={4}
         onChange={(e) => setEmoji(e.target.value)}
       />
-      <Button variant="ghost" disabled={busy} onClick={submit}>
+      <Button disabled={busy} onClick={submit}>
         {STRINGS.garrafas.salvar}
       </Button>
     </div>
