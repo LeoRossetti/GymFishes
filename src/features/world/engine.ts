@@ -1,16 +1,18 @@
 // The living water: one canvas, one clock. It follows the shot the screens ask for, sleeps when nobody can see it, and
 // gives everything back when it stops.
 import { sceneryOn, subscribeScenery } from '@/features/aquarium/tubeStyle'
+import { hatRim } from '@/features/natal/hat'
 import { isNatal } from '@/features/natal/natal'
 import { aimAt, MOUTH, newCamera, settleCamera, steer, type Camera } from './camera'
 import { depthsOf, depthY } from './depth'
 import { newAnimals } from './draw/animals'
 import { compiled, openGl } from './draw/gl'
 import { newScene } from './draw/scene'
+import { buildOf, type Build } from './extent'
 import type { Finger } from './glass'
 import { lightOf, skinOf } from './light'
 import { newPace, paced } from './pace'
-import { newShoal, type Build } from './shoal'
+import { newShoal } from './shoal'
 import type { Cat } from './sides'
 import { currentShot, onFeed, onScroll, scrollNow, subscribeShot, type Shot, type Swimmer } from './shot'
 import { sizeOf } from './size'
@@ -45,7 +47,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
   await compiled(g.gl, [g.skin, g.fin, g.eye, ...scene.programs])
   g.prime()
   const pace = newPace(dpr)
-  const shoal = newShoal(buildOf, undefined, specks.blow)
+  const shoal = newShoal(measured, undefined, specks.blow)
   const light = lightOf(themeNow())
   let goal: Float32Array = light.slice()
   let [width, height, time, scenery, raf, last, started] = [0, 0, rnd.between(0, 200), sceneryOn() ? 1 : 0, 0, 0, 0]
@@ -62,12 +64,11 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
     return shot && scroll !== shot.scroll ? { ...shot, scroll } : shot
   }
 
-  function buildOf(s: Swimmer): Build | null {
+  function measured(s: Swimmer): Build | null {
     const a = animals.get(s.fish, s.colour, (sizeOf(s) / 140) * pace.ratio, time)
-    if (!a) return null
-    const { frame, body } = a
-    const { box } = body.sprite.outline
-    return { span: frame.snout - frame.tail, above: frame.axis - box.y, below: box.y + box.h - frame.axis }
+    if (!a || s.fish === 'nina') return null
+    const { rim } = a.body.sprite.outline
+    return buildOf(a.frame, natal ? [...rim, ...hatRim(s.fish)] : rim)
   }
 
   function syncShoal(): void {

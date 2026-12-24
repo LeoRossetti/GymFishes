@@ -2,6 +2,7 @@
 // apart, side by side in one texture; and the outline of the body measured off the drawing, which the mesh inflates.
 import type { Eye, Fin, FishArt, Layer } from '@/features/fish/svg/types'
 import type { Drawing } from './art'
+import type { Slice } from '../extent'
 import { ART_H, ART_W } from '../swim/spine'
 
 /** Room around each fin in the texture, in art units, so neighbours never bleed. */
@@ -33,8 +34,8 @@ export type Sprite = {
   outline: Outline
 }
 
-/** Measured off the drawing at half-unit steps (index = 2x): the body's edges, and everything painted (`box`). */
-export type Outline = { top: Float32Array; bottom: Float32Array; from: number; to: number; deepest: number; box: Box; line: string; lid: string; belly: string }
+/** Measured off the drawing at half-unit steps (index = 2x): the body's edges, the skin with its own fins (`box`), and everything there is, slice by slice (`rim`). */
+export type Outline = { top: Float32Array; bottom: Float32Array; from: number; to: number; deepest: number; box: Box; rim: readonly Slice[]; line: string; lid: string; belly: string }
 
 function paint(ctx: CanvasRenderingContext2D, layers: readonly Layer[], body: Path2D): void {
   ctx.lineJoin = 'round'
@@ -89,6 +90,25 @@ function measure(ctx: CanvasRenderingContext2D, solid = 100): { top: Float32Arra
     }
   }
   return { top, bottom, box: { x: x0 / MEASURE, y: y0 / MEASURE, w: (x1 - x0) / MEASURE, h: (y1 - y0) / MEASURE } }
+}
+
+/** A drawing in slices of this many units: enough to say where a bent fish ends. */
+const SLICE = 8
+
+function slices({ top, bottom }: { top: Float32Array; bottom: Float32Array }): Slice[] {
+  return Array.from({ length: ART_W / SLICE }, (_, i) => {
+    const [from, to] = [i * SLICE * MEASURE, (i + 1) * SLICE * MEASURE]
+    const [tops, bottoms] = [top.slice(from, to).filter((v) => v >= 0), bottom.slice(from, to).filter((v) => v >= 0)]
+    return { x: (i + 0.5) * SLICE, top: Math.min(...tops), bottom: Math.max(...bottoms) }
+  }).filter((r) => r.bottom > r.top)
+}
+
+/** Feelers longer than this swing: they may hang straight down. */
+const LONG = 30
+
+function dangling({ name, pivot: [x, y] }: Piece, box: Box): Slice[] {
+  const length = Math.hypot(Math.max(x - box.x, box.x + box.w - x), box.y + box.h - y)
+  return name === 'ventral' && length > LONG ? [{ x, top: y, bottom: y + length }] : []
 }
 
 /** The colour of the line around the body: the art draws it as the stroke of the body path or of its edge. */
@@ -183,6 +203,8 @@ export function makeSprite(rig: Drawing, scale: number, hinges: (name: string, n
   const edges = measure(solid)
   const all = sheet(ART_W, ART_H, MEASURE)
   paint(all, skin, body)
+  const whole = sheet(ART_W, ART_H, MEASURE)
+  paint(whole, [...skin, ...hinged.flatMap((f) => f.layers)], body)
   const outline = {
     top: edges.top,
     bottom: edges.bottom,
@@ -190,6 +212,7 @@ export function makeSprite(rig: Drawing, scale: number, hinges: (name: string, n
     to: edges.box.x + edges.box.w,
     deepest: edges.top.reduce((most, top, i) => Math.max(most, (edges.bottom[i]! - top) / 2 || 0), 0),
     box: measure(all, 6).box,
+    rim: [...slices(measure(whole, 60)), ...hinged.flatMap((f, i) => dangling(f, boxes[i]!))],
     line: lineOf(rig),
     lid: skinAround(all, eye, lineOf(rig)),
     // a patch behind the chin

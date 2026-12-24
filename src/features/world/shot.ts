@@ -16,6 +16,8 @@ export type Swimmer = {
   ghost?: boolean
   /** Far away and dark: a locked fish. */
   shadow?: boolean
+  /** Its own water in a panorama: from where to where, px, and how far over the floor it ends. Without one the screen holds it. */
+  tank?: { left: number; right: number; lift: number }
 }
 
 /** What a screen asks to see. Lengths are CSS px of the visible water. */

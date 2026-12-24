@@ -1,12 +1,12 @@
 // The water as a still picture: before the living one is ready, and where there is no WebGL2.
 import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { habitatOf } from '@/features/fish/catalog'
 import { Fish } from '@/features/fish/Fish'
 import { VIEW_H, VIEW_W } from '@/features/fish/svg/types'
 import { homeOf, MOUTH, PANORAMA } from './camera'
 import { depthsOf, depthY } from './depth'
 import { onScroll, scrollNow, type Shot, type Swimmer } from './shot'
 import { sizeOf } from './size'
+import { slotOf } from './slot'
 import { onTheme, themeNow } from './theme'
 import { waterCss } from './water'
 
@@ -35,23 +35,45 @@ export function StillWater({ shot }: { shot: Shot | null }) {
           className="absolute right-0"
           style={{ ...column, left: MOUTH - 120, background: waterCss(theme, 'mar'), maskImage: 'linear-gradient(90deg, transparent, #000 240px)' }}
         />
-        {shot?.scroll === undefined ? null : shot.cast.flatMap((s, i) => (s.ml === null && s.fish !== 'nina' ? [<Swims key={s.key} shot={shot} swimmer={s} left={(habitatOf(s.fish) === 'fresh' ? 0 : MOUTH) + 60 + ((i * 397) % 1080)} middle={shot.top + (shot.bottom - shot.top) * (0.18 + ((i * 0.37) % 0.66))} />] : []))}
+        {shot?.scroll === undefined
+          ? null
+          : [...new Set(shot.cast.flatMap((s) => (s.tank ? [s.tank.left] : [])))].map((left) => (
+              <Tank key={left} shot={shot} cast={shot.cast.filter((s) => s.tank?.left === left && s.ml === null)} />
+            ))}
       </div>
       {shot && depths
-        ? shot.cast.flatMap((s, i) => ((shot.scroll !== undefined && s.ml === null) || s.fish === 'nina' ? [] : [<Swims key={s.key} shot={shot} swimmer={s} left={`${6 + ((i * 40) % 58)}%`} middle={s.ml === null ? (shot.top + shot.bottom) / 2 : depthY(s.ml, shot, depths)} />]))
+        ? shot.cast.flatMap((s, i) =>
+            (shot.scroll !== undefined && s.ml === null) || s.fish === 'nina'
+              ? []
+              : [<Swims key={s.key} shot={shot} swimmer={s} across={0.1 + ((i * 0.7) % 0.9)} middle={s.ml === null ? (shot.top + shot.bottom) / 2 : depthY(s.ml, shot, depths)} />],
+          )
         : null}
     </>
   )
 }
 
-function Swims({ shot, swimmer: s, left, middle }: { shot: Shot; swimmer: Swimmer; left: number | string; middle: number }) {
+/** One page of the Aquário: everybody whole, one under the other. */
+function Tank({ shot, cast }: { shot: Shot; cast: readonly Swimmer[] }) {
+  const tank = cast[0]?.tank
+  if (!tank) return null
+  const free = shot.bottom - tank.lift - shot.top
+  return (
+    <div className="absolute inset-y-0" style={{ left: tank.left, width: tank.right - tank.left }}>
+      {cast.map((s, i) => (s.fish === 'nina' ? null : <Swims key={s.key} shot={shot} swimmer={s} across={i % 2 ? 0.85 : 0.15} middle={shot.top + free * slotOf(shot.cast, s)} />))}
+    </div>
+  )
+}
+
+/** `across`: 0 at the left edge, 1 at the right one, and whole at both. */
+function Swims({ shot, swimmer: s, across, middle }: { shot: Shot; swimmer: Swimmer; across: number; middle: number }) {
   const width = boxOf(s)
   const height = (width * VIEW_H) / VIEW_W
+  const bottom = shot.bottom - (s.ml === null ? (s.tank?.lift ?? 0) : 0)
   return (
     <span
       data-swimmer={s.key}
       className="absolute block"
-      style={{ left, top: Math.min(shot.bottom - height, Math.max(shot.top, middle - height / 2)), opacity: s.ghost ? 0.45 : undefined }}
+      style={{ left: `${across * 100}%`, transform: `translateX(${-across * 100}%)`, top: Math.min(bottom - height, Math.max(shot.top, middle - height / 2)), opacity: s.ghost ? 0.45 : undefined }}
     >
       <span className="block" style={s.shadow ? { filter: 'brightness(0)', opacity: 0.34 } : undefined}>
         <Fish variant={s.fish} colour={s.colour} size={width} />

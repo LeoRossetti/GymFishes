@@ -60,3 +60,9 @@ export const HAT_FIT: Record<DrawnFish, HatFit> = {
   colisa: { x: 128, y: 20.6, rotate: 23, scale: 1 },
   pleco: { x: 121, y: 32.6, rotate: 11, scale: 0.95 },
 }
+
+/** What the hat adds to a fish seen from the side, in the fish's units: from its brow to where the pompom hangs. */
+export function hatRim(fish: DrawnFish): { x: number; top: number; bottom: number }[] {
+  const { x, y, scale } = HAT_FIT[fish]
+  return [-16, -4, 9].map((at) => ({ x: x + at * scale, top: y - 21 * scale, bottom: y }))
+}

@@ -27,8 +27,10 @@ export function World() {
   const [living, setLiving] = useState(false)
 
   const pan = useCallback((to: number) => {
-    x.current = to
-    if (strip.current) strip.current.style.transform = currentShot()?.scroll === undefined ? '' : `translateX(${-to}px)`
+    // straight to where the panorama stands: while the camera glides in from another tab, she stays in the picture
+    const at = scrollNow()
+    x.current = at ?? to
+    if (strip.current) strip.current.style.transform = at === undefined ? '' : `translateX(${-at}px)`
   }, [])
 
   useEffect(() => {

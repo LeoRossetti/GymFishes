@@ -8,7 +8,7 @@ const hoje: Shot = { biome: 'rio', top: 210, bottom: 640, floorMl: 2000, cast: [
 describe('the water Nina gets', () => {
   it('is the free water of the screen, and her depth is what was drunk', () => {
     const at = (ml: number) => waterOf(hoje, { ...nina, ml }, 393).target.y
-    expect(waterOf(hoje, nina, 393).water).toEqual({ left: 0, top: 210, right: 393, bottom: 640 })
+    expect(waterOf(hoje, nina, 393).water).toEqual({ left: 6, top: 210, right: 387, bottom: 640 })
     expect(at(2000)).toBeGreaterThan(at(1000))
     expect(at(1000)).toBeGreaterThan(at(0))
   })
@@ -22,10 +22,11 @@ describe('the water Nina gets', () => {
     }
   })
 
-  it('is a corner of the river in the Aquário, and the screen again when she comes to the glass', () => {
-    const wide = { ...hoje, scroll: 900 }
-    expect(waterOf(wide, { ...nina, ml: null }, 393)).toMatchObject({ roams: true, water: { left: 300, right: 960 } })
-    expect(waterOf(wide, { ...nina, size: 250 }, 393)).toMatchObject({ roams: false, size: 250, water: { left: 0, right: 393 } })
+  it('is her page in the Aquário, and the screen again when she comes to the glass', () => {
+    const tank = { left: 1107, right: 1500, lift: 68 }
+    const wide = { ...hoje, scroll: 1107 }
+    expect(waterOf(wide, { ...nina, ml: null, tank }, 393)).toMatchObject({ page: 1107, water: { left: 6, right: 387, bottom: 572 }, target: { x: 196.5 } })
+    expect(waterOf(wide, { ...nina, size: 250, tank }, 393)).toMatchObject({ page: null, size: 250, water: { left: 6, right: 387, bottom: 640 } })
   })
 
   it('takes the size a screen gives, unless the water is too small for it', () => {

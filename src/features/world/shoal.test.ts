@@ -3,18 +3,20 @@ import { aimAt, homeOf, MOUTH, newCamera, PANORAMA, steer } from './camera'
 import { depthY } from './depth'
 import type { Shot, Swimmer } from './shot'
 import { newShoal } from './shoal'
+import { extentOf } from './extent'
 import { sizeOf } from './size'
+import { boxed } from './testing'
 import type { Mind } from './swim/brain'
-import { reach } from './swim/swimmer'
 
 const DT = 1 / 60
 const W = 393
-const body = { span: 140, above: 32, below: 30 }
+const body = boxed(140, 32, 30)
 const me: Swimmer = { key: 'me', fish: 'tambaqui', ml: 1000 }
 const ana: Swimmer = { key: 'ana', fish: 'betta', ml: 1500 }
 const hoje = (o: Partial<Shot> = {}): Shot => ({ biome: 'rio', top: 170, bottom: 620, floorMl: 2000, cast: [me, ana], ...o })
 const aquario = (scroll: number, cast: Swimmer[]): Shot => ({ biome: 'rio', top: 90, bottom: 700, floorMl: 2000, cast, scroll })
-const roams = (key: string, fish: Swimmer['fish']): Swimmer => ({ key, fish, ml: null })
+/** On the page of the panorama that begins at `left`. */
+const roams = (key: string, fish: Swimmer['fish'], left = 0): Swimmer => ({ key, fish, ml: null, tank: { left, right: left + W, lift: 68 } })
 
 function water(first: Shot, ready: (s: Swimmer) => typeof body | null = () => body) {
   let shot = first
@@ -118,43 +120,119 @@ describe('the cast', () => {
 })
 
 describe('worn fish stay whole in the picture', () => {
-  const THREE = [['tambaqui', 'betta'], ['shark', 'tuna'], ['pirarucu', 'guppy'], ['whale', 'sailfish'], ['goldfish', 'pintado'], ['mahimahi', 'barracuda']] as const
-  it.each(THREE)('%s and %s, turning, startled and coming to a finger', (one, two) => {
-    const w = water(hoje({ cast: [{ ...me, fish: one, ml: 700 }, { ...ana, fish: two, ml: 1500 }] }))
-    let [least, t] = [999, 0]
-    w.live(70, () => {
+  /** px between the fish and the nearest edge of its water, from the moment it is in the picture. */
+  const least = (shot: Shot, seconds: number, ready = () => body, each: (w: ReturnType<typeof water>, t: number) => void = () => {}) => {
+    const w = water(shot, ready)
+    w.live(2)
+    let [out, t] = [999, 2]
+    w.live(seconds, () => {
       t += DT
-      if (t > 7) {
-        t = 0
-        w.shoal.tap(360, 400)
-      }
-      for (const { mind } of w.shoal.actors) {
-        const [l, r] = reach(mind.s)
-        least = Math.min(least, mind.s.x + l - w.cam.x, w.cam.x + 393 - mind.s.x - r)
+      each(w, t)
+      for (const { mind: { s, sp }, build } of w.shoal.actors) {
+        const { left, right, up, down } = extentOf(s, sp.gait, build)
+        out = Math.min(out, s.x - left - w.cam.x, w.cam.x + W - s.x - right, s.y - up - shot.top, shot.bottom - s.y - down)
       }
     })
-    expect(least).toBeGreaterThan(11)
+    return out
+  }
+  const PAIRS = [['tambaqui', 'betta'], ['shark', 'tuna'], ['pirarucu', 'guppy'], ['whale', 'sailfish'], ['goldfish', 'pintado'], ['mahimahi', 'barracuda'], ['corydora', 'colisa'], ['pleco', 'pufferfish'], ['neon', 'dourado'], ['tucunare', 'clownfish']] as const
+  it.each(PAIRS)('%s with nothing drunk and %s with everything: turning, startled, eating and coming to a finger', (one, two) => {
+    const cast = [{ ...me, fish: one, ml: 0 }, { ...ana, fish: two, ml: 2000 }]
+    const room = least(hoje({ cast }), 60, undefined, (w, t) => {
+      const every = (s: number) => t % s < DT
+      if (every(7)) w.shoal.tap(360, 400)
+      if (every(11)) w.shoal.tap(w.of('me').mind.s.x - w.cam.x, w.of('me').mind.s.y)
+      if (every(17)) w.shoal.feed('ana')
+    })
+    expect(room).toBeGreaterThan(-0.01)
+  })
+
+  it('with a hat on and feelers hanging, in the little water over the add sheet', () => {
+    const cast = [{ ...me, ml: 0, size: 110 }, { ...ana, ml: 2000, size: 110 }]
+    expect(least(hoje({ cast, top: 210, bottom: 440 }), 40, () => boxed(140, 58, 56))).toBeGreaterThan(-0.01)
+  })
+
+  it('comes back in when the water gets smaller, without a jump', () => {
+    const w = water(hoje({ cast: [{ ...me, ml: 2000 }] }))
+    w.live(3)
+    const small = hoje({ cast: [{ ...me, ml: 2000 }], bottom: 440 })
+    w.show(small)
+    let was = w.of('me').mind.s.y
+    w.live(3, () => {
+      const { y } = w.of('me').mind.s
+      expect(Math.abs(y - was)).toBeLessThan(9)
+      was = y
+    })
+    const { s, sp } = w.of('me').mind
+    expect(s.y + extentOf(s, sp.gait, body).down).toBeLessThan(440.01)
+  })
+
+  it('is content where it is: at the ends of the scale it does not keep on swimming against the glass', () => {
+    const w = water(hoje({ cast: [{ ...me, ml: 0 }] }), () => boxed(140, 70, 40))
+    w.live(5)
+    let away = 0
+    w.live(40, () => {
+      const { mind } = w.of('me')
+      away += Math.abs(mind.band!.y - mind.s.y) > mind.band!.slack * 1.6 ? DT : 0
+    })
+    expect(away).toBeLessThan(12)
   })
 })
 
-describe('opening the Aquário', () => {
-  it('finds the worn fish and two others of that water on the first screen, however few there are', () => {
-    const cast = [roams('id-da-ana', 'betta'), roams('id-do-leo', 'tambaqui'), roams('neon', 'neon'), roams('guppy', 'guppy'), roams('pleco', 'pleco'), roams('tuna', 'tuna'), roams('shark', 'shark')]
-    const w = water(aquario(homeOf('rio'), cast))
-    const seen = (key: string, home: number) => {
-      const { x, length } = w.of(key).mind.s
-      return x - length * 0.6 >= home && x + length * 0.6 <= home + W
-    }
-    for (const key of ['id-da-ana', 'id-do-leo', 'neon', 'guppy']) expect(seen(key, homeOf('rio'))).toBe(true)
-    for (const key of ['tuna', 'shark']) expect(seen(key, homeOf('mar'))).toBe(true)
+describe('the Aquário, page by page', () => {
+  const THIRD = 1107
+  const PAGES = [
+    ['guppy', 'betta', 'goldfish', 'neon', 'corydora'],
+    ['colisa', 'tucunare', 'dourado', 'tambaqui'],
+    ['pleco', 'pintado', 'pirarucu'],
+    ['clownfish', 'pufferfish', 'mahimahi', 'grouper'],
+    ['barracuda', 'tuna', 'sailfish'],
+    ['shark', 'whale'],
+  ] as const
+  /** How far inside its page the worst placed fish is, px; and how much of the time two lie over each other. */
+  const live = (cast: Swimmer[], scroll: number, seconds: number, each: (w: ReturnType<typeof water>, t: number) => void = () => {}) => {
+    const w = water(aquario(scroll, cast))
+    let [out, over, t] = [999, 0, 0]
+    w.live(seconds, () => {
+      t += DT
+      each(w, t)
+      w.shoal.actors.forEach(({ mind: { s, sp }, build, swimmer: { tank } }, i) => {
+        const { left, right, up, down } = extentOf(s, sp.gait, build)
+        out = Math.min(out, s.x - left - tank!.left, tank!.right - s.x - right, s.y - up - 90, 700 - 68 - s.y - down)
+        for (const { mind: { s: o } } of w.shoal.actors.slice(i + 1)) if (Math.abs(o.x - s.x) < (o.length + s.length) * 0.3 && Math.abs(o.y - s.y) < (o.length + s.length) * 0.12) over += DT
+      })
+    })
+    return { out, over: over / seconds }
+  }
+
+  it.each(PAGES.map((page) => ({ page })))('nobody is ever cut: $page', ({ page }) => {
+    const { out, over } = live(page.map((f) => roams(f, f, THIRD)), THIRD, 60, (w, t) => {
+      if (t % 7 < DT) w.shoal.tap(360, 300)
+      if (t % 13 < DT) w.shoal.tap(20, 600)
+    })
+    expect(out).toBeGreaterThan(-0.01)
+    // and each can be told apart, and touched
+    expect(over).toBeLessThan(0.35)
   })
 
-  it('leaves the rest of a full one all over their water', () => {
-    const river = ['guppy', 'betta', 'goldfish', 'neon', 'corydora', 'colisa', 'pleco', 'tucunare', 'dourado', 'tambaqui', 'pintado', 'pirarucu'] as const
-    const w = water(aquario(homeOf('rio'), river.map((f) => roams(f, f))))
-    const xs = w.shoal.actors.map((a) => a.mind.s.x)
-    expect(Math.min(...xs)).toBeLessThan(MOUTH * 0.25)
-    expect(Math.max(...xs)).toBeGreaterThan(MOUTH * 0.75)
+  it('everybody is there, whole, from the first moment', () => {
+    const river = PAGES.flatMap((page, i) => page.map((f) => roams(f, f, i * 500)))
+    expect(live(river, 0, DT).out).toBeGreaterThan(-0.01)
+  })
+
+  it('takes your fish along from another tab to its page, however far', () => {
+    const w = water(hoje({ cast: [{ ...me, fish: 'pirarucu' }] }))
+    w.live(3)
+    w.show(aquario(THIRD, [{ ...roams('me', 'pirarucu', THIRD) }]))
+    let hidden = 0
+    w.live(3, () => {
+      const { x, length } = w.of('me').mind.s
+      hidden += x + length * 0.6 < w.cam.x || x - length * 0.6 > w.cam.x + W ? DT : 0
+    })
+    expect(hidden).toBe(0)
+    const { s, sp } = w.of('me').mind
+    expect(s.x - extentOf(s, sp.gait, body).left).toBeGreaterThan(THIRD)
+    expect(s.x + extentOf(s, sp.gait, body).right).toBeLessThan(THIRD + W)
   })
 })
 
@@ -162,7 +240,7 @@ describe('two at nearly the same depth', () => {
   /** Share of the time one covers the other (level with it and over a tenth of its height), the longest stretch of it, and how often they changed sides. */
   const crowd = (cast: Swimmer[], seconds = 90, o: Partial<Shot> = {}) => {
     // as tall as a tambaqui: the tallest there are
-    const w = water(hoje({ cast, ...o }), () => ({ span: 140, above: 44, below: 40 }))
+    const w = water(hoje({ cast, ...o }), () => boxed(140, 44, 40))
     w.live(3)
     let [over, longest, now, sides, was] = [0, 0, 0, 0, 0]
     w.live(seconds, () => {
@@ -224,21 +302,7 @@ describe('sizeOf', () => {
 })
 
 describe('the panorama', () => {
-  const both = [roams('a', 'dourado'), roams('b', 'neon'), roams('c', 'tuna'), roams('d', 'shark')]
-
-  it('keeps every fish in its own water, on the screen or off it', () => {
-    const w = water(aquario(300, both))
-    let [left, seen] = [0, 0]
-    w.live(90, () => {
-      for (const key of ['a', 'b']) expect(w.of(key).mind.s.x).toBeLessThan(MOUTH)
-      for (const key of ['c', 'd']) expect(w.of(key).mind.s.x).toBeGreaterThan(MOUTH)
-      const x = w.of('a').mind.s.x - 300
-      left += x < -60 || x > W + 60 ? DT : 0
-      seen += x > 0 && x < W ? DT : 0
-    })
-    expect(left).toBeGreaterThan(3)
-    expect(seen).toBeGreaterThan(3)
-  })
+  const both = [roams('a', 'dourado', 300), roams('b', 'neon', 300), roams('c', 'tuna', 1500), roams('d', 'shark', 2607)]
 
   it('does not drag the fish along with the finger', () => {
     const w = water(aquario(300, both))
@@ -267,12 +331,12 @@ describe('the panorama', () => {
     expect(far.mind.s.x).toBeGreaterThan(900)
     expect(far.mind.s.x).toBeLessThan(900 + W)
     w.show(aquario(900, both))
-    w.live(40)
+    w.live(25)
     expect(far.mind.s.x).toBeGreaterThan(MOUTH)
   })
 
   it('lets your fish swim in from the side when you come back from far away', () => {
-    const w = water(aquario(PANORAMA - W, [{ key: 'me', fish: 'shark', ml: null }]))
+    const w = water(aquario(PANORAMA - W, [roams('me', 'shark', PANORAMA - W)]))
     w.live(4)
     w.show(hoje())
     w.live(DT)
@@ -298,17 +362,12 @@ describe('a finger on the glass', () => {
   })
 
   it('sends the shy away and draws the bold', () => {
-    const w = water(aquario(homeOf('rio'), [roams('shy', 'neon'), roams('bold', 'guppy')]))
+    const w = water(aquario(homeOf('rio'), [roams('shy', 'neon', homeOf('rio')), roams('bold', 'guppy', homeOf('rio'))]))
     w.live(1)
     const names = { shy: new Set<string>(), bold: new Set<string>() }
     for (let i = 0; i < 16; i++) {
       for (const k of ['shy', 'bold'] as const) {
         const { x, y } = at(w, k)
-        // whoever is off the screen hears nothing
-        if (x < 0 || x > W) {
-          w.live(4)
-          continue
-        }
         w.shoal.tap(x + 90, y - 60)
         w.live(0.4)
         names[k].add(w.of(k).mind.act.name)
@@ -332,7 +391,7 @@ describe('a finger on the glass', () => {
   })
 
   it('held still, gathers the curious round it until it lifts', () => {
-    const w = water(aquario(300, [roams('a', 'guppy'), roams('b', 'colisa'), roams('c', 'goldfish')]))
+    const w = water(aquario(300, [roams('a', 'guppy', 300), roams('b', 'colisa', 300), roams('c', 'goldfish', 300)]))
     w.live(1)
     w.shoal.hold({ x: 200, y: 400 })
     w.live(5)

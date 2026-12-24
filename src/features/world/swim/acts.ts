@@ -46,7 +46,7 @@ export function depthAt(me: Self, t: number): number {
   const [a, b] = me.sp.roam
   const { home } = me
   const anywhere = a + (b - a) * t
-  const near = Math.min(b, Math.max(a, home.t + (t - 0.5) * 0.24))
+  const near = clamp(home.t + (t - 0.5) * 0.2, 0, 1)
   return y0 + (y1 - y0) * (anywhere + (near - anywhere) * home.hold)
 }
 

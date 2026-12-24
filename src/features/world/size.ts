@@ -5,5 +5,5 @@ import { speciesOf } from './swim/species'
 export function sizeOf({ fish, size, ml, shadow }: Swimmer): number {
   if (size) return size
   const own = speciesOf(fish).size
-  return (ml === null ? 30 + own * 0.93 : 120 + own * 0.16) * (shadow ? 0.62 : 1)
+  return (ml === null ? 51 + own * 0.64 : 120 + own * 0.16) * (shadow ? 0.62 : 1)
 }

@@ -136,21 +136,6 @@ function aim(s: Swimmer, sp: Species, d: Drive, rnd: Random): number {
   return half * TURN + (half % 2 === 0 ? aside : -aside)
 }
 
-/** What it takes of the water sideways right now, bent as it is: px from its still point to its left and to its right. */
-export function reach({ pose, length }: Swimmer): readonly [number, number] {
-  const nose = 0.4 * Math.cos(pose.yaw[0]!)
-  let [x, left, right] = [0, Math.min(0, nose), Math.max(0, nose)]
-  const STEPS = 6
-  for (let k = 0; k < STEPS; k++) {
-    // the joints begin at the gills, a quarter of the way back
-    const at = ((0.4 + (0.6 * (k + 0.5)) / STEPS - 0.25) / 0.75) * (JOINTS - 1)
-    x -= (0.6 / STEPS) * Math.cos(pose.yaw[Math.round(at)]!)
-    left = Math.min(left, x)
-    right = Math.max(right, x)
-  }
-  return [left * length, right * length]
-}
-
 /**
  * How far the tail may hang behind the head, radians, by how far the head is past pointing away from us (below 0: not
  * yet). A deep C while it goes round, nearly straight by the time the head is in side view. One smooth hill: at a step
