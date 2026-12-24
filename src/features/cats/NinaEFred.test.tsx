@@ -1,13 +1,16 @@
 import { createRef } from 'react'
 import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { stubCanvas } from './canvas.fixture'
 import { reseed } from './math'
 import { NinaEFred, type NinaHandle, type NinaProps } from './NinaEFred'
 
 let frames: Map<number, FrameRequestCallback>
 let id = 0
 let now = 0
+let seen: ReturnType<typeof stubCanvas>
 beforeEach(() => {
+  seen = stubCanvas()
   reseed(5)
   frames = new Map()
   now = 0
@@ -30,47 +33,51 @@ const show = (more: Partial<NinaProps> = {}) => {
   const ref = createRef<NinaHandle>()
   const ui = (now: Partial<NinaProps> = {}) => <NinaEFred ref={ref} water={water} size={110} target={{ x: 200, y: 400 }} place={{ x: 200, y: 400 }} {...more} {...now} />
   const { container, rerender, unmount } = render(ui())
-  const part = (name: string) => container.querySelector(`[data-set="${name}"]`)
-  const where = (name: string) => part(name)?.getAttribute('transform') ?? ''
-  return { container, ref, where, part, unmount, change: (now: Partial<NinaProps>) => rerender(ui(now)) }
+  const canvas = container.querySelector('canvas')!
+  /** The middle of the canvas that follows her, near enough to where she is. */
+  const where = () => {
+    const [x, y] = canvas.style.transform.match(/-?[\d.]+/g)!.map(Number)
+    return { x: x! + canvas.width / 2, y: y! + canvas.height / 2 }
+  }
+  return { container, ref, where, unmount, change: (now: Partial<NinaProps>) => rerender(ui(now)) }
 }
 
 describe('Nina and Fred in the water', () => {
+  const near = ({ x, y }: { x: number; y: number }, to: [number, number]) => Math.hypot(x - to[0], y - to[1]) < 60
+
   it('are there from the first paint, before any frame has run', () => {
-    const { where, container } = show()
-    expect(where('back')).toContain('200 400')
-    expect(container.innerHTML).not.toMatch(/NaN|undefined/)
+    const { where } = show()
+    expect(near(where(), [200, 400])).toBe(true)
+    expect(seen.marks.length).toBeGreaterThan(40)
+    expect(seen.marks.flatMap((m) => m.corners.flat()).every(Number.isFinite)).toBe(true)
   })
 
   it('swim by themselves', () => {
-    const { where, container } = show()
-    const was = where('back')
+    show()
+    const was = JSON.stringify(seen.marks)
     run(3)
-    expect(where('back')).not.toBe(was)
-    expect(where('front')).toBe(where('back'))
-    expect(container.innerHTML).not.toMatch(/NaN|undefined/)
+    expect(JSON.stringify(seen.marks)).not.toBe(was)
+    expect(seen.marks.flatMap((m) => m.corners.flat()).every(Number.isFinite)).toBe(true)
   })
 
   it('hold still when asked to, and are simply there when the amount changes', () => {
     const { where, change } = show({ still: true })
     expect(frames.size).toBe(0)
     change({ still: true, target: { x: 120, y: 500 } })
-    expect(where('back')).toContain('120 500')
+    expect(near(where(), [120, 500])).toBe(true)
     expect(frames.size).toBe(0)
     change({ still: false })
     expect(frames.size).toBe(1)
   })
 
   it('wear hats in December, and take them off without losing their place', () => {
-    const { container, change, where } = show({ hats: true })
-    expect(container.querySelectorAll('[data-natal="gorro"]')).toHaveLength(2)
+    const { change, where } = show({ hats: true })
     run(1)
-    const was = where('back')
+    const [was, dressed] = [where(), seen.marks.length]
     change({ hats: false })
-    expect(container.querySelector('[data-natal="gorro"]')).toBeNull()
-    expect(where('back')).toBe(was)
-    run(1)
-    expect(where('back')).not.toBe(was)
+    expect(seen.marks.length).toBe(dressed - 4)
+    const { x, y } = where()
+    expect(near(was, [x, y])).toBe(true)
   })
 
   it('answer a finger: true on one of them, false beside them', () => {
@@ -81,11 +88,11 @@ describe('Nina and Fred in the water', () => {
   })
 
   it('eat what comes down', () => {
-    const { ref, container } = show()
+    const { ref } = show()
     run(0.2)
     ref.current?.eat()
     run(0.3)
-    const crumbs = () => [...container.querySelectorAll('[data-crumb]')].filter((c) => c.getAttribute('opacity') !== '0.00' && c.getAttribute('opacity') !== '0')
+    const crumbs = () => seen.marks.filter((m) => m.style === '#D9A15B')
     expect(crumbs().length).toBeGreaterThan(2)
     run(10)
     expect(crumbs()).toHaveLength(0)

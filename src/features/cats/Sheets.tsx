@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { HAT_CROWN, HAT_END, HAT_FOLD, type HatFit, type HatShape } from '@/features/natal/hat'
+import { HAT_CROWN, HAT_END, type HatFit, type HatShape } from '@/features/natal/hat'
 import type { Layer } from '@/features/fish/svg/types'
 import type { Sheet } from './sheet'
 
@@ -40,15 +40,14 @@ export function SheetView({ sheet: { layers, clip, within, window }, id, own }: 
 const hat = (shapes: readonly HatShape[]): ReactNode =>
   shapes.map((s) => <path key={s.d} d={s.d} strokeWidth={1.4} style={{ fill: s.fill, stroke: s.line ?? 'none' }} />)
 
-/** A santa hat that rides on a head; its end swings by `data-pom`. */
+/** A santa hat that rides on a head; seen still. */
 export function Hat({ fit: { x, y, rotate, scale }, at }: { fit: HatFit; at?: string }) {
   return (
     <g data-hat transform={at}>
       <g data-natal="gorro" transform={`translate(${x} ${y}) rotate(${rotate}) scale(${scale})`}>
-        <g data-pom>{hat(HAT_END)}</g>
+        {hat(HAT_END)}
         {hat(HAT_CROWN)}
       </g>
     </g>
   )
 }
-export const swingHat = (deg: number) => `rotate(${deg.toFixed(1)} ${HAT_FOLD[0]} ${HAT_FOLD[1]})`

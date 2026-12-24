@@ -36,6 +36,14 @@ export const FRED: readonly FredSheet[] = [
   on(fred.pectoral, thick(fred.pectoral.layers)),
   ...tail(fred.tail), ...fred.fins.map((f) => on(f)), ...body(fred.flank),
 ]
+const withoutHairlines = (sheet: FredSheet): FredSheet => ({
+  ...sheet, layers: sheet.layers.map((l) => (l.fill !== 'none' && (l.strokeWidth ?? 1) < 1 ? { ...l, stroke: undefined } : l)),
+})
+const SMALL_FRED = FRED.map(withoutHairlines)
+/** Px from her nose to her tail under which the outline of each of his scales is thinner than the screen can show. */
+const FINE = 90
+export const fredFor = (size: number) => (size < FINE ? SMALL_FRED : FRED)
+
 /** The first strip, and all that rides on it. */
 export const HEAD: Sheet = { layers: fred.head, clip: fred.body }
 /** Over his cheek; it folds away while he faces us. */

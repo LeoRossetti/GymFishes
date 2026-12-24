@@ -1,4 +1,4 @@
-import { angle, apply, clamp, css, ease, frame, ID, mix, mul, smooth, swing, toward, unturn, type Matrix, type P, type Pt, type Water } from '../math'
+import { angle, apply, clamp, ease, frame, ID, mix, mul, smooth, swing, toward, unturn, type Matrix, type P, type Pt, type Water } from '../math'
 import { MODES, ninaPose, ninaThrust, type NinaMode } from '../nina/modes'
 import { blendPose, movesOf, react, STILL } from '../nina/pose'
 import { local, worlds, type Moves, type Pose } from '../nina/rig'
@@ -104,12 +104,12 @@ export class Cat {
   get pace() { return this.mode === 'zoomies' ? ninaThrust(this.t, 'zoomies') : (this.vel.x * this.dir) / (PACE * this.k) }
   get nod() { return angle(this.world.head ?? ID) + this.pitch }
   /** Where a joint of her drawing is. */
-  joint({ joint, group }: Pick<NinaRun, 'joint' | 'group'>): string {
-    return css(mul(this.groups[group], this.world[joint] ?? ID))
+  joint({ joint, group }: Pick<NinaRun, 'joint' | 'group'>): Matrix {
+    return mul(this.groups[group], this.world[joint] ?? ID)
   }
   /** The transforms of a run of sheets: its joint, then each thing that moves behind a window. */
-  ride(run: NinaRun): [string, string[]] {
-    return [this.joint(run), run.sheets.flatMap(({ own }) => (own ? [css(local(own.pivot, this.moves[own.id]))] : []))]
+  ride(run: NinaRun): [Matrix, Matrix[]] {
+    return [this.joint(run), run.sheets.flatMap(({ own }) => (own ? [local(own.pivot, this.moves[own.id])] : []))]
   }
 
   update(dt: number) {

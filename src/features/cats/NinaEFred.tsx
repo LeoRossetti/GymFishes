@@ -1,10 +1,7 @@
-import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
-import { frameOf } from './frame'
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
+import { Brush } from './brush'
 import { onFrame } from './loop'
 import type { P, Water } from './math'
-import { Painter } from './painter'
-import { Pair } from './Pair'
-import { Specks } from './Specks'
 import { Duo } from './swim/duo'
 
 export type NinaHandle = {
@@ -30,13 +27,11 @@ export type NinaProps = {
   hats?: boolean
 }
 
-/** Nina swimming in the world's water, with Fred. She lives by herself: React draws the pair once, a loop moves it. */
+/** Nina swimming in the world's water, with Fred. She lives by herself: React only gives her a canvas, a loop paints it. */
 export function NinaEFred({ ref, water, size, target, place, still = false, hats = false }: NinaProps) {
-  const id = `nina-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
-  const svg = useRef<SVGSVGElement>(null)
-  const painter = useRef<Painter>(null)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const brush = useRef<Brush>(null)
   const [duo] = useState(() => new Duo({ water, size, target, place: still ? target : place }))
-  const [first] = useState(() => frameOf(duo.cat, duo.fish))
   const { left, top, right, bottom } = water
   const { x, y } = target
 
@@ -47,9 +42,9 @@ export function NinaEFred({ ref, water, size, target, place, still = false, hats
   }), [duo, still])
 
   useLayoutEffect(() => {
-    if (!svg.current) return
-    painter.current = new Painter(svg.current)
-    painter.current.paint(duo)
+    if (!canvas.current) return
+    brush.current = new Brush(canvas.current, hats)
+    brush.current.paint(duo)
   }, [duo, hats])
 
   const shown = useRef(false)
@@ -60,21 +55,18 @@ export function NinaEFred({ ref, water, size, target, place, still = false, hats
     duo.set({ water: { left, top, right, bottom }, size, target: { x, y } })
     if (!still) return
     duo.rest()
-    painter.current?.paint(duo)
+    brush.current?.paint(duo)
     // `still` alone must not move her: it freezes her where she is
   }, [duo, left, top, right, bottom, size, x, y])
 
   useEffect(() => (still ? undefined : onFrame((dt) => {
     duo.step(dt)
-    painter.current?.paint(duo)
+    brush.current?.paint(duo)
   })), [duo, still])
 
   return (
     <div aria-hidden="true" data-fish="nina" className="pointer-events-none absolute inset-0 overflow-hidden">
-      <svg ref={svg} width="100%" height="100%" className="block overflow-visible">
-        <Pair id={id} size={size} hats={hats} frame={first} />
-        <Specks bubbles={duo.bubbles.slots.length} crumbs={duo.crumbs.slots.length} />
-      </svg>
+      <canvas ref={canvas} width={1} height={1} className="absolute top-0 left-0 will-change-transform" />
     </div>
   )
 }

@@ -20,7 +20,7 @@ const STATIONS: Record<Station, { at: Pt; often: number }> = {
 }
 const NAMES = ['ombro', 'barriga', 'esteira', 'piloto'] as const
 /** His length on Nina's scale. */
-const LENGTH = 63
+export const LENGTH = 63
 
 export class Fish {
   pos: P = { x: 0, y: 0 }
