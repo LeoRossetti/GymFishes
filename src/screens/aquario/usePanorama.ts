@@ -1,40 +1,45 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useReducedMotion } from 'motion/react'
-import { homeOf } from '@/features/world/camera'
-import { setScroll, type Biome } from '@/features/world/shot'
+import { setScroll } from '@/features/world/shot'
 import { mouseScroll } from './mouse'
-import { biomeAt, clampScroll } from './panorama'
+import { clampScroll, pageAt, PAGES, stopOf } from './panorama'
 
 /** ms without a scroll event: the finger and its glide are over. */
 const RESTED = 120
 
 /**
- * The sideways scroll of the Aquário: a native scroller over the canvas. While it moves, the water and `layer` (what
- * lies on the bed) hear of it straight from the event; React only learns which water it is, and where it came to rest.
+ * The sideways scroll of the Aquário: a native scroller over the canvas that comes to rest on pages. While it moves, the
+ * water and `layer` (what lies on the bed) hear of it straight from the event; React only learns which page is in front,
+ * and where it came to rest.
  */
-export function usePanorama(start: Biome) {
+export function usePanorama(start: number) {
   const scroller = useRef<HTMLDivElement>(null)
   const layer = useRef<HTMLDivElement>(null)
   const reduced = useReducedMotion() ?? false
-  const opensAt = useRef(homeOf(start)).current
-  const [screen, setScreen] = useState(() => window.innerWidth)
-  const [scroll, setRest] = useState(opensAt)
-  const [biome, setBiome] = useState(start)
+  const [screen, setScreen] = useState(() => Math.min(430, window.innerWidth))
+  const [page, setPage] = useState(start)
+  const [scroll, setRest] = useState(() => stopOf(start, screen))
+  const front = useRef(start)
   const rest = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
+  // the same page, however wide the screen turns out to be
   useLayoutEffect(() => {
     const el = scroller.current
     if (!el) return
-    el.scrollLeft = opensAt
     const measure = () => setScreen((was) => el.clientWidth || was)
     measure()
     if (typeof ResizeObserver === 'undefined') return
     const watch = new ResizeObserver(measure)
     watch.observe(el)
     return () => watch.disconnect()
-  }, [opensAt])
+  }, [])
+  useLayoutEffect(() => {
+    const at = stopOf(front.current, screen)
+    if (scroller.current) scroller.current.scrollLeft = at
+    if (layer.current) layer.current.style.transform = `translate3d(${-at}px, 0, 0)`
+    setRest(at)
+  }, [screen])
   useEffect(() => () => clearTimeout(rest.current), [])
-  useEffect(() => (scroller.current ? mouseScroll(scroller.current) : undefined), [])
 
   const onScroll = useCallback(() => {
     const el = scroller.current
@@ -42,16 +47,22 @@ export function usePanorama(start: Biome) {
     const at = clampScroll(el.scrollLeft, screen)
     setScroll(at)
     if (layer.current) layer.current.style.transform = `translate3d(${-at}px, 0, 0)`
-    setBiome(biomeAt(at, screen))
+    front.current = pageAt(at, screen)
+    setPage(front.current)
     clearTimeout(rest.current)
     rest.current = setTimeout(() => setRest(at), RESTED)
   }, [screen])
 
   const goTo = useCallback(
-    (to: Biome, smooth = true) =>
-      scroller.current?.scrollTo({ left: homeOf(to), behavior: smooth && !reduced ? 'smooth' : 'instant' }),
-    [reduced],
+    (to: number, smooth = true) =>
+      scroller.current?.scrollTo({ left: stopOf(to, screen), behavior: smooth && !reduced ? 'smooth' : 'instant' }),
+    [reduced, screen],
   )
 
-  return { scroller, layer, screen, scroll, opensAt, biome, onScroll, goTo }
+  useEffect(() => {
+    if (!scroller.current) return
+    return mouseScroll(scroller.current, (by, from) => goTo(Math.min(PAGES.length - 1, Math.max(0, pageAt(from, screen) + by))))
+  }, [goTo, screen])
+
+  return { scroller, layer, screen, scroll, page, onScroll, goTo }
 }

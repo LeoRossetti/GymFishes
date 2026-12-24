@@ -45,11 +45,16 @@ sink when the day changes. Under it, on the shore: the month as a calendar in wh
 your water and the partner's; then that day's registers in two columns with bottle, note and photo; then the month's photos
 in a strip. It opens on the last day with a register, so it is never empty. Swiping the water also changes the day.
 
-**Aquário** (fourth tab, was Perfil). River on the left, sea on the right, one panorama scrolled sideways; `Rio` and `Mar`
-jump to each. Every earned fish swims in its own water, may leave the screen and comes back. Older locked fish are dark
-shapes far away; the new ones are a "?" on a stone. Tapping one opens its sheet: name or "?", how it is earned, progress,
-colours, `Usar este peixe`. A **treasure chest** sits in the sand at the front, pinned to the screen: it opens with bubbles
+**Aquário** (fourth tab, was Perfil). River on the left, sea on the right, one panorama of six pages, three for each water;
+a swipe always stops on a whole page. `Rio` and `Mar` jump to the first page of each, and three small marks under each word
+show where you are. Every earned fish lives on a page of its own water, at a height of its own, and never leaves it, so all
+of them can be seen and touched. Older locked fish are dark shapes on their page; the new ones are a "?" on a stone. It opens
+on the page of the fish you wear. Tapping one opens its sheet: name or "?", how it is earned, progress, colours,
+`Usar este peixe`. A **treasure chest** sits in the sand at the front, pinned to the screen: it opens with bubbles
 into the list. A gear opens the settings (what Perfil was, without the gallery).
+
+**Whole fish.** Nothing that swims is ever cut by the edge of the screen, the placar or the shore: fins, feelers and hat
+included, on every tab, while it turns, flees or eats. Nina too: her sprints go from wall to wall and stay inside.
 
 **The list.** A tall sheet: "11 de 22", the ones closest to being earned first with their progress, then Rio and Mar.
 Every fish on a tile of its own water, name, achievement, bar when locked, a check when earned. The new ones keep the "?".

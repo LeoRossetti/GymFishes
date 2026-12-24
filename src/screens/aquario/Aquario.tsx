@@ -21,6 +21,7 @@ import { FishSheet } from './FishSheet'
 import { Gear } from './Gear'
 import { Stones } from './Stones'
 import { useHeight } from './useHeight'
+import { biomeAt, EACH, firstOf, pageOf, PAGES, stopOf, tankOf } from './panorama'
 import { usePanorama } from './usePanorama'
 
 /** A roaming fish has no depth of its own; the one at the glass stands in the middle of the water. */
@@ -40,7 +41,8 @@ function Tank({ userId, groupId, variant, entries }: Props) {
   const collection = useMemo(() => collectionOf(entries, userId, variant), [entries, userId, variant])
   const { save, busy, error, clearError } = useSaveProfile(userId)
   const mine = collection.all.find((f) => f.worn)
-  const { scroller, layer, scroll, opensAt, screen, biome, onScroll, goTo } = usePanorama(mine?.water ?? 'rio')
+  const { scroller, layer, scroll, screen, page, onScroll, goTo } = usePanorama(pageOf(mine?.id ?? 'guppy'))
+  const biome = biomeAt(stopOf(page, screen), screen)
   const { headRef, shoreRef, top, bottom } = useFreeWater()
   const [near, setNear] = useState<Near | null>(null)
   const [list, setList] = useState(false)
@@ -54,13 +56,14 @@ function Tank({ userId, groupId, variant, entries }: Props) {
     clearError()
     setNear(found ? { id: found.id, colour: found.colour ?? colourOf(found.id) } : null)
     // from the list, which hides the jump
-    if (found && found.water !== biome) goTo(found.water, false)
+    if (found && pageOf(found.id) !== page) goTo(pageOf(found.id), false)
   }
   const swimmer = (f: Item): Swimmer => ({
     key: f.worn ? userId : f.id,
     fish: f.id,
     colour: f.colour,
     ml: null,
+    tank: tankOf(f.id, screen),
     ...(f.earned ? {} : { shadow: true }),
     ...(near?.id === f.id ? { ml: FLOOR_ML / 2, size: Math.round(screen * 0.64), colour: near.colour } : {}),
   })
@@ -91,15 +94,23 @@ function Tank({ userId, groupId, variant, entries }: Props) {
                   key={water}
                   type="button"
                   aria-pressed={biome === water}
-                  onClick={() => goTo(water)}
+                  onClick={() => goTo(firstOf(water))}
                   className="pointer-events-auto min-h-11 px-2 text-[22px] leading-7 font-extrabold"
                 >
-                  <span
-                    className={`border-b-[3px] pb-0.5 transition-[border-color,opacity] duration-200 ease-out ${
-                      biome === water ? 'border-ink' : 'border-transparent opacity-75'
-                    }`}
-                  >
+                  <span className={`block transition-opacity duration-200 ease-out ${biome === water ? '' : 'opacity-75'}`}>
                     {t[water]}
+                    <span className="mt-0.5 flex gap-[3px]">
+                      {Array.from({ length: EACH }, (_, i) => {
+                        const here = page === firstOf(water) + i
+                        return (
+                          <span
+                            key={i}
+                            data-page={here ? 'here' : ''}
+                            className={`h-[3px] flex-1 rounded-full transition-colors duration-200 ease-out ${here ? 'bg-ink' : 'bg-ink/30'}`}
+                          />
+                        )
+                      })}
+                    </span>
                   </span>
                 </button>
               ))}
@@ -121,10 +132,13 @@ function Tank({ userId, groupId, variant, entries }: Props) {
         <div
           ref={scroller}
           onScroll={onScroll}
-          className={`panorama absolute inset-0 overflow-y-hidden overscroll-x-contain ${item ? 'overflow-x-hidden' : 'overflow-x-auto'}`}
+          className={`panorama absolute inset-0 snap-x snap-mandatory overflow-y-hidden overscroll-x-contain ${item ? 'overflow-x-hidden' : 'overflow-x-auto'}`}
         >
-          <div className="h-full" style={{ width: PANORAMA }}>
-            <Stones secrets={collection.all.filter((f) => f.secret)} screen={screen} opensAt={opensAt} layer={layer} onOpen={show} />
+          <div className="relative h-full" style={{ width: PANORAMA }}>
+            {PAGES.map((_, i) => (
+              <span key={i} className="absolute inset-y-0 snap-start snap-always" style={{ left: stopOf(i, screen), width: screen }} />
+            ))}
+            <Stones secrets={collection.all.filter((f) => f.secret)} screen={screen} layer={layer} onOpen={show} />
           </div>
         </div>
 

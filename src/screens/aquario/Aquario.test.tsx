@@ -5,11 +5,11 @@ import userEvent from '@testing-library/user-event'
 import { SINCE } from '@/features/fish/catalog'
 import { artNow } from '@/features/fish/svg'
 import type { UnlockEntry } from '@/features/fish/unlocks'
-import { homeOf } from '@/features/world/camera'
 import { clearShot, currentShot, emitTap, scrollNow } from '@/features/world/shot'
 import { addDays, dateAtNoon } from '@/lib/dates'
 import { renderWithProviders } from '@/test/utils'
 import { Aquario } from './Aquario'
+import { pageOf, stopOf } from './panorama'
 
 const updateProfile = vi.fn()
 const me = vi.hoisted(() => ({ fish: 'guppy', entries: [] as UnlockEntry[] }))
@@ -33,6 +33,7 @@ const swimmer = (fish: string) => currentShot()?.cast.find((s) => s.fish === fis
 const tap = (key: string | null) => act(() => emitTap(key, 100, 300))
 
 beforeAll(() => {
+  window.innerWidth = 393
   vi.useFakeTimers({ toFake: ['Date'], now: dateAtNoon(today) })
   // jsdom scrolls nothing
   HTMLElement.prototype.scrollTo = function (this: HTMLElement, to?: ScrollToOptions | number) {
@@ -84,6 +85,7 @@ describe('Aquário', () => {
     expect(screen.getByRole('button', { name: 'Rio', pressed: true })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Mar' }))
     expect(currentShot()?.biome).toBe('mar')
+    expect(scrollNow()).toBe(stopOf(3, innerWidth))
     expect(screen.getByRole('button', { name: 'Mar', pressed: true })).toBeInTheDocument()
   })
 
@@ -96,13 +98,24 @@ describe('Aquário', () => {
     })
     expect(scrollNow()).toBe(300)
     await waitFor(() => expect(currentShot()?.scroll).toBe(300))
-    expect(homeOf('rio')).not.toBe(300)
   })
 
-  it('opens in the sea for whoever is a sea fish', () => {
-    me.fish = 'whale'
+  it.each(['whale', 'pirarucu', 'guppy'] as const)('opens on the page of your fish: %s', (fish) => {
+    me.fish = fish
     renderWithProviders(<Aquario />)
-    expect(currentShot()?.biome).toBe('mar')
+    expect(currentShot()?.scroll).toBe(stopOf(pageOf(fish), innerWidth))
+    expect(swimmer(fish)?.tank?.left).toBe(currentShot()?.scroll)
+  })
+
+  it('each fish has one page to swim in, and each water shows how many it has and which is in front', async () => {
+    renderWithProviders(<Aquario />)
+    for (const s of currentShot()!.cast) expect(s.tank).toBeDefined()
+    const marks = (water: string) => [...screen.getByRole('button', { name: water }).querySelectorAll('[data-page]')].map((m) => m.getAttribute('data-page'))
+    expect(marks('Rio')).toEqual(['here', '', ''])
+    expect(marks('Mar')).toEqual(['', '', ''])
+    await userEvent.click(screen.getByRole('button', { name: 'Mar' }))
+    expect(marks('Mar')).toEqual(['here', '', ''])
+    expect(marks('Rio')).toEqual(['', '', ''])
   })
 
   it('shows the offline pill', () => {
@@ -254,7 +267,7 @@ describe('Conquistas', () => {
     const list = await open()
     await userEvent.click(within(list).getByRole('button', { name: /^Tubarão/ }))
     const sheet = await screen.findByRole('dialog', { name: 'Tubarão' })
-    expect(currentShot()?.biome).toBe('mar')
+    expect(scrollNow()).toBe(stopOf(pageOf('shark'), innerWidth))
     await userEvent.click(within(sheet).getByRole('button', { name: 'Fechar' }))
     expect(await screen.findByRole('dialog', { name: 'Conquistas' })).toBeInTheDocument()
   })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { homeOf, MOUTH, PANORAMA } from '@/features/world/camera'
-import { biomeAt, clampScroll, stonesFor } from './panorama'
+import { FISH_IDS, habitatOf, isMystery } from '@/features/fish/catalog'
+import { MOUTH, PANORAMA } from '@/features/world/camera'
+import { biomeAt, clampScroll, firstOf, pageAt, pageOf, PAGES, stonesFor, stopOf, tankOf } from './panorama'
 
 const SCREEN = 393
 
@@ -22,34 +23,51 @@ describe('the panorama', () => {
   })
 })
 
+describe('the pages', () => {
+  it('have every fish once, in its own water', () => {
+    expect(PAGES.flat().sort()).toEqual([...FISH_IDS].sort())
+    for (const id of FISH_IDS) expect(biomeAt(stopOf(pageOf(id), SCREEN), SCREEN)).toBe(habitatOf(id) === 'fresh' ? 'rio' : 'mar')
+  })
+
+  it.each([320, 375, 393, 430])('on a %d px screen lie side by side, none reaching into the next, from one end to the other', (screen) => {
+    const stops = PAGES.map((_, i) => stopOf(i, screen))
+    expect(stops[0]).toBe(0)
+    expect(stops.at(-1)).toBe(PANORAMA - screen)
+    stops.slice(1).forEach((x, i) => expect(x - stops[i]!).toBeGreaterThanOrEqual(screen))
+    // and none is half river, half sea
+    for (const x of stops) expect(x + screen <= MOUTH || x >= MOUTH).toBe(true)
+  })
+
+  it('knows the page in front, also half-way through a swipe', () => {
+    PAGES.forEach((_, i) => expect(pageAt(stopOf(i, SCREEN), SCREEN)).toBe(i))
+    expect(pageAt(stopOf(1, SCREEN) + 200, SCREEN)).toBe(1)
+    expect(pageAt(stopOf(2, SCREEN) - 200, SCREEN)).toBe(2)
+    expect([firstOf('rio'), firstOf('mar')]).toEqual([0, 3])
+  })
+
+  it('give each fish the screen it is on, above the chest', () => {
+    const left = stopOf(4, SCREEN)
+    expect(tankOf('tuna', SCREEN)).toEqual({ left, right: left + SCREEN, lift: 68 })
+  })
+})
+
 describe('stonesFor', () => {
   const ids = ['corydora', 'colisa', 'pleco', 'nina'] as const
 
-  it('one stone each, apart, whole inside the river', () => {
-    const at = stonesFor(ids, SCREEN).map((s) => s.x)
-    expect(at).toHaveLength(4)
-    const sorted = [...at].sort((a, b) => a - b)
-    sorted.slice(1).forEach((x, i) => expect(x - sorted[i]!).toBeGreaterThan(120))
-    expect(sorted[0]).toBeGreaterThan(50)
-    expect(sorted[3]).toBeLessThan(MOUTH - 50)
-  })
-
-  it.each([375, 393, 430])('on a %d px screen the easiest one is there when the river opens, clear of the plus and the chest', (screen) => {
-    const x = stonesFor(ids, screen)[0]!.x - homeOf('rio')
-    expect(x).toBeGreaterThan(50)
-    expect(x).toBeLessThan(screen / 2 - 70)
-  })
-
-  // The chest and the plus stay on the screen while the stones go by.
-  it.each([375, 393, 430])('on a %d px screen every one can be brought clear of the plus and the chest', (screen) => {
-    for (const { x } of stonesFor(ids, screen)) {
-      const scroll = clampScroll(x - screen * 0.24, screen)
-      expect(x - scroll).toBeGreaterThan(50)
-      expect(x - scroll).toBeLessThan(screen / 2 - 70)
+  it.each([375, 393, 430])('on a %d px screen each lies whole on the page of its fish, apart from the others, clear of the plus and the chest', (screen) => {
+    const stones = stonesFor(ids, screen)
+    expect(stones.map((s) => s.id)).toEqual(FISH_IDS.filter(isMystery))
+    for (const { id, x, up } of stones) {
+      const at = x - stopOf(pageOf(id), screen)
+      expect(at).toBeGreaterThan(46)
+      expect(at).toBeLessThan(screen - 46)
+      // on the shore in front only the corner left of the plus is free
+      if (up < 40) expect(at).toBeLessThan(screen / 2 - 70)
     }
+    for (const a of stones) for (const b of stones) if (a !== b) expect(Math.hypot(a.x - b.x, a.up - b.up)).toBeGreaterThan(90)
   })
 
-  it('a stone keeps its place and its look when another is earned', () => {
+  it('a stone keeps its place when another is earned', () => {
     const all = stonesFor(ids, SCREEN)
     expect(stonesFor(['pleco', 'nina'], SCREEN)).toEqual(all.slice(2))
   })
