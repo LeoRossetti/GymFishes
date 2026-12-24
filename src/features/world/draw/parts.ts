@@ -3,7 +3,7 @@
 import type { Eye } from '@/features/fish/svg/types'
 import type { Gl, Rgb } from './gl'
 import { bulge } from './mesh'
-import type { Body, Look } from './paint'
+import type { Body, FinPose, Look } from './paint'
 import { EYE_B, FIN_B } from './shaders'
 import { CAMERA, COLS, project, type Spine } from '../swim/spine'
 import type { FinSprite } from './sprite'
@@ -23,6 +23,21 @@ function onFlank(b: Body, spine: Spine, look: Look, x: number, y: number, side: 
   const k = 1 + look.puff * exp(-(((x - b.puff[0]) / b.puff[1]) ** 2))
   const wide = bulge(b.sprite.outline, b.girth, x, y) * (1 + (k - 1) * 1.6) + lift
   return project(spine, b.axis, look.pose.roll, x, b.axis + (y - b.axis) * k, side * wide)
+}
+
+/** As dark as the skin it sits on (SKIN_VS). */
+const shadeOf = (yaw: number, side: number) => {
+  const t = min(1, max(0, (abs(sin(yaw)) - 0.35) / 0.6))
+  return t * t * (3 - 2 * t) * (0.18 - 0.07 * side * sin(yaw))
+}
+
+/** How much of a fin's face shows, 0 edge-on: thinner than a hair it fades, or it would hang there as a loose thread. By `joint`, as FIN_VS lays it. */
+function sheetOf(ax: number, ay: number, { turn, open }: FinPose): number {
+  const [c, s] = [cos(turn), sin(turn)]
+  const [lx, ly] = [ax * c - ay * s, ax * s + ay * c]
+  const at = (i: number) => [(joint[2 + i]! * lx + joint[4 + i]! * ly) * cos(open) + joint[6 + i]! * sin(open), -joint[2 + i]! * ly + joint[4 + i]! * lx] as const
+  const [[x, u], [y, v]] = [at(0), at(1)]
+  return abs(x * v - y * u)
 }
 
 const knot = (x: number) => min(COLS, max(0, round((x / 160) * COLS)))
@@ -52,6 +67,7 @@ export function drawFins({ g, view }: Scene, b: Body, spine: Spine, look: Look, 
       // the joint's forward, down and outward on the screen, the animal's roll included
       const [ux, uy] = [-cy * sp, -cp - CAMERA.drop * sy * sp]
       const [nx, ny] = [-sy, CAMERA.drop * cy]
+      // (edge-on it does not ripple either: a feeler would break into a zigzag)
       const k = o.scale
       const off = f.fin.name === 'eye' ? 0 : side * k
       if (!bound) {
@@ -60,8 +76,9 @@ export function drawFins({ g, view }: Scene, b: Body, spine: Spine, look: Look, 
         finB.set([look.x, look.y, look.size / 160, b.axis, ...view, b.sprite.w, b.sprite.h, look.shade, 0, 0, look.haze])
         bound = true
       }
-      finB.set([f.box.x, f.box.y, f.box.w, f.box.h, f.box.x - px, f.box.y - py, cx / len, cyy / len, pose.turn, pose.open, pose.ripple, pose.phase, f.at[0], f.at[1], 0, 0], 12)
       joint.set([o.x, o.y, cy * cp * k, (-sp + CAMERA.drop * sy * cp) * k, -(ux * cr - nx * sr) * k, -(uy * cr - ny * sr) * k, (nx * cr + ux * sr) * off, (ny * cr + uy * sr) * off])
+      const thin = paired ? min(0, (sheetOf(cx / len, cyy / len, pose) - 0.16) / 0.12) : 0
+      finB.set([f.box.x, f.box.y, f.box.w, f.box.h, f.box.x - px, f.box.y - py, cx / len, cyy / len, pose.turn, pose.open, pose.ripple * abs(cos(yaw)), pose.phase, f.at[0], f.at[1], shadeOf(yaw, side), max(-1, thin)], 12)
       gl.uniform4fv(p.at('u_b'), finB)
       gl.uniform4fv(p.at('u_j'), joint)
       gl.drawArrays(gl.TRIANGLES, 0, g.gridCount)

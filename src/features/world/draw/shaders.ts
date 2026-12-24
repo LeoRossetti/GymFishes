@@ -28,7 +28,8 @@ layout(location=1) in vec4 a_on;   // rim it hangs from, height on the body, 2 +
 uniform vec4 u_col[${(COLS + 1) * 2}];
 uniform highp vec4 u_b[${SKIN_B}];
 #define u_sheet u_b[1].zw            // texture size in art units
-                                     // u_b[2] how light the water behind it is painted over it, and how much of that (fragment)
+                                     // u_b[2] how light the water behind it is painted over it (x), and how much of that (a) (fragment)
+#define u_sweep u_b[2].y             // the tail fin bent back by a turn
 #define u_roll u_b[3].xy             // cos, sin
 #define u_cam u_b[3].zw              // drop, growth per art unit of depth
 #define u_fin u_b[4]                 // how much soft fins float, their phase; dorsal and anal leaning (tan, back is +)
@@ -41,7 +42,7 @@ uniform highp vec4 u_b[${SKIN_B}];
 uniform vec2 u_patch;                // where the patch's pixels are, from their place in the drawing
 uniform float u_hull;
 out vec2 v_uv;
-out float v_turn;
+out float v_shade;
 out float v_show;
 out float v_calm;
 out float v_plain;
@@ -61,8 +62,8 @@ void main() {
   int c = min(int(at_ + .001), ${COLS - 1});
   float f = at_ - float(c);
   vec4 at = mix(u_col[c * 2], u_col[c * 2 + 2], f), dir = mix(u_col[c * 2 + 1], u_col[c * 2 + 3], f);
-  // turned away, the drawn outline would smear over the back: the skin steps inside it and the hull takes over
-  float turn = smoothstep(.12, .5, abs(dir.y));
+  // turned away or leaning, the drawn outline would smear over the back: the skin steps inside it and the hull takes over
+  float leant = smoothstep(.04, .16, abs(u_roll.y)), turn = max(leant, smoothstep(.12, .5, abs(dir.y)));
   float inset = 1.7 * turn * step(.001, a_on.z);
   vec2 from = drawn - inset * (fin == 0. ? vec2(abs(a_on.y) * sin(a_on.z - 2.), a_on.y * cos(a_on.z - 2.)) : -1.15 * vec2(sin(a_on.z - 2.), fin * cos(a_on.z - 2.)));
   // and the tip of the snout, all outline, borrows the skin just behind it
@@ -77,9 +78,9 @@ void main() {
   // the jaw has no skin beside it to borrow
   if (u_jaw.w > 0.) v_calm = min(v_calm, 0.);
   v_uv.x -= max(0., v_calm) * max(0., from.x - (u_head.y - u_blunt.x)) / u_sheet.x;
-  v_turn = abs(dir.y);
+  float turned = dir.y;
   // edge-on, a fin is a dark line: the two sides of its hull zigzag across it so that no water shows between them
-  v_show = fin == 0. ? smoothstep(.1, .3, v_turn) : smoothstep(.93, .995, v_turn);
+  v_show = fin == 0. ? max(leant * smoothstep(.5, .9, abs(a_on.y)), smoothstep(.1, .3, abs(turned))) : smoothstep(.93, .995, abs(turned));
   float hull = u_hull * (fin == 0. || (int(a_at.x + .5) & 1) == 1 ? 1. : -1.);
 
   // a fish that fills itself with water: the skin and the base of the fins move out together
@@ -117,12 +118,12 @@ void main() {
     float soft = u_fin.x * t * t;
     v += soft * sin(r) * 4.5;
     du += soft * sin(r + 1.4) * 2.5;
-    sheet += soft * cos(r) * 5. - u_soft.x * t * t * 8.;
+    sheet += soft * cos(r) * 5. - u_sweep * t * t * 8.;
     v -= (v - axis) * u_soft.y * t;
     // how far the cloth itself is turned here, so that its folds get their line and their shade
-    float slope = -u_tail.y * (-11. * u_tail.z * (2. * t * sin(q) + 1.7 * t * t * cos(q)) + 5. * u_fin.x * (2. * t * cos(r) + 2.55 * t * t * sin(r)) - 16. * u_soft.x * t);
-    v_turn = abs(dir.y + slope * dir.x) / sqrt(1. + slope * slope);
-    v_show = smoothstep(.88, .98, v_turn);
+    float slope = -u_tail.y * (-11. * u_tail.z * (2. * t * sin(q) + 1.7 * t * t * cos(q)) + 5. * u_fin.x * (2. * t * cos(r) + 2.55 * t * t * sin(r)) - 16. * u_sweep * t);
+    turned = (dir.y + slope * dir.x) / sqrt(1. + slope * slope);
+    v_show = smoothstep(.88, .98, abs(turned));
   }
 
   v += (u_jaw.w < 0. ? a_on.x : a_on.y) * u_hull * turn * step(.001, a_on.z);
@@ -136,6 +137,11 @@ void main() {
   // the flank's own bulge does not count as depth, so that the resting fish is exactly the drawing
   float z = at.z + T.z * du + N.z * sheet;
   float near = 1. + u_cam.y * z;
+  // the light comes from the left: what turns away from it darkens, least along the back and the belly line, which stay
+  // in view; and what is far behind is dimmer than what crosses in front of it. Within our three quarters, the drawing
+  float aside = smoothstep(.35, .95, abs(turned));
+  float ridge = a_on.y * a_on.y;
+  v_shade = aside * (.18 - .1 * ridge - .07 * side * turned * (1. - ridge)) + .18 * smoothstep(38., 100., -p.z);
   gl_Position = clip(vec2(p.x * near, -p.y * near + u_cam.x * z));
 }`
 
@@ -146,7 +152,7 @@ uniform highp vec4 u_b[${size}];
 uniform vec4 u_line;    // the hull's colour; a = 0 paints the skin
 uniform vec3 u_plain;   // the belly's
 in vec2 v_uv;
-in float v_turn;
+in float v_shade;
 in float v_show;
 in float v_calm;
 in float v_plain;
@@ -156,7 +162,7 @@ void main() {
   vec4 c = texture(u_tex, v_uv, -.6 + 5. * max(0., v_calm)) * min(1., 1. + v_calm);
   c = mix(c, vec4(u_plain, 1.), v_plain);
   if (u_line.a > 0.) c = vec4(u_line.rgb, 1.) * c.a * v_show;
-  else c.rgb *= 1. - .14 * v_turn * v_turn;
+  else c.rgb *= 1. - v_shade;
   o = vec4(hazed(c.rgb, c.a), c.a);
 }`
 
@@ -169,7 +175,7 @@ uniform highp vec4 u_b[${FIN_B}];
 #define u_pose u_b[5]                // turn in the plane, opening off the body, ripple, its phase
 uniform vec4 u_j[2];                 // on the screen: the joint, one art unit forward; one down, one outward
 out vec2 v_uv;
-out float v_turn;
+out float v_shade;
 out float v_show;
 out float v_calm;
 out float v_plain;
@@ -183,7 +189,9 @@ void main() {
   flat_ = vec2(flat_.x * cs - flat_.y * sn, flat_.x * sn + flat_.y * cs);
   gl_Position = clip(u_j[0].xy + u_j[0].zw * flat_.x + u_j[1].xy * flat_.y + u_j[1].zw * along * sin(open));
   v_uv = (u_b[6].xy + a_q * u_box.zw) / u_sheet;
-  v_turn = v_show = v_calm = v_plain = 0.;
+  v_shade = u_b[6].z;
+  v_calm = u_b[6].w;
+  v_show = v_plain = 0.;
 }`
 
 export const EYE_VS = `${HEAD}

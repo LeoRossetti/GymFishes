@@ -70,6 +70,7 @@ export function lookOf(s: Swimmer, sp: Species, scale: number, has: { jaw: boole
     flat: sp.sail.flat * folded(s),
     jaw: gape(s, sp),
     drag: s.drag * sp.flow,
+    sweep: s.sweep * max(0.6, sp.flow),
     close: 0.3 * sp.flow * s.close,
     curl: 0.25 * s.pose.beat + min(0.5, sp.flow * 0.5) * s.pose.beat + 0.12 * min(1, Math.abs(s.spin) * 0.3),
     tailPhase: tailPhase(s, sp),

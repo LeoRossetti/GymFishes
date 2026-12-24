@@ -30,6 +30,8 @@ export type Look = {
   tailPhase: number
   /** The hems of soft fins still coming round after a turn, and the tail fan closing. */
   drag: number
+  /** The tail fin, bent back by the water of a turn: however stiff, it is never a board. */
+  sweep: number
   close: number
   /** Breathing: how far the throat sinks, in art units; and the jaw's angle. */
   breath: number
@@ -83,7 +85,7 @@ export function drawBody(scene: Scene, b: Body, spine: Spine, look: Look, worn?:
   skinB.set([
     look.x, look.y, look.size / 160, b.axis,
     ...view, sprite.w, sprite.h,
-    look.shade, 0, 0, look.haze,
+    look.shade, look.sweep, 0, look.haze,
     Math.cos(look.pose.roll), Math.sin(look.pose.roll), CAMERA.drop, CAMERA.near / 160,
     look.flow, look.flowPhase, Math.tan(look.lean[0]), Math.tan(look.lean[1]),
     b.tailX, 1 / Math.max(12, b.tailX - sprite.outline.box.x), look.curl, look.tailPhase,
