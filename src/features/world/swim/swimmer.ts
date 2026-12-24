@@ -118,19 +118,20 @@ function newTurn(sp: Species, hurry: boolean, rnd: Random): Turn {
   return { seconds: Math.max(0.36, sp.turn.seconds * pace), bend: sp.turn.bend * rnd.between(0.88, 1.12), bank: sp.turn.bank * rnd.between(0.6, 1.2), arch: sp.turn.arch * rnd.between(-0.5, 1) }
 }
 
-/** The heading that means `dir`, reached by turning toward the viewer more often than away. */
+/** The most it looks our way, radians: about three quarters. Past this its side has to pass for a face, and the mouth slides across it. */
+export const OUR_WAY = 0.34
+
+/** The heading that means `dir`, always reached by turning its back to us. */
 function aim(s: Swimmer, sp: Species, d: Drive, rnd: Random): number {
-  const now = Math.round(s.goal / TURN)
-  const right = ((now % 2) + 2) % 2 === 0
-  let half = now
+  let half = Math.round(s.goal / TURN)
+  const right = half % 2 === 0
   if (right !== d.dir > 0) {
-    // from facing right the viewer is at +90°; from facing left (180°) at −90°
-    const toViewer = right ? 1 : -1
-    const close = s.z > 0.7 ? 0.35 : s.z < -0.7 ? 1 : 0.72
-    half = now + (rnd.chance(close) ? toViewer : -toViewer)
+    // we are at +90° of one facing right, at −90° of one facing left
+    half += right ? -1 : 1
     s.turn = newTurn(sp, d.effort > 1.1 || d.speed > sp.speed * 2, rnd)
   }
-  return half * TURN + (((half % 2) + 2) % 2 === 0 ? d.aside : -d.aside)
+  const aside = Math.min(d.aside, OUR_WAY)
+  return half * TURN + (half % 2 === 0 ? aside : -aside)
 }
 
 /** What it takes of the water sideways right now, bent as it is: px from its still point to its left and to its right. */

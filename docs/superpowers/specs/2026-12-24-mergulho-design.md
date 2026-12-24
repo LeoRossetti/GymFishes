@@ -85,7 +85,10 @@ export function feed(key: string): void              // a register: that fish ri
 - Without WebGL2 (and in tests) `<World>` paints a CSS gradient and the still `<Fish>` at the same places. This is also what
   shows while the context is lost, and what reduced motion shows.
 - It sleeps when the page is hidden, a full-screen sheet covers it, or nothing moves. It lowers its own resolution when frames are late.
-- Nina and Fred are an SVG rig above the canvas, placed by the same camera (`src/features/cats/`).
+- A fish never faces us. It turns with its back to the glass, and a curious one looks our way only a little (`OUR_WAY` in
+  `swim/swimmer.ts`). There is no drawing of a face from the front, and the side one stretched over it slides the mouth across.
+- Nina and Fred are a rig of their own, painted on a small canvas above the water and placed by the same camera
+  (`src/features/cats/`).
 - Pure parts (camera, brain, spine, places) have unit tests; the shader and the drawings are checked by eye.
 
 `fish_variant` stays free text: `guppy` or `guppy:azul`. `fishOf` and `colourOf` read it, so no migration, and an unknown colour is the default one.

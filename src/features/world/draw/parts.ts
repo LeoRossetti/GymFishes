@@ -89,9 +89,9 @@ export function drawEye(scene: Scene, b: Body, spine: Spine, look: Look, e: Eye)
   const [yaw, pitch] = [spine.yaw[knot(e.cx)]!, spine.pitch[knot(e.cx)]!]
   for (const side of [-1, 1]) {
     const toUs = side * cos(yaw) * cos(CHEEK) + sin(yaw) * sin(CHEEK)
-    const open = min(1, max(0, (toUs - 0.06) / 0.22))
+    const open = min(1, max(0, (toUs - 0.24) / 0.3))
     if (open === 0) continue
-    const o = onFlank(b, spine, look, e.cx, e.cy, side, e.r * 0.25)
+    const o = onFlank(b, spine, look, e.cx, e.cy, side, e.r * 0.25 * open)
     const raw = cos(yaw) + side * sin(yaw) * Math.tan(CHEEK)
     // however slanted, an eye stays an eye
     const wide = sign(raw || 1) * min(1, max(0.5, abs(raw))) * open

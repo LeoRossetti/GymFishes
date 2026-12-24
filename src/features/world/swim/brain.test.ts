@@ -62,6 +62,29 @@ describe('a fish in a tube', () => {
     for (const later of rest) expect(first!.reduce((sum, x, i) => sum + Math.abs(x - later[i]!), 0) / 1800).toBeGreaterThan(2)
   })
 
+  it.each(ALL)('%s never faces us: it turns with its back to the glass, and looks our way at three quarters at most', (id) => {
+    let most = 0
+    const see = ({ s }: Mind) => (most = Math.max(most, Math.asin(Math.sin(s.pose.yaw[0]!))))
+    live(id, 120, { pond: { left: 0, right: 390, surface: 60, floor: 460, depth: 90, sights: [] }, each: see })
+    live(id, 60, { seed: 3, each: see })
+    // past this the mouth slides across the face: there is no drawing of it from the front
+    expect(most).toBeLessThan(0.47)
+  })
+
+  it.each(Object.keys(HABITS) as Habit[])('nor does it in "%s"', (habit) => {
+    let most = 0
+    for (const id of ['goldfish', 'pufferfish', 'sailfish'])
+      for (const seed of [3, 4, 5, 6]) {
+        const me = live(id, 2, { seed })
+        const act = (me.act = HABITS[habit](me))
+        for (let t = 0; me.act === act && t < 12; t += DT) {
+          think(me, DT, stage())
+          most = Math.max(most, Math.asin(Math.sin(me.s.pose.yaw[0]!)))
+        }
+      }
+    expect(most).toBeLessThan(0.47)
+  })
+
   it('turns round head first: the tail points the old way for a moment', () => {
     let widest = 0
     live('pirarucu', 60, { each: ({ s }) => (widest = Math.max(widest, Math.abs(s.pose.yaw[0]! - s.pose.yaw.at(-1)!))) })

@@ -28,7 +28,7 @@ export function inflate(me: Self): Act {
       pop: swallowing && gulp % 1 < 0.35 ? 1 : 0,
       mouth: swallowing ? 0.8 * max(0, sin((gulp % 1) * PI)) : 0,
       lift: 0.05 * sin(now * 2.3),
-      aside: 0.3 + 0.3 * sin(now * 0.9),
+      aside: 0.12 + 0.2 * sin(now * 0.9),
     })
   })
 }

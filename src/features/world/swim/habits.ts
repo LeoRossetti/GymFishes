@@ -2,7 +2,7 @@
 // small enough to watch every day.
 import { calm, dart, depthAt, goTo, hover, room, sequence, timed, type Act, type Self } from './acts'
 import { ahead, inflate, rolled, smooth, snout, surface, swell } from './feats'
-import { facing } from './swimmer'
+import { facing, OUR_WAY } from './swimmer'
 
 export type Habit =
   | 'shimmy' | 'peck' | 'flare' | 'gulp' | 'fruit' | 'sip' | 'forage' | 'beg' | 'flit' | 'waggle' | 'peer' | 'puff' | 'blink' | 'wink' | 'ambush' | 'yawn'
@@ -16,7 +16,7 @@ export const HABITS: Record<Habit, (me: Self) => Act> = {
     timed('tremula', me.rnd.between(1.1, 1.7), (t) => {
       calm(me)
       const k = swell(t)
-      Object.assign(me.d, { effort: 1 + 2.2 * k, tempo: 1 + 1.4 * k, fold: -0.8 * k, aside: 0.35, speed: 0.05 })
+      Object.assign(me.d, { effort: 1 + 2.2 * k, tempo: 1 + 1.4 * k, fold: -0.8 * k, aside: 0.3, speed: 0.05 })
     }),
 
   /** Betta: every fin clamped for a moment, then all of them snapped open; he holds his ground, trembling, and lets go. */
@@ -24,7 +24,7 @@ export const HABITS: Record<Habit, (me: Self) => Act> = {
     timed('se arma', me.rnd.between(2.2, 3.2), (t) => {
       calm(me)
       const k = t < 0.12 ? 0 : smooth(max(0, swell((t - 0.12) / 0.88, 0.04, 0.3)))
-      Object.assign(me.d, { fold: t < 0.12 ? 0.8 : -k, mouth: 0.3 * k, reach: 0.5 * k, aside: 0.3 + 0.12 * sin(t * PI * 5) * k, effort: 1 + 0.7 * k, climb: 0.08 * k })
+      Object.assign(me.d, { fold: t < 0.12 ? 0.8 : -k, mouth: 0.3 * k, reach: 0.5 * k, aside: 0.22 + 0.12 * sin(t * PI * 5) * k, effort: 1 + 0.7 * k, climb: 0.08 * k })
     }),
 
   /** Up to the surface for a mouthful of air, then it rolls down and slides away, tail last (betta, pirarucu, whale). */
@@ -69,7 +69,7 @@ export const HABITS: Record<Habit, (me: Self) => Act> = {
     timed('pede comida', me.rnd.between(1.6, 2.6), (t) => {
       calm(me)
       const k = swell(t)
-      Object.assign(me.d, { effort: 1 + 1.3 * k, tempo: 1.2, aside: 0.75 * k + 0.2, climb: 0.3 * k, mouth: 0.4 * max(0, sin(t * PI * 9)) * k, lane: min(1, me.lane + 0.5), lift: 0.05 })
+      Object.assign(me.d, { effort: 1 + 1.3 * k, tempo: 1.2, aside: OUR_WAY, climb: 0.3 * k, mouth: 0.4 * max(0, sin(t * PI * 9)) * k, lane: min(1, me.lane + 0.5), lift: 0.05 })
     }),
 
   /** Neon: stop, dart, stop; never a straight line for long. */
@@ -90,11 +90,10 @@ export const HABITS: Record<Habit, (me: Self) => Act> = {
     })
   },
 
-  /** Comes to look at whoever is looking; the round ones face on, the flat ones three quarters, which suits them. */
+  /** Comes to the front to look at whoever is looking. */
   peer: (me) => {
     const { d, rnd } = me
-    const aside = rnd.between(0.5, 0.65) + 0.75 * min(1, me.sp.girth.width)
-    const inner = hover(me, rnd.between(1.4, 2.6), { aside })
+    const inner = hover(me, rnd.between(1.4, 2.6), { aside: OUR_WAY })
     return { name: 'olha para você', step: (dt) => { d.lane = min(1, me.lane + 0.5); return inner.step(dt) } }
   },
 
@@ -124,7 +123,7 @@ export const HABITS: Record<Habit, (me: Self) => Act> = {
 
   /** Corydora: the eye rolls down in its socket and back. */
   wink: (me) => {
-    const inner = hover(me, 1.1, { aside: 0.5 })
+    const inner = hover(me, 1.1, { aside: OUR_WAY })
     let t = 0
     return { name: 'pisca', step: (dt) => { t += dt; const done = inner.step(dt); me.d.gaze = t > 0.45 && t < 0.62 ? [0, 0.62] : [0, 0]; return done } }
   },
@@ -145,7 +144,7 @@ export const HABITS: Record<Habit, (me: Self) => Act> = {
     timed('boceja', 1.7, (t) => {
       calm(me)
       const k = smooth(max(0, swell(t, 0.35, 0.4)))
-      Object.assign(me.d, { mouth: k, fold: -0.7 * k, climb: 0.12 * k, effort: 0.3, aside: 0.35 })
+      Object.assign(me.d, { mouth: k, fold: -0.7 * k, climb: 0.12 * k, effort: 0.3, aside: 0.3 })
     }),
 
   dash: (me) => dart(me, ahead(me), { lengths: 2.6 }),
@@ -169,7 +168,7 @@ export const HABITS: Record<Habit, (me: Self) => Act> = {
     return timed('chama a moreia', 1.8, (t) => {
       calm(me)
       const k = swell(t, 0.25, 0.25)
-      Object.assign(me.d, { climb: -0.55 * k, aside: 0.25 + 0.3 * sin(t * PI * 14) * k, fold: -0.6 * k, lift: (me.s.y - y) / me.s.length })
+      Object.assign(me.d, { climb: -0.55 * k, aside: 0.04 + 0.3 * sin(t * PI * 14) * k, fold: -0.6 * k, lift: (me.s.y - y) / me.s.length })
     })
   },
 
@@ -224,7 +223,7 @@ export const HABITS: Record<Habit, (me: Self) => Act> = {
       calm(me)
       // sail up and threads down to steady itself, two fast cuts of the bill, and everything folds away
       const cut = t > 0.5 && t < 0.78 ? sin(((t - 0.5) / 0.28) * 4 * PI) : 0
-      Object.assign(me.d, { fold: t < 0.85 ? -1 : 1, reach: t < 0.8 ? 0.8 : 0, toss: 0.6 * cut, effort: 1 + 0.5 * Math.abs(cut), speed: t < 0.5 ? 0.35 : 0.7 })
+      Object.assign(me.d, { fold: t < 0.85 ? -1 : 1, reach: t < 0.8 ? 0.8 : 0, toss: 0.6 * cut, aside: -0.2, effort: 1 + 0.5 * Math.abs(cut), speed: t < 0.5 ? 0.35 : 0.7 })
     }),
 
   /** A long lean on one side as it passes, showing the belly (shark, whale). */

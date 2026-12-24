@@ -2,7 +2,7 @@
 // short at any moment, because the body (swimmer.ts) never jumps.
 import { drift, type Random } from './random'
 import type { Species } from './species'
-import { braking, facing, turning, type Drive, type Swimmer } from './swimmer'
+import { braking, facing, OUR_WAY, turning, type Drive, type Swimmer } from './swimmer'
 import type { Bubble, Spot, Pond } from './pond'
 
 export type Self = {
@@ -142,7 +142,7 @@ export function hover(me: Self, seconds: number, o: { aside?: number; climb?: nu
   Object.assign(me.spot, { x: s.x, y: s.y })
   const y = o.y ?? (me.band ? clamp(s.y, me.band.y - me.band.slack, me.band.y + me.band.slack) : s.y)
   const x = s.x
-  const aside = o.aside ?? rnd.between(0.15, 0.42) * (rnd.chance(0.75) ? 1 : -1)
+  const aside = o.aside ?? rnd.between(0.12, OUR_WAY) * (rnd.chance(0.75) ? 1 : -1)
   let glance = rnd.between(0.4, 1.4)
   return timed('paira', seconds, (_, dt) => {
     const r = room(me, d.dir)

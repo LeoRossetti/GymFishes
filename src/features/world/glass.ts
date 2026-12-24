@@ -2,6 +2,7 @@
 import { calm, dart, goTo, hover, room, sequence, timed, type Act, type Self } from './swim/acts'
 import { startled, type Mind } from './swim/brain'
 import { HABITS, type Habit } from './swim/habits'
+import { OUR_WAY } from './swim/swimmer'
 
 /** Panorama x, screen y. */
 export type Finger = { x: number; y: number }
@@ -52,7 +53,7 @@ function keepAway(me: Mind, f: Finger): Act {
     'desconfia',
     () => dart(me, cornered ? (-side as 1 | -1) : side, { lengths: 1 }),
     () => {
-      const look = hover(me, rnd.between(3, 5), { aside: 0.5 })
+      const look = hover(me, rnd.between(3, 5), { aside: OUR_WAY })
       return { name: 'vigia', step: (dt) => { me.d.dir = sideOf(me, f) > 0 ? -1 : 1; me.d.lane = -0.7; me.d.fold = 0.3; return look.step(dt) } }
     },
   )
@@ -60,7 +61,7 @@ function keepAway(me: Mind, f: Finger): Act {
 
 /** Turns its eyes to it and goes on. */
 function glance(me: Mind, f: Finger): Act {
-  const look = hover(me, me.rnd.between(0.7, 1.3), { aside: 0.45 })
+  const look = hover(me, me.rnd.between(0.7, 1.3), { aside: OUR_WAY })
   return { name: 'olha', step: (dt) => { me.d.dir = sideOf(me, f) > 0 ? -1 : 1; me.d.gaze = [0.22, clamp((f.y - me.s.y) / me.s.length, -1, 1) * 0.22]; return look.step(dt) } }
 }
 
@@ -98,7 +99,7 @@ export function drawn(me: Mind, finger: () => Finger | null, side: 1 | -1, up: n
       const dir = there ? (-side as 1 | -1) : sign(dx) > 0 ? 1 : -1
       const ahead = (dx * dir) / s.length
       Object.assign(d, {
-        dir, aside: 0.4, gaze: [0.2, clamp((f.y - s.y) / s.length, -0.2, 0.2)], lane: 0.5,
+        dir, aside: OUR_WAY, gaze: [0.2, clamp((f.y - s.y) / s.length, -0.2, 0.2)], lane: 0.5,
         speed: there ? clamp(ahead * 1.6, -0.25, 0.35) : clamp(away * 1.8, 0.35, max(1.4, sp.speed * 1.8)),
         climb: there ? 0 : clamp(Math.atan2(-dy, abs(dx)), -0.9, 0.9),
         lift: clamp((-dy / s.length) * 1.4, -0.45, 0.45),
