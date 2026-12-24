@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 
-/** The water a screen leaves free, in screen px: from the foot of `headRef` to the top of `shoreRef`. */
+/** The water a screen leaves free, in screen px: from the foot of `headRef` to the top of `shoreRef`. Before it is measured the bottom is over the top, which `useShot` takes for not yet. */
 export function useFreeWater() {
   const headRef = useRef<HTMLDivElement>(null)
   const shoreRef = useRef<HTMLElement & HTMLDivElement>(null)
-  const [water, setWater] = useState({ top: 0, bottom: 0 })
+  const [water, setWater] = useState({ top: 0, bottom: -1 })
 
   useLayoutEffect(() => {
     const measure = () => {

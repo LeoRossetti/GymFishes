@@ -71,6 +71,8 @@ export const feed = meals.say
 export const emitTap = taps.say
 
 function show(next: Shot): void {
+  // a screen that has not been measured yet: the last view stays
+  if (next.bottom < next.top) return
   const text = JSON.stringify(next)
   if (text === written) return
   if (next.scroll !== shot?.scroll) panned = null

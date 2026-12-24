@@ -39,6 +39,14 @@ describe('useShot', () => {
     stop()
   })
 
+  it('keeps the last view until the next screen has been measured', () => {
+    renderHook(() => useShot(hoje)).unmount()
+    const next = renderHook(({ bottom }) => useShot({ ...hoje, top: bottom < 0 ? 0 : 90, bottom }), { initialProps: { bottom: -1 } })
+    expect(currentShot()).toEqual(hoje)
+    next.rerender({ bottom: 500 })
+    expect(currentShot()).toMatchObject({ top: 90, bottom: 500 })
+  })
+
   it('keeps the last view when a screen leaves, so the next one can glide from it', () => {
     renderHook(() => useShot(hoje)).unmount()
     expect(currentShot()).toEqual(hoje)

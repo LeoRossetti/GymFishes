@@ -17,6 +17,8 @@ import { speciesOf } from './swim/species'
 const EDGE = 6
 /** What the pair takes across, in her lengths. */
 const ACROSS = 1.4
+/** px she has at the least, also on a screen with hardly any water. */
+const LEAST = 40
 
 /** Her level, or a little off it where she would swim over another Nina or one that never stops. */
 function levelOf(shot: Shot, s: Swimmer & { ml: number }): number {
@@ -35,7 +37,7 @@ export function waterOf(shot: Shot, s: Swimmer, width: number) {
   const { top } = shot
   const bottom = shot.bottom - (tank?.lift ?? 0)
   const { wide, right } = roomOf(shot, width, EDGE)
-  const size = Math.min(sizeOf(s, bottom - top), (wide - 16) / ACROSS, (bottom - top - 8) / PAIR)
+  const size = Math.max(LEAST, Math.min(sizeOf(s, bottom - top), (wide - 16) / ACROSS, (bottom - top - 8) / PAIR))
   const half = (size * PAIR) / 2 + 4
   const y = s.ml === null ? top + (bottom - top) * slotOf(shot.cast, s) : levelOf(shot, { ...s, ml: s.ml })
   return { page: tank?.left ?? null, size, water: { left: EDGE, top, right, bottom }, target: { x: wide * (tank ? 0.5 : acrossOf(shot, s.ghost ?? s.key)), y: Math.min(bottom - half, Math.max(top + half, y)) } }
@@ -114,9 +116,12 @@ function Landing({ own, at, off, half, water, still }: LandingProps) {
     const from = own.current?.querySelector<HTMLCanvasElement>('[data-fish] canvas')
     const to = copy.current
     if (!from || !to) return
-    Object.assign(to, { width: from.width, height: from.height })
+    // a new size costs a new canvas
+    if (to.width !== from.width || to.height !== from.height) Object.assign(to, { width: from.width, height: from.height })
     Object.assign(to.style, { width: from.style.width, height: from.style.height, transform: `translateY(${inside.current()}px) ${from.style.transform}` })
-    to.getContext('2d')?.drawImage(from, 0, 0)
+    const ctx = to.getContext('2d')
+    ctx?.clearRect(0, 0, to.width, to.height)
+    ctx?.drawImage(from, 0, 0)
   }), [own])
   return (
     <div

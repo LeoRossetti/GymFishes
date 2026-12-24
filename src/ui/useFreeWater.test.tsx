@@ -34,6 +34,8 @@ describe('useFreeWater', () => {
     })
     const say = vi.fn()
     render(<Probe say={say} />)
+    // before anything is measured there is no water, not a very flat one
+    expect(say.mock.calls[0]![0].bottom).toBeLessThan(say.mock.calls[0]![0].top)
     expect(say).toHaveBeenLastCalledWith({ top: 170, bottom: 700 })
     heights.shore = { top: 500, bottom: 776 }
     act(() => resized())

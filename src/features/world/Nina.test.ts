@@ -29,6 +29,14 @@ describe('the water Nina gets', () => {
     expect(Math.abs(target.x - (water.left + water.right) / 2)).toBeLessThan(2)
   })
 
+  it('always has a size, however little water there is', () => {
+    const tank = { left: 0, right: 393, lift: 68 }
+    for (const bottom of [0, 100, 160, 200, 260]) {
+      expect(waterOf({ ...hoje, top: 100, bottom, scroll: 0, scale: false, cast: [{ ...nina, ml: null, tank }] }, { ...nina, ml: null, tank }, 393).size).toBeGreaterThanOrEqual(40)
+      expect(waterOf({ ...hoje, top: 100, bottom }, nina, 393).size).toBeGreaterThanOrEqual(40)
+    }
+  })
+
   it('leans away from another Nina at the same amount, and only then', () => {
     const y = (one: number, two: number) => {
       const cast: Swimmer[] = [{ ...nina, ml: one }, { key: 'ana', fish: 'nina', ml: two }]
