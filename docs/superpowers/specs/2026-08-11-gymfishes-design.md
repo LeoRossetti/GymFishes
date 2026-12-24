@@ -684,6 +684,30 @@ rather than a rectangle getting taller. The fish is displaced upward by the same
 Under `prefers-reduced-motion` the wave is replaced by a static 3px `--water-hi` band and
 the level change becomes a 120 ms crossfade.
 
+### Natal
+
+(2026-12-24) Leo: "I want a little christmas event, which until new year, every fish has a santa hat and
+theres some christmas decoration through the app, and also in the tubes". It is on for the whole of
+December in `APP_TZ` (`isDecember` in `lib/dates.ts`), so it ends by itself at midnight on 1 January and
+returns the next December. Nothing is stored and there is no setting.
+
+- **Fish:** every fish wears a santa hat wherever it is drawn, in colour on a locked silhouette too. One
+  drawing, placed per species by `HAT_FIT`; the hanging end swings on a swimming fish.
+- **Tubes:** a string of lights hangs from the rim from the first moment, empty tube included, with its
+  middle left bare for the fish. From 667 to 1667 ml each step of the ladder (M10 §3.3) brings a Christmas
+  piece along with the scene's own. River: snow on the rock, a small pine and snow on the log, a present
+  and the crab's hat, lights wound round the root. Reef: a present, a branching coral dressed as the tree,
+  a wreath on the anchor, the seahorse's hat. "Só água" stays plain water.
+- **App:** the same lights over the title of the four tabs, never over the text, and snow on the tab bar's
+  top edge and on the round button. All of it floats: no layout moves and no touch is taken.
+- **Exception to "flat only":** each lit bulb has a faint two-step halo. Colours are the app's red, green
+  and yellow plus a snow white.
+- **Motion:** the pompom (1.3 s) and the lights (a 4.2 s cycle in three phases), `transform` and `opacity`
+  only, paused with the waves, still under reduced motion.
+
+Everything lives in `features/natal/`; to retire the event, delete the folder, `isDecember` and the lines
+that import it.
+
 ---
 
 ## 9. Architecture
@@ -1177,6 +1201,7 @@ src/
                            CelebrationProvider.tsx CelebrationScreen.tsx
     pwa/                  registerSW.ts UpdatePrompt.tsx useInstallPrompt.ts  (M9)
     theme/                themes.ts theme.ts useTheme.ts ThemePicker.tsx  (M7)
+    natal/                the December event (§8 Natal): natal.ts, the hat, the lights, the snow, tube pieces
   lib/
     supabase.ts  env.ts  idb.ts  dates.ts  periods.ts  rankings.ts  averages.ts  calendar.ts
     wrapup.ts  streaks.ts  composition.ts  keypad.ts  gap.ts  accents.ts  format.ts  image.ts
