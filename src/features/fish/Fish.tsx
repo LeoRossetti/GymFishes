@@ -63,7 +63,7 @@ function Drawn({ variant, colour, size, state }: Props & { variant: DrawnFish; s
   )
 }
 
-function Painting({ art, idle, hat }: { art: FishArt; idle: boolean; hat: FishId | null }) {
+function Painting({ art, idle, hat }: { art: FishArt; idle: boolean; hat: DrawnFish | null }) {
   const clipId = `fish-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   return (
     <>

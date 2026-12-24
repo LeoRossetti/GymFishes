@@ -1,0 +1,139 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { reseed, rnd, type P } from '../math'
+import { Duo } from './duo'
+
+const water = { left: 0, top: 150, right: 393, bottom: 640 }
+const target = { x: 200, y: 400 }
+const make = (size = 110, place: P | undefined = target) => new Duo({ water, size, target, place })
+const run = (duo: Duo, seconds: number, each?: (t: number) => void) => {
+  for (let t = 0; t < seconds; t += 1 / 60) { duo.step(1 / 60); each?.(t) }
+}
+beforeEach(() => reseed(11))
+
+describe('left alone', () => {
+  it.each([60, 110, 200])('swims for four minutes at %i px without getting lost', (size) => {
+    const duo = make(size)
+    const { cat, fish } = duo
+    const [modes, off, xs]: [Set<string>, number[], number[]] = [new Set(), [], []]
+    run(duo, 240, () => {
+      if (![...cat.place, ...fish.place, ...fish.strips.flat()].every(Number.isFinite)) throw new Error('not a number')
+      modes.add(cat.mode)
+      off.push(Math.abs(cat.pos.y - target.y) / size)
+      if (cat.mode !== 'zoomies') xs.push(cat.pos.x)
+    })
+    expect([...modes].sort()).toEqual(['bat', 'blink', 'float', 'paddle', 'stare', 'zoomies'])
+    // how deep she swims says how much was drunk, so she keeps to it
+    expect(off.reduce((a, b) => Math.max(a, b))).toBeLessThan(0.55)
+    expect(xs.reduce((a, b) => Math.min(a, b))).toBeGreaterThan(water.left - 0.7 * size)
+    expect(xs.reduce((a, b) => Math.max(a, b))).toBeLessThan(water.right + 0.7 * size)
+  }, 20_000)
+
+  it('swims in from the side the first time, Fred after her', () => {
+    const duo = new Duo({ water, size: 110, target })
+    expect(duo.cat.pos.x).toBeLessThan(water.left)
+    run(duo, 1.5)
+    expect(duo.fish.pos.x).toBeLessThan(duo.cat.pos.x)
+    run(duo, 5)
+    expect(duo.cat.pos.x).toBeGreaterThan(80)
+  })
+
+  it('goes to a new depth when the amount changes', () => {
+    const duo = make()
+    run(duo, 3)
+    duo.set({ water, size: 110, target: { x: 200, y: 540 } })
+    run(duo, 6)
+    expect(duo.cat.pos.y).toBeGreaterThan(500)
+  })
+})
+
+describe('a finger on the glass', () => {
+  it('on her: she slaps back at it, or bolts', () => {
+    const seen = new Set<string>()
+    for (let i = 0; i < 8; i++) {
+      const duo = make()
+      run(duo, 1)
+      expect(duo.tap(duo.cat.pos.x, duo.cat.pos.y)).toBe(true)
+      run(duo, 1.2, () => seen.add(duo.cat.mode))
+    }
+    expect(seen).toContain('bat')
+    expect(seen).toContain('zoomies')
+  })
+
+  it('near her: she stares at the spot, comes and puts a paw on it', () => {
+    const duo = make()
+    const { cat } = duo
+    run(duo, 1)
+    const at = { x: 320, y: 470 }
+    expect(duo.tap(at.x, at.y)).toBe(false)
+    run(duo, 0.4)
+    expect(cat.look).toEqual(at)
+    let nearest = Infinity
+    run(duo, 6, () => {
+      if (cat.mode !== 'bat') return
+      const paw = cat.at([140, 78], 'pawFN')
+      nearest = Math.min(nearest, Math.hypot(paw.x - at.x, paw.y - at.y))
+    })
+    expect(nearest).toBeLessThan(14)
+    run(duo, 12)
+    expect(Math.abs(cat.pos.y - target.y)).toBeLessThan(60)
+  })
+
+  it('far from her: she only looks', () => {
+    const duo = make(60)
+    run(duo, 1)
+    const { x } = duo.cat.pos
+    duo.tap(x > 200 ? 20 : 380, 630)
+    run(duo, 0.5)
+    expect(duo.cat.look).not.toBeNull()
+    expect(duo.cat.mode).not.toBe('bat')
+    expect(Math.abs(duo.cat.pos.x - x)).toBeLessThan(20)
+  })
+
+  it('gives Fred a fright, half a second late, and then he has forgotten', () => {
+    const duo = make()
+    const { fish, cat } = duo
+    run(duo, 1)
+    const was = { ...fish.pos }
+    expect(duo.tap(fish.pos.x, fish.pos.y)).toBe(true)
+    run(duo, 0.4)
+    expect(Math.hypot(fish.pos.x - was.x, fish.pos.y - was.y)).toBeLessThan(6)
+    run(duo, 0.6)
+    expect(Math.hypot(fish.pos.x - was.x, fish.pos.y - was.y)).toBeGreaterThan(25)
+    run(duo, 10)
+    expect(Math.hypot(fish.pos.x - cat.pos.x, fish.pos.y - cat.pos.y)).toBeLessThan(160)
+  })
+
+  it('does not call her back from the middle of a zoomies', () => {
+    const duo = make()
+    duo.cat.play('zoomies', 1.5)
+    duo.step(1 / 60)
+    duo.tap(200, 600)
+    run(duo, 0.3)
+    expect(duo.cat.mode).toBe('zoomies')
+  })
+
+  it('survives a toddler', () => {
+    const duo = make()
+    for (let i = 0; i < 200; i++) {
+      if (rnd() < 0.1) duo.eat()
+      else duo.tap(rnd(0, 393), rnd(150, 640))
+      run(duo, rnd(0.02, 1.2))
+      expect([...duo.cat.place, ...duo.fish.place].every(Number.isFinite)).toBe(true)
+    }
+  })
+})
+
+describe('feeding time', () => {
+  it('eats what comes down, and nothing is left over', () => {
+    const duo = make()
+    run(duo, 1)
+    duo.eat()
+    duo.step(1 / 60)
+    const falling = () => duo.crumbs.slots.filter((s) => s.shown > 0).length
+    expect(falling()).toBeGreaterThan(2)
+    let ate = false
+    run(duo, 9, () => { ate ||= duo.cat.mode === 'eat' })
+    expect(ate).toBe(true)
+    expect(falling()).toBe(0)
+  })
+})

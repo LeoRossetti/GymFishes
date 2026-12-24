@@ -1,7 +1,7 @@
 // The santa hat's drawing and where each fish wears it. Same language as the fish art: flat tones and an
 // outline in the darkest one. Drawn around (0, 0), the middle of the brim, for a head that faces right:
 // the crown leans back, folds over at the top and hangs behind, so the pompom swings on the tail side.
-import type { FishId } from '../fish/catalog'
+import type { DrawnFish } from '../fish/svg'
 
 export const RED = { base: '#E5383B', shade: '#B0232B', light: '#F4544F', line: '#4A0E15' }
 export const SNOW = { base: '#F4F9FC', shade: '#C3D5E3', line: '#3E5468' }
@@ -37,7 +37,7 @@ export const HAT_CROWN: readonly HatShape[] = [
 /** Where the brim's middle sits on the head's outline, its tilt (the slope there) and its size, by eye per species. */
 export type HatFit = { x: number; y: number; rotate: number; scale: number }
 
-export const HAT_FIT: Record<FishId, HatFit> = {
+export const HAT_FIT: Record<DrawnFish, HatFit> = {
   guppy: { x: 132.5, y: 40.6, rotate: 9, scale: 0.92 },
   betta: { x: 132, y: 25.9, rotate: 14, scale: 1 },
   goldfish: { x: 114, y: 22.4, rotate: 17, scale: 1 },
@@ -59,5 +59,4 @@ export const HAT_FIT: Record<FishId, HatFit> = {
   corydora: { x: 119, y: 32.8, rotate: 14, scale: 0.95 },
   colisa: { x: 128, y: 20.6, rotate: 23, scale: 1 },
   pleco: { x: 121, y: 32.6, rotate: 11, scale: 0.95 },
-  nina: { x: 128.6, y: 18.4, rotate: 2, scale: 0.72 },
 }

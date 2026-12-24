@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { render } from '@testing-library/react'
 import { FISH_IDS } from '@/features/fish/catalog'
 import { Fish, type FishState } from '@/features/fish/Fish'
-import { preloadArt } from '@/features/fish/svg'
+import { isDrawn, preloadArt } from '@/features/fish/svg'
 import { pinToday } from './natal.fixture'
 
 const hatOf = (root: ParentNode) => root.querySelector<SVGGElement>('[data-natal="gorro"]')
@@ -13,7 +13,8 @@ beforeAll(() => preloadArt())
 afterEach(() => void vi.useRealTimers())
 
 describe('the santa hat', () => {
-  it.each(FISH_IDS)('is on the %s in December, placed on the head by its own row', (id) => {
+  // Nina and Fred wear their own, tested in features/cats
+  it.each(FISH_IDS.filter(isDrawn))('is on the %s in December, placed on the head by its own row', (id) => {
     pinToday('natal')
     const hat = hatOf(draw(id))
     expect(hat).not.toBeNull()

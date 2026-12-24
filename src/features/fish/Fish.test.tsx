@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { FISH_IDS, fishName, fishOf, isMystery } from './catalog'
 import { Fish } from './Fish'
 import { artNow, isDrawn, loadArt, preloadArt } from './svg'
@@ -120,12 +120,12 @@ describe('Fish', () => {
     }
   })
 
-  it('every fish renders in every state (spec M7 §11)', () => {
+  it('every fish renders in every state (spec M7 §11)', async () => {
     for (const id of FISH_IDS) {
       for (const state of ['idle', 'still', 'locked'] as const) {
         const { container, unmount } = render(<Fish variant={id} state={state} />)
         expect(container.querySelector('svg'), `${id} ${state}`).toHaveAttribute('data-state', state)
-        expect(paths(container).length, `${id} ${state}`).toBeGreaterThan(0)
+        await waitFor(() => expect(paths(container).length, `${id} ${state}`).toBeGreaterThan(0))
         unmount()
       }
     }
