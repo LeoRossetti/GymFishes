@@ -24,7 +24,8 @@ const LATE = 21
 /** One frame took `ms`. True when the ratio changed. */
 export function paced(p: Pace, ms: number): boolean {
   if (p.settled) return false
-  p.spent += Math.min(ms, 50)
+  // a slow screen is late often; one long frame was work of our own
+  p.spent += Math.min(ms, 34)
   if (++p.frames < WINDOW) return false
   const mean = p.spent / p.frames
   p.spent = p.frames = 0

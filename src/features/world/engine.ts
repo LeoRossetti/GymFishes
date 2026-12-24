@@ -55,6 +55,8 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
   let shown = false
   let natal = isNatal()
   let breath = rnd.between(4, 9)
+  /** A fish was drawn in the last frame: that one took long whatever the screen can do. */
+  let busy = false
 
   /** The shot with the panorama where the finger has it. */
   function shotNow(): Shot | null {
@@ -114,7 +116,8 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
   }
 
   function paint(dt: number, shot: Shot, camera: Camera): void {
-    if (animals.build(time)) again()
+    busy = animals.build(time)
+    if (busy) again()
     const biome = camera.x + width / 2 < MOUTH ? 'rio' : 'mar'
     scene.draw(
       { cam: camera, width, height, bottom: shot.bottom, ratio: pace.ratio, time, dt, light, scenery, actors: shoal.actors, specks: specks.shown(camera.x, skinOf(light, biome)), now: time, natal },
@@ -151,7 +154,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
     last = now
     const shot = shotNow()
     if (!shot || !cam || !width) return
-    if (shown && paced(pace, ms)) resize()
+    if (shown && !busy && paced(pace, ms)) resize()
     const dt = Math.min(ms, 60) / 1000
     // the body of a fish wants small steps
     const steps = Math.ceil(dt / 0.021)

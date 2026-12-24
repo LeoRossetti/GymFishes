@@ -15,6 +15,12 @@ describe('the picture gives way before the movement does', () => {
     expect(p.ratio).toBe(3)
   })
 
+  it('does not take a burst of work for a slow screen', () => {
+    const p = newPace(3)
+    const changed = Array.from({ length: 360 }, (_, i) => paced(p, i % 6 ? 16.7 : 120))
+    expect(changed).not.toContain(true)
+  })
+
   it('steps down until the frames are on time again, and stays there', () => {
     const p = newPace(3)
     run(p, (ratio) => (ratio > 2 ? 20 + ratio * 4 : 16.7), 900)
