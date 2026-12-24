@@ -222,7 +222,8 @@ register in the outbox is marked and stays editable (§12); a failed one offers 
 
 ### 5.2 Registrar (modal sheet)
 
-Opened by the "+", over the water. Closes by flicking the handle, tapping outside or Escape; the draft survives.
+Opened by the "+", over the water. Closes by flicking the handle, tapping outside or Escape. Opened again within ten
+minutes, a new register is as you left it; an edit closed without saving is given up.
 
 - **The answer first:** your total on the Placar already counts what you are about to register, the sentence says
   how it leaves the two of you, and a pale copy of your fish waits at the depth you will reach.
@@ -231,7 +232,7 @@ Opened by the "+", over the water. Closes by flicking the handle, tapping outsid
 - **Bottles** as drawings of their size: a tap adds one and the chosen one gets `− 1 +`. The last place is a new
   bottle.
 - **`+100` `+200` `+250` `+500`** add to the one loose amount; the keypad replaces it.
-- **Photo, note and time** are three icons beside the button.
+- **Photo, note and time** are three icons beside the button, which waits for a photo still being prepared.
 - **"Registrar 1 L"** is always in reach, disabled at zero. Saving is optimistic: the sheet closes, your fish comes up
   to eat and dives to its new depth.
 
@@ -882,7 +883,9 @@ query. Profiles, group and bottles are small and refetched whole on focus.
 ### Realtime
 
 One subscription: `postgres_changes` on `entries`, filtered `group_id=eq.<my group>`.
-Inserts, updates and deletes patch the query cache directly via `setQueryData`. Realtime
+Inserts, updates and deletes patch the query cache directly via `setQueryData`, once the
+history is there: only a whole load may start the mirror, because a lone row would pass for
+all of it and move the watermark. Local writes keep the same rule. Realtime
 is treated as an accelerator, never as the source of truth — the watermark sync on focus
 is what guarantees correctness if a socket drops.
 
@@ -911,7 +914,10 @@ type OutboxOp =
   After 5 failures the op is marked failed and surfaced in Hoje as "Falha ao enviar —
   tentar novamente", with a manual retry. Network and auth errors never count as attempts —
   offline is a wait, not a failure — and retry on the next flush trigger (or every 30 s
-  while the browser still claims to be online). Nothing is ever silently dropped.
+  while the browser still claims to be online). Opening the app gives a failed op its five
+  attempts back. Nothing is ever silently dropped.
+- A new version discards the mirror but not the queue: the first load puts what is still
+  queued back on screen.
 - Ordering is FIFO. An update or delete for an entry still queued is merged into the
   pending op instead of being enqueued separately, so a create-then-edit while offline
   produces one clean insert. A delete for an entry still queued as an insert simply drops
@@ -955,7 +961,7 @@ The principle: **never fail silently, and never block the fast path**.
 |---|---|
 | Offline register | Succeeds locally, syncs later. A "sem conexão" pill appears in the header |
 | Failed sync (transient) | Silent retry with backoff; nothing shown until 5 attempts fail |
-| Failed sync (final) | Entry shows "Falha ao enviar — tentar novamente" with a retry button |
+| Failed sync (final) | A "Falha ao enviar" pill in the header; the entry offers "tentar novamente"; tried again when the app opens |
 | Photo too large / unreadable | "Não foi possível usar essa imagem." Register proceeds without it |
 | Expired session | Redirect to login, outbox preserved and flushed after re-auth |
 | Invalid invite code | Inline "Código inválido" on the field |
