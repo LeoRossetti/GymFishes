@@ -1,0 +1,201 @@
+// A drawing turned into pixels once per size: the skin (tail, body and everything painted on it) and each moving fin
+// apart, side by side in one texture; and the outline of the body measured off the drawing, which the mesh inflates.
+import type { Eye, Fin, FishArt, Layer } from '@/features/fish/svg/types'
+import type { Drawing } from './art'
+import { ART_H, ART_W } from '../swim/spine'
+
+/** Room around each fin in the texture, in art units, so neighbours never bleed. */
+const GAP = 2
+
+type Piece = Omit<Fin, 'name'> & { name: Fin['name'] | 'iris' | 'eye' }
+
+export type FinSprite = {
+  fin: Piece
+  /** Which one of its name: a tuna has two dorsals that behave differently. */
+  nth: number
+  /** Which flank wears it: a pair drawn once stands on both, a pair drawn twice (far one, near one) on one each. */
+  sides: 'both' | 'far' | 'near' | 'middle'
+  /** The fin's box in the drawing. */
+  box: Box
+  /** Its top left corner in the texture, in art units. */
+  at: readonly [number, number]
+}
+export type Box = { x: number; y: number; w: number; h: number }
+
+export type Sprite = {
+  image: HTMLCanvasElement
+  /** The texture's size in art units: the skin at 0,0, the fins on shelves below it. */
+  w: number
+  h: number
+  fins: readonly FinSprite[]
+  jaw: FinSprite | null
+  iris: FinSprite | null
+  outline: Outline
+}
+
+/** Measured off the drawing at half-unit steps (index = 2x): the body's edges, and everything painted (`box`). */
+export type Outline = { top: Float32Array; bottom: Float32Array; from: number; to: number; deepest: number; box: Box; line: string; lid: string; belly: string }
+
+function paint(ctx: CanvasRenderingContext2D, layers: readonly Layer[], body: Path2D): void {
+  ctx.lineJoin = 'round'
+  ctx.lineCap = 'round'
+  for (const l of layers) {
+    const path = new Path2D(l.d)
+    if (l.clip) {
+      ctx.save()
+      ctx.clip(body)
+    }
+    if (l.fill !== 'none') {
+      ctx.fillStyle = l.fill
+      ctx.fill(path)
+    }
+    if (l.stroke) {
+      ctx.strokeStyle = l.stroke
+      ctx.lineWidth = l.strokeWidth ?? 1
+      ctx.stroke(path)
+    }
+    if (l.clip) ctx.restore()
+  }
+}
+
+function sheet(w: number, h: number, scale: number): CanvasRenderingContext2D {
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.ceil(w * scale)
+  canvas.height = Math.ceil(h * scale)
+  const ctx = canvas.getContext('2d', { willReadFrequently: scale === MEASURE })
+  if (!ctx) throw new Error('no 2d context')
+  ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0)
+  return ctx
+}
+
+const MEASURE = 2
+
+/** The box of everything painted on a measuring sheet, and the first and last painted row of each column. `solid`: from which alpha on it counts. */
+function measure(ctx: CanvasRenderingContext2D, solid = 100): { top: Float32Array; bottom: Float32Array; box: Box } {
+  const { width, height } = ctx.canvas
+  const data = ctx.getImageData(0, 0, width, height).data
+  const top = new Float32Array(width).fill(NaN)
+  const bottom = new Float32Array(width).fill(NaN)
+  let [x0, x1, y0, y1] = [width, 0, height, 0]
+  for (let x = 0; x < width; x++) {
+    for (let y = 0; y < height; y++) {
+      if (data[(y * width + x) * 4 + 3]! < solid) continue
+      if (Number.isNaN(top[x]!)) top[x] = y / MEASURE
+      bottom[x] = (y + 1) / MEASURE
+      x0 = Math.min(x0, x)
+      x1 = Math.max(x1, x + 1)
+      y0 = Math.min(y0, y)
+      y1 = Math.max(y1, y + 1)
+    }
+  }
+  return { top, bottom, box: { x: x0 / MEASURE, y: y0 / MEASURE, w: (x1 - x0) / MEASURE, h: (y1 - y0) / MEASURE } }
+}
+
+/** The colour of the line around the body: the art draws it as the stroke of the body path or of its edge. */
+function lineOf(art: FishArt): string {
+  const own = art.layers.find((l) => l.stroke && !l.clip && l.d.startsWith(art.body.slice(0, 40)))
+  const heavy = art.layers.find((l) => l.stroke && !l.clip && (l.strokeWidth ?? 0) >= 1.5)
+  return own?.stroke ?? heavy?.stroke ?? '#0B1431'
+}
+
+/** The colour most of the skin around the eye has, for the lid: rings outside the iris, the outline and the water left out. */
+function skinAround(ctx: CanvasRenderingContext2D, eye: Eye | undefined, line: string): string {
+  if (!eye) return '#000000'
+  return most(ctx, line, Array.from({ length: 48 }, (_, k) => {
+    const [a, r] = [(k / 16) * 2 * Math.PI, eye.r * (1.7 + 0.35 * Math.floor(k / 16))]
+    return [eye.cx + r * Math.cos(a), eye.cy + r * Math.sin(a)] as const
+  }))
+}
+
+/** The colour found at most of these places of the drawing, its line and the water left out. */
+function most(ctx: CanvasRenderingContext2D, line: string, places: readonly (readonly [number, number])[]): string {
+  const seen = new Map<string, number>()
+  for (const [x, y] of places) {
+    const px = ctx.getImageData(Math.round(x * MEASURE), Math.round(y * MEASURE), 1, 1).data
+    if (px[3]! < 250) continue
+    const hex = `#${[px[0]!, px[1]!, px[2]!].map((v) => v.toString(16).padStart(2, '0')).join('')}`
+    if (hex !== line.toLowerCase()) seen.set(hex, (seen.get(hex) ?? 0) + 1)
+  }
+  return [...seen].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '#000000'
+}
+
+function sidesOf(fin: Piece, all: readonly Piece[]): FinSprite['sides'] {
+  if (growsOnBack(fin)) return 'middle'
+  if (fin.name === 'eye') return 'far'
+  const same = all.filter((f) => f.name === fin.name)
+  if (same.some((f) => f.under) && same.some((f) => !f.under)) return fin.under ? 'far' : 'near'
+  // both behind the body (a gourami's feelers): the first drawn is the far one
+  if (same.length === 2 && fin.name !== 'barbels') return same[0] === fin ? 'far' : 'near'
+  return 'both'
+}
+
+/** How high the mouth is. */
+export const mouthOf = (rig: Drawing) => rig.fins.find((f) => f.name === 'jaw')?.pivot[1] ?? rig.tailPivot[1]
+
+/** Dorsal and anal fins have a long base: they belong to the skin, whose fin rows ripple, fold and spread in place. */
+const growsOnBack = (f: Piece) => f.name === 'dorsal' || f.name === 'anal'
+
+/** Rasterizes the art so that one art unit is `scale` pixels. `hinges`: which of the dorsal and anal fins turn on their pivot instead (`nth` of its name). */
+export function makeSprite(rig: Drawing, scale: number, hinges: (name: string, nth: number) => boolean = () => false): Sprite {
+  const body = new Path2D(rig.body)
+  const eye = rig.eyes[0]
+  const at: Piece['pivot'] = eye ? [eye.cx, eye.cy] : [0, 0]
+  const parts: Piece[] = [...rig.fins]
+  if (rig.iris) parts.push({ name: 'iris', pivot: at, layers: rig.iris })
+  if (rig.farEye) parts.push({ name: 'eye', pivot: at, under: true, layers: rig.farEye })
+  const nth = (fin: Piece) => parts.filter((f) => f.name === fin.name).indexOf(fin)
+  const hinged = parts.filter((f) => !growsOnBack(f) || hinges(f.name, nth(f)))
+  const rooted = parts.filter((f) => !hinged.includes(f))
+  const skin = [...rig.tail, ...rooted.filter((f) => f.under).flatMap((f) => f.layers), ...rig.layers, ...rooted.filter((f) => !f.under).flatMap((f) => f.layers)]
+  const boxes = hinged.map((fin) => {
+    const ctx = sheet(ART_W, ART_H, MEASURE)
+    paint(ctx, fin.layers, body)
+    // clear fins count too, down to the faintest film
+    return measure(ctx, 6).box
+  })
+  // the skin's fin rows look a little past the drawing's edge: keep the shelves well clear of it
+  let [x, y, shelf] = [GAP, ART_H + 3 * GAP, 0]
+  const fins = hinged.map((fin, i): FinSprite => {
+    const b = boxes[i]!
+    const box = { x: b.x - 1, y: b.y - 1, w: b.w + 2, h: b.h + 2 }
+    if (x + box.w + GAP > ART_W) {
+      x = GAP
+      y += shelf + GAP
+      shelf = 0
+    }
+    const at = [x, y] as const
+    x += box.w + GAP
+    shelf = Math.max(shelf, box.h)
+    return { fin, nth: nth(fin), sides: sidesOf(fin, parts), box, at }
+  })
+  const h = fins.length ? Math.ceil(y + shelf + GAP) : ART_H
+  const ctx = sheet(ART_W, h, scale)
+  const base = ctx.getTransform()
+  paint(ctx, skin, body)
+  for (const f of fins) {
+    ctx.setTransform(base)
+    ctx.translate(f.at[0] - f.box.x, f.at[1] - f.box.y)
+    paint(ctx, f.fin.layers, body)
+  }
+
+  const solid = sheet(ART_W, ART_H, MEASURE)
+  solid.fill(body)
+  const edges = measure(solid)
+  const all = sheet(ART_W, ART_H, MEASURE)
+  paint(all, skin, body)
+  const outline = {
+    top: edges.top,
+    bottom: edges.bottom,
+    from: edges.box.x,
+    to: edges.box.x + edges.box.w,
+    deepest: edges.top.reduce((most, top, i) => Math.max(most, (edges.bottom[i]! - top) / 2 || 0), 0),
+    box: measure(all, 6).box,
+    line: lineOf(rig),
+    lid: skinAround(all, eye, lineOf(rig)),
+    // a patch behind the chin
+    belly: most(all, lineOf(rig), Array.from({ length: 64 }, (_, k) => [edges.box.x + edges.box.w - 12 - (k % 8) * 1.5, mouthOf(rig) + 7 + Math.floor(k / 8) * 1.2] as const)),
+  }
+  const one = (name: Piece['name']) => fins.find((f) => f.fin.name === name) ?? null
+  const [jaw, iris] = [one('jaw'), one('iris')]
+  return { image: ctx.canvas, w: ART_W, h, fins: fins.filter((f) => f !== jaw && f !== iris), jaw, iris, outline }
+}
