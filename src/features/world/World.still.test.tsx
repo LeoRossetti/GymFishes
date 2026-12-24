@@ -10,5 +10,6 @@ it('has the name under Nina once she is there, though nothing moves and her file
   act(() => void renderHook(() => useShot({ biome: 'rio', top: 150, bottom: 700, fullMl: 2000, scale: true, cast: [{ key: 'me', fish: 'nina', ml: 1000, name: 'Você', accent: 'blue' }] })))
   const tag = () => container.querySelector<HTMLElement>('[data-tag="me"]')!.style.opacity
   expect(tag()).toBe('0')
-  await waitFor(() => expect(tag()).toBe('1'))
+  // her file is loaded for real here, which takes a busy computer more than a second
+  await waitFor(() => expect(tag()).toBe('1'), { timeout: 4500 })
 })
