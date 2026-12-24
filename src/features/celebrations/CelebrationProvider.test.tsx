@@ -1,9 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Entry } from '@/features/entries/cache'
 import { FISH_IDS } from '@/features/fish/catalog'
-import { addDays, dayKey } from '@/lib/dates'
+import { addDays } from '@/lib/dates'
 import { renderWithProviders } from '@/test/utils'
 import { ToastProvider } from '@/ui/Toast'
 import { CelebrationProvider, useCelebrations } from './CelebrationProvider'
@@ -25,7 +25,11 @@ vi.mock('@/features/group/useGroupData', () => ({
   }),
 }))
 
-const today = dayKey(new Date())
+/** Before `SINCE`: the newer fish count from then, and would join in. */
+const today = '2026-06-30'
+beforeAll(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${today}T15:00:00Z`) }))
+afterAll(() => void vi.useRealTimers())
+
 const row = (id: string, profile_id: string, total_ml: number, drank_on: string) =>
   ({
     id,
@@ -50,9 +54,10 @@ const fourDays = () => Array.from({ length: 4 }, (_, i) => row(`d${i}`, 'u1', 50
 const stored = () => JSON.parse(localStorage.getItem(SEEN_UNLOCKS_KEY) ?? '[]') as string[]
 
 function Trigger({ before, after }: { before: Entry[]; after: Entry[] }) {
-  const { celebrate, inline } = useCelebrations()
+  const { celebrate, inline, celebrating } = useCelebrations()
   return (
     <>
+      <p data-testid="on">{String(celebrating)}</p>
       <button type="button" onClick={() => celebrate(before, after)}>
         go
       </button>
@@ -100,7 +105,9 @@ describe('CelebrationProvider', () => {
     const dialog = screen.getByRole('dialog', { name: 'Novo peixe! Peixe-palhaço' })
     expect(dialog).toHaveTextContent('Sequência de 3 dias')
     expect(stored()).toEqual(['guppy', 'betta', 'goldfish', 'neon', 'clownfish'])
-    await userEvent.click(screen.getByRole('button', { name: 'Escolher agora' }))
+    expect(screen.getByTestId('on')).toHaveTextContent('true')
+    await userEvent.click(await screen.findByRole('button', { name: 'Escolher agora' }, { timeout: 4000 }))
+    expect(screen.getByTestId('on')).toHaveTextContent('false')
     expect(updateProfile).toHaveBeenCalledWith('u1', { fish_variant: 'clownfish' })
     // the screen fades out (C5), so it leaves the tree a moment later
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -124,7 +131,7 @@ describe('CelebrationProvider', () => {
     renderTrigger(before, [...before, row('e1', 'u1', 1200, today)])
     await userEvent.click(screen.getByRole('button', { name: 'go' }))
     const dialog = screen.getByRole('dialog', { name: 'Novo peixe! Peixe-palhaço' })
-    expect(within(dialog).getByRole('img', { name: 'Você está na frente' })).toBeInTheDocument()
+    expect(within(dialog).getByText('Você está na frente')).toBeInTheDocument()
     expect(screen.queryByText('Você assumiu a liderança 🏆')).toBeNull()
   })
 

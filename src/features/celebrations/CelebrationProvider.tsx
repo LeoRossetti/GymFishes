@@ -2,7 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AnimatePresence } from 'motion/react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Entry } from '@/features/entries/cache'
-import { ALL_FISH_AVAILABLE, type FishId } from '@/features/fish/catalog'
+import { ALL_FISH_AVAILABLE, fishOf, type FishId } from '@/features/fish/catalog'
+import { colourOf } from '@/features/fish/colours'
 import { useGroupData } from '@/features/group/useGroupData'
 import { updateProfile } from '@/features/profile/mutations'
 import { dayKey } from '@/lib/dates'
@@ -14,13 +15,15 @@ import { celebrationText, celebrationsFor, present, type FullScreenCelebration }
 import { loadSeenUnlocks, saveSeenUnlocks } from './seenUnlocks'
 
 type Celebrations = {
-  /** Call with the entries mirror before and after one of *your* inserts (spec §7). */
-  celebrate: (before: readonly Entry[], after: readonly Entry[]) => void
+  /** Call with the entries mirror before and after one of *your* inserts (spec §7). True if it takes the whole screen. */
+  celebrate: (before: readonly Entry[], after: readonly Entry[]) => boolean
   /** The round-litre caption while it is showing — Hoje puts it on the gap line. */
   inline: string | null
+  /** The full screen is up: the shell clears the water for it. */
+  celebrating: boolean
 }
 
-const CelebrationContext = createContext<Celebrations>({ celebrate: () => {}, inline: null })
+const CelebrationContext = createContext<Celebrations>({ celebrate: () => false, inline: null, celebrating: false })
 
 export function useCelebrations(): Celebrations {
   return useContext(CelebrationContext)
@@ -47,7 +50,7 @@ export function CelebrationProvider({ children }: { children: ReactNode }) {
 
   const celebrate = useCallback(
     (before: readonly Entry[], after: readonly Entry[]) => {
-      if (!userId) return
+      if (!userId) return false
       const today = dayKey(new Date())
       const ids = members.map((m) => m.id)
       const b = dayStateOf(before, ids, userId, today)
@@ -67,6 +70,7 @@ export function CelebrationProvider({ children }: { children: ReactNode }) {
         window.clearTimeout(inlineTimer.current)
         inlineTimer.current = window.setTimeout(() => setInline(null), INLINE_MS)
       }
+      return shown.fullScreen !== null
     },
     [userId, members, toast],
   )
@@ -85,13 +89,16 @@ export function CelebrationProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  const value = useMemo(() => ({ celebrate, inline }), [celebrate, inline])
+  const celebrating = full !== null
+  const value = useMemo(() => ({ celebrate, inline, celebrating }), [celebrate, inline, celebrating])
+  const mine = members.find((m) => m.id === userId)
+  const me = mine && { key: mine.id, fish: fishOf(mine.fish_variant), colour: colourOf(mine.fish_variant) }
   return (
     <CelebrationContext.Provider value={value}>
       {children}
       <AnimatePresence>
         {full ? (
-          <CelebrationScreen key="celebration" celebration={full.celebration} lead={full.lead} onClose={close} onChoose={choose} />
+          <CelebrationScreen key="celebration" celebration={full.celebration} me={me} lead={full.lead} onClose={close} onChoose={choose} />
         ) : null}
       </AnimatePresence>
     </CelebrationContext.Provider>

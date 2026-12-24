@@ -17,7 +17,7 @@ import { AppShell } from '@/app/AppShell'
 import { AuthFrame } from '@/app/AuthFrame'
 import { Guard } from '@/app/Guard'
 import { RedirectIfAuthed } from '@/app/RedirectIfAuthed'
-import { TAB_ROUTES } from '@/app/routes'
+import { SHELL_ROUTES } from '@/app/routes'
 import { Login } from '@/screens/auth/Login'
 import { SignUp } from '@/screens/auth/SignUp'
 import { Onboarding } from '@/screens/onboarding/Onboarding'
@@ -96,7 +96,7 @@ createRoot(document.getElementById('root')!).render(
                 </Guard>
               }
             >
-              {TAB_ROUTES.map((route) => (
+              {SHELL_ROUTES.map((route) => (
                 <Route key={route.path} path={route.path} element={route.element} />
               ))}
             </Route>

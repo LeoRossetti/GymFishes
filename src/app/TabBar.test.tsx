@@ -48,6 +48,11 @@ describe('TabBar', () => {
     expect(screen.getByRole('link', { name: 'Hoje' })).not.toHaveAttribute('aria-current')
   })
 
+  it('keeps Aquário lit on the settings that live under it', () => {
+    renderAt('/aquario/ajustes')
+    expect(screen.getByRole('link', { name: 'Aquário' })).toHaveAttribute('aria-current', 'page')
+  })
+
   it('is not fixed to the window: the frame places it', () => {
     renderAt('/hoje')
     expect(screen.getByRole('navigation', { name: 'Abas' })).not.toHaveClass('fixed')

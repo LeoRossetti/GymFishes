@@ -1,23 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
-import { ScreenHeader } from '@/ui/ScreenHeader'
+import { render } from '@testing-library/react'
+import { HeaderLights } from './HeaderLights'
 import { pinToday } from './natal.fixture'
 
 afterEach(() => void vi.useRealTimers())
 
-describe('the lights over a tab title', () => {
-  it('hang in the header in December, out of the way of touch and of screen readers', () => {
+describe('the lights along the top edge', () => {
+  it('hang in a strip of their own in December, out of the way of touch and of screen readers', () => {
     pinToday('natal')
-    render(<ScreenHeader title="Ranking" />)
-    const box = screen.getByRole('banner').querySelector('[data-natal="luzes"]')?.parentElement
-    expect(box).toHaveClass('absolute', 'pointer-events-none')
-    expect(box).toHaveAttribute('aria-hidden', 'true')
-    expect(screen.getByRole('heading', { level: 1, name: 'Ranking' })).toBeInTheDocument()
+    const { container } = render(<HeaderLights />)
+    const strip = container.firstElementChild
+    expect(strip).toHaveClass('shrink-0', 'pointer-events-none')
+    expect(strip).toHaveAttribute('aria-hidden', 'true')
+    expect(strip?.querySelector('[data-natal="luzes"]')).not.toBeNull()
   })
 
-  it('are gone in January', () => {
+  it('leave no gap in January', () => {
     pinToday('janeiro')
-    render(<ScreenHeader title="Ranking" />)
-    expect(screen.getByRole('banner').querySelector('[data-natal]')).toBeNull()
+    expect(render(<HeaderLights />).container).toBeEmptyDOMElement()
   })
 })

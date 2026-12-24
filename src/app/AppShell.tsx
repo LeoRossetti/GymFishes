@@ -1,62 +1,98 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { AnimatePresence } from 'motion/react'
 import { useSession } from '@/features/auth/AuthProvider'
-import { CelebrationProvider } from '@/features/celebrations/CelebrationProvider'
+import { CelebrationProvider, useCelebrations } from '@/features/celebrations/CelebrationProvider'
 import type { Entry } from '@/features/entries/cache'
 import { useRealtimeEntries } from '@/features/entries/realtime'
 import { useOutboxFlush } from '@/features/entries/flush'
+import { HeaderLights } from '@/features/natal/HeaderLights'
 import { useAppUpdate } from '@/features/pwa/registerSW'
 import { UpdatePrompt } from '@/features/pwa/UpdatePrompt'
 import { useBootstrap } from '@/features/profile/useBootstrap'
 import { World } from '@/features/world/World'
 import { RegisterSheet } from '@/screens/registrar/RegisterSheet'
+import type { Drafts } from '@/screens/registrar/useDraft'
 import { ToastProvider } from '@/ui/Toast'
+import { wayBack } from '@/ui/wayBack'
 import { ErrorBoundary } from './ErrorBoundary'
 import { TabBar } from './TabBar'
 
-export type ShellContext = { openRegister: (entry?: Entry) => void }
+export type ShellContext = {
+  openRegister: (entry?: Entry) => void
+  /** The add sheet is over the screen, or still on its way out. */
+  covered?: boolean
+}
+
+export function AppShell() {
+  return (
+    <ToastProvider>
+      <CelebrationProvider>
+        <Shell />
+      </CelebrationProvider>
+    </ToastProvider>
+  )
+}
 
 /**
- * The frame (spec M7 §4): a flex column filling `#root`. The screen scrolls inside `<main>`;
- * the update bar and the tab bar are ordinary siblings below it, so nothing is fixed to the
- * window and iOS standalone has no document to rubber-band. Sheets and celebrations stay
- * fixed overlays on top.
+ * The frame (spec M7 §4): a flex column filling `#root`. The water lies behind every tab and never
+ * unmounts; the screen fills `<main>` above it, and the update bar and the tab bar are ordinary
+ * siblings below, so nothing is fixed to the window and iOS standalone has no document to
+ * rubber-band.
  */
-export function AppShell() {
+function Shell() {
   const [sheet, setSheet] = useState<{ entry?: Entry; id: number } | null>(null)
-  const counter = useRef(0)
+  const [covered, setCovered] = useState(false)
+  const opened = useRef(0)
+  const drafts = useRef<Drafts>(new Map()).current
+  const goBack = useRef<(() => void) | null>(null)
+  const { celebrating } = useCelebrations()
   const location = useLocation()
   const { session } = useSession()
   const bootstrap = useBootstrap(session?.user.id)
   useRealtimeEntries(bootstrap.data?.groupId)
   useOutboxFlush()
   const update = useAppUpdate()
+
+  // What the sheet and a celebration cover is inert, and an inert thing loses the focus and takes none.
+  const over = sheet !== null || celebrating
+  useEffect(() => {
+    if (over) return
+    goBack.current?.()
+    goBack.current = null
+  }, [over])
+
+  function openRegister(entry?: Entry) {
+    goBack.current = wayBack(document.activeElement)
+    setSheet({ entry, id: ++opened.current })
+    setCovered(true)
+  }
+
   return (
-    <ToastProvider>
-      <CelebrationProvider>
-        {/* The water lies behind every tab and never unmounts; it runs up under the status bar. */}
-        <div className="relative isolate flex min-h-0 flex-1 flex-col">
-          <div className="absolute inset-x-0 -top-[env(safe-area-inset-top)] bottom-0 -z-10">
-            <World />
-          </div>
-          {/* Keyed by route: a tab opens at the top (M9). The remount also resets the error boundary.
-              pb-8: the plus rises 18px over the region, so the last card ends 14px clear of it. */}
-          <main key={location.pathname} className="scroll-region pb-8">
+    <div className="relative isolate flex min-h-0 flex-1 flex-col">
+      {/* It runs up under the status bar. */}
+      <div className="absolute inset-x-0 -top-[env(safe-area-inset-top)] bottom-0 -z-10">
+        <World />
+        {/* The surface is the lightest water, and the placar stands on it: this keeps every name's colour readable. */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[calc(env(safe-area-inset-top)+200px)] bg-linear-to-b from-bg/55 from-45% to-transparent" />
+      </div>
+      <HeaderLights />
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div inert={over} className={`flex min-h-0 flex-1 flex-col transition-opacity duration-200 ease-out ${celebrating ? 'opacity-0' : ''}`}>
+          {/* Keyed by route: a tab opens at the top (M9). The remount also resets the error boundary. */}
+          <main key={location.pathname} tabIndex={-1} className={`scroll-region flex flex-col outline-none transition-opacity duration-200 ease-out ${over ? 'opacity-0' : ''}`}>
             <ErrorBoundary>
-              <Outlet
-                context={{ openRegister: (entry?: Entry) => setSheet({ entry, id: ++counter.current }) } satisfies ShellContext}
-              />
+              <Outlet context={{ openRegister, covered } satisfies ShellContext} />
             </ErrorBoundary>
           </main>
           {/* A waiting build applies itself on the next cold open anyway, so the login screen needs no bar. */}
           <UpdatePrompt {...update} />
-          <AnimatePresence>
-            {sheet ? <RegisterSheet key={sheet.id} entry={sheet.entry} onClose={() => setSheet(null)} /> : null}
-          </AnimatePresence>
-          <TabBar onRegister={() => setSheet({ id: ++counter.current })} />
+          <TabBar onRegister={() => openRegister()} />
         </div>
-      </CelebrationProvider>
-    </ToastProvider>
+        <AnimatePresence onExitComplete={() => setCovered(false)}>
+          {sheet ? <RegisterSheet key={sheet.id} entry={sheet.entry} drafts={drafts} onClose={() => setSheet(null)} /> : null}
+        </AnimatePresence>
+      </div>
+    </div>
   )
 }

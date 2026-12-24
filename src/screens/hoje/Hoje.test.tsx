@@ -1,8 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { Outlet, Route, Routes } from 'react-router'
+import type { Entry } from '@/features/entries/cache'
+import { clearShot, currentShot } from '@/features/world/shot'
 import { renderWithProviders } from '@/test/utils'
-import { dayKey } from '@/lib/dates'
 import { Hoje } from './Hoje'
 
 vi.mock('@/features/auth/AuthProvider', () => ({
@@ -15,7 +17,7 @@ vi.mock('@/features/group/queries', () => ({
   useMembers: () => ({
     data: [
       { id: 'u1', display_name: 'Leo', fish_variant: 'guppy', accent: 'blue', joined_at: '1' },
-      { id: 'u2', display_name: 'Ana', fish_variant: 'betta', accent: 'pink', joined_at: '2' },
+      { id: 'u2', display_name: 'Ana', fish_variant: 'clownfish', accent: 'pink', joined_at: '2' },
     ],
   }),
 }))
@@ -25,23 +27,28 @@ vi.mock('@/features/entries/mutations', () => ({
 vi.mock('@/features/entries/outboxStore', () => ({
   useOutboxStatus: () => ({ pending: new Set(), failed: new Set(), queued: new Set() }),
 }))
-
-const hoje = new Date().toISOString()
-const hojeDia = dayKey(new Date())
+const sync = vi.hoisted(() => ({ offline: false, stale: false }))
+const mirror = vi.hoisted(() => ({ entries: [] as unknown[] }))
 vi.mock('@/features/entries/queries', () => ({
-  useEntries: () => ({
-    data: [
-      { id: 'e1', profile_id: 'u1', group_id: 'g1', total_ml: 1800, composition: [], note: null, photo_path: null, thumb_path: null, drank_at: hoje, drank_on: hojeDia, created_at: hoje, updated_at: hoje, deleted_at: null },
-      { id: 'e2', profile_id: 'u2', group_id: 'g1', total_ml: 2300, composition: [], note: null, photo_path: null, thumb_path: null, drank_at: hoje, drank_on: hojeDia, created_at: hoje, updated_at: hoje, deleted_at: null },
-    ],
-  }),
-  useSyncStatus: () => ({ offline: false, stale: false }),
+  useEntries: () => ({ data: mirror.entries }),
+  useSyncStatus: () => sync,
 }))
+const party = vi.hoisted(() => ({ inline: null as string | null }))
+vi.mock('@/features/celebrations/CelebrationProvider', () => ({ useCelebrations: () => ({ inline: party.inline, celebrate: vi.fn() }) }))
 
-function renderHoje() {
+/** 24 December, 18:00 in São Paulo. */
+const NOW = new Date('2026-12-24T21:00:00Z')
+const row = (id: string, profile_id: string, total_ml: number, hhmmZ: string, day = '2026-12-24'): Entry => ({
+  id, profile_id, group_id: 'g1', total_ml, composition: [{ kind: 'loose', amount_ml: total_ml }], note: null, photo_path: null, thumb_path: null,
+  drank_at: `${day}T${hhmmZ}:00Z`, drank_on: day, created_at: '', updated_at: '', deleted_at: null,
+})
+const openRegister = vi.fn()
+
+function renderHoje(entries: Entry[] = [row('e2', 'u2', 2300, '18:10'), row('e1', 'u1', 1800, '14:00')]) {
+  mirror.entries = entries
   return renderWithProviders(
     <Routes>
-      <Route element={<Outlet context={{ openRegister: vi.fn() }} />}>
+      <Route element={<Outlet context={{ openRegister }} />}>
         <Route path="/" element={<Hoje />} />
       </Route>
     </Routes>,
@@ -49,40 +56,96 @@ function renderHoje() {
 }
 
 describe('Hoje', () => {
-  it('shows both tubes with totals and labels', () => {
-    renderHoje()
-    // each total shows twice: once on the tube, once on today's register row
-    expect(screen.getAllByText('1,8 L')).toHaveLength(2)
-    expect(screen.getAllByText('2,3 L')).toHaveLength(2)
-    expect(screen.getByText('Você')).toBeInTheDocument()
-    expect(screen.getByText('Ana')).toBeInTheDocument()
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW })
+    clearShot()
+    openRegister.mockClear()
+    sync.offline = false
+    party.inline = null
   })
-  it('shows the gap line', () => {
+  afterEach(() => void vi.useRealTimers())
+
+  it('opens on the placar: how much each one drank and who is ahead', () => {
     renderHoje()
+    expect(screen.getByRole('group', { name: 'Você: 1,8 L' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Ana: 2,3 L' })).toBeInTheDocument()
     expect(screen.getByText('Ana está 500 ml na frente')).toBeInTheDocument()
   })
-  it('shows the registers header with the count', () => {
-    renderHoje()
-    expect(screen.getByText('Registros de hoje · 2')).toBeInTheDocument()
+
+  it('invites you to drink while nobody has', () => {
+    renderHoje([])
+    expect(screen.getByRole('group', { name: 'Você: 0 ml' })).toBeInTheDocument()
+    expect(screen.getByText('Beba água e seu peixe mergulha')).toBeInTheDocument()
+    expect(screen.getByText('Nenhum registro hoje')).toBeInTheDocument()
   })
-  it('shows a partner row with their name', () => {
+
+  it('gives the sentence to the round litre you have just reached', () => {
+    party.inline = '2 L hoje'
     renderHoje()
-    expect(screen.getByText(/Ana ·/)).toBeInTheDocument()
+    expect(screen.getByText('2 L hoje')).toBeInTheDocument()
+    expect(screen.queryByText('Ana está 500 ml na frente')).toBeNull()
   })
-  it('draws each member fish once, on their tube', () => {
+
+  it('swims both fish at their depth in the water of your own', () => {
     renderHoje()
-    expect(document.querySelectorAll('svg[data-fish="guppy"]')).toHaveLength(1)
-    expect(document.querySelectorAll('svg[data-fish="betta"]')).toHaveLength(1)
-    expect(screen.queryByText('🐟')).toBeNull()
+    const shot = currentShot()
+    expect(shot?.biome).toBe('rio')
+    expect(shot?.cast.map(({ key, fish, ml }) => [key, fish, ml])).toEqual([['u1', 'guppy', 1800], ['u2', 'clownfish', 2300]])
+    expect(shot?.ticks).toEqual([1000, 2000])
   })
-  it('heads the screen with the title and the date, and no shortcut to Perfil', () => {
+
+  it('keeps 2 L at the floor until somebody drinks more', () => {
+    const { unmount } = renderHoje([row('e1', 'u1', 500, '14:00')])
+    expect(currentShot()?.floorMl).toBe(2000)
+    unmount()
+    renderHoje()
+    expect(currentShot()?.floorMl).toBe(2300)
+  })
+
+  it('is headed by the day, and by nothing else', () => {
     renderHoje()
     expect(screen.getByRole('heading', { level: 1, name: 'Hoje' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /perfil/i })).toBeNull()
+    expect(screen.getByText('quinta, 24 de dezembro')).toBeInTheDocument()
   })
-  it('shows the streak chip once you registered today', () => {
-    renderHoje()
-    expect(screen.getByText('1 dia')).toBeInTheDocument()
+
+  it('counts your streak, dimmed while today still owes a register', () => {
+    const { unmount } = renderHoje()
     expect(screen.getByText('1 dia')).toHaveTextContent('Sequência de 1 dia')
+    expect(screen.getByText('1 dia')).not.toHaveClass('opacity-70')
+    unmount()
+    renderHoje([row('e0', 'u1', 500, '14:00', '2026-12-23')])
+    expect(screen.getByText('1 dia')).toHaveClass('opacity-70')
+  })
+
+  it('says it is offline under the sentence', () => {
+    sync.offline = true
+    renderHoje()
+    expect(screen.getByRole('status')).toHaveTextContent('Sem conexão')
+  })
+
+  it('sums up the shore in the last register, and lays the whole day under it', async () => {
+    renderHoje()
+    const last = screen.getByRole('button', { name: /Ana bebeu 2,3 L às 15:10/ })
+    expect(last).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('region', { name: 'Ana' })).toBeInTheDocument()
+    await userEvent.click(screen.getByText('11:00'))
+    await userEvent.click(screen.getByRole('button', { name: 'Editar' }))
+    expect(openRegister).toHaveBeenCalledWith(expect.objectContaining({ id: 'e1' }))
+  })
+
+  it('a tap on the last register brings the day up, and another puts it away', async () => {
+    const into = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {})
+    const to = vi.fn()
+    HTMLElement.prototype.scrollTo = to
+    renderHoje()
+    const last = screen.getByRole('button', { name: /Ana bebeu/ })
+    await userEvent.click(last)
+    expect(into).toHaveBeenCalledTimes(1)
+    const scroller = last.closest('[data-ashore]')!.parentElement!
+    scroller.scrollTop = 200
+    scroller.dispatchEvent(new Event('scroll'))
+    await vi.waitFor(() => expect(last).toHaveAttribute('aria-expanded', 'true'))
+    await userEvent.click(last)
+    expect(to).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }))
   })
 })

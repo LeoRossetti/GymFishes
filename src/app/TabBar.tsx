@@ -11,21 +11,21 @@ import { Plus } from '@/ui/icons'
  */
 const EDGE = 'max(8px, calc(env(safe-area-inset-bottom, 0px) - 8px))'
 
-/** A 26px icon 8px under the border, its name 3px below it: a 50px row, then EDGE. */
+/** A 26px icon 9px under the bar's edge, its name 3px below it: a 52px row, then EDGE. */
 function Tab({ route }: { route: TabRoute }) {
   return (
     <NavLink
       to={route.path}
       style={{ paddingBottom: EDGE }}
       className={({ isActive }) =>
-        `group flex flex-1 flex-col items-center pt-2 ${isActive ? 'text-water' : 'text-ink-2'}`
+        `group flex flex-1 flex-col items-center pt-[9px] ${isActive ? 'text-water' : 'text-ink-2'}`
       }
     >
       {({ isActive }) => (
         // The press shrinks the icon and name together on the first frame and lets go in 100ms.
         <span className="flex flex-col items-center gap-[3px] transition-transform duration-100 ease-out group-active:scale-[0.92] group-active:duration-0">
           {route.icon({ active: isActive })}
-          <span className="text-[11px] leading-[13px] font-bold">{route.label}</span>
+          <span className="text-[12px] leading-[14px] font-bold">{route.label}</span>
         </span>
       )}
     </NavLink>
@@ -33,9 +33,9 @@ function Tab({ route }: { route: TabRoute }) {
 }
 
 /**
- * Four named tabs around the raised plus (spec M7 §5): 76px on an iPhone, 58px without a home
+ * Four named tabs around the raised plus (spec M7 §5): 78px on an iPhone, 60px without a home
  * indicator. A normal flex row: the shell frame places it under the scroll region, so it is never
- * `position: fixed`. `relative z-10` lifts the bar over the scroll region: the plus rises 18px
+ * `position: fixed`. `relative z-10` lifts the bar over the scroll region: the plus rises 20px
  * into it, and without its own layer the screen scrolling behind covers that part (all of it in
  * WebKit, positioned pieces in Chromium).
  */
@@ -51,16 +51,16 @@ export function TabBar({ onRegister }: { onRegister: () => void }) {
         <Tab key={route.path} route={route} />
       ))}
       <div className="flex flex-1 justify-center">
-        {/* A 52px face over a 3px edge, risen 18px: the face ends level with the icons' feet.
-            Pressed, the face sinks onto the edge: it drops 3px and the edge goes, so its bottom stays put. */}
+        {/* A 56px face over a 4px edge, risen 20px: the face ends level with the icons' feet.
+            Pressed, the face sinks onto the edge: it drops 4px and the edge goes, so its bottom stays put. */}
         <button
           type="button"
           aria-label={STRINGS.nav.registrarAgua}
           onClick={onRegister}
-          className="relative -mt-[18px] flex h-[55px] w-[52px] items-center justify-center rounded-full border-b-[3px]
-                     border-water-edge bg-water text-ink-on-water active:h-[52px] active:translate-y-[3px] active:border-b-0"
+          className="relative -mt-5 flex h-[60px] w-14 items-center justify-center rounded-full border-b-4
+                     border-water-edge bg-water text-ink-on-water active:h-14 active:translate-y-1 active:border-b-0"
         >
-          <Plus size={26} strokeWidth={2.6} />
+          <Plus size={28} strokeWidth={2.6} />
           <PlusSnow />
         </button>
       </div>

@@ -4,7 +4,9 @@ import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@/test/utils'
 import { ToastProvider } from '@/ui/Toast'
 import { RegisterSheet } from './RegisterSheet'
+import type { Draft } from './draft'
 import type { Entry } from '@/features/entries/cache'
+import { clearShot, currentShot, onFeed } from '@/features/world/shot'
 
 const insertMutate = vi.fn()
 const updateMutate = vi.fn()
@@ -38,15 +40,32 @@ vi.mock('@/features/bottles/mutations', () => ({
 vi.mock('@/features/entries/mutations', () => ({
   useEntryOps: () => ({ insert: insertMutate, update: updateMutate, remove: vi.fn(), retry: vi.fn() }),
 }))
-vi.mock('@/features/group/queries', () => ({ useMembers: () => ({ data: [] }) }))
+vi.mock('@/features/group/queries', () => ({
+  useMembers: () => ({
+    data: [
+      { id: 'u1', display_name: 'Leo', fish_variant: 'tambaqui', accent: 'blue', joined_at: '1' },
+      { id: 'u2', display_name: 'Ana', fish_variant: 'betta', accent: 'pink', joined_at: '2' },
+    ],
+  }),
+}))
 vi.mock('@/features/entries/queries', () => ({ useEntries: () => ({ data: [] }) }))
 const celebrate = vi.fn()
 vi.mock('@/features/celebrations/CelebrationProvider', () => ({
   useCelebrations: () => ({ celebrate: (...args: unknown[]) => celebrate(...args), inline: null }),
 }))
 
+let drafts: Map<string, Draft>
+const sheet = (entry?: Entry) => <RegisterSheet entry={entry} drafts={drafts} onClose={onClose} />
+const total = () => screen.getByTestId('total').textContent
+const typeDigits = async (...keys: string[]) => {
+  await userEvent.click(screen.getByRole('button', { name: 'Teclado' }))
+  for (const key of keys) await userEvent.click(screen.getByRole('button', { name: key }))
+}
+
 describe('RegisterSheet', () => {
   beforeEach(() => {
+    drafts = new Map()
+    clearShot()
     insertMutate.mockReset()
     updateMutate.mockReset()
     onClose.mockReset()
@@ -55,12 +74,12 @@ describe('RegisterSheet', () => {
   })
 
   it('disables the CTA at zero', () => {
-    renderWithProviders(<RegisterSheet entry={undefined} onClose={onClose} />)
+    renderWithProviders(sheet())
     expect(screen.getByRole('button', { name: 'Registrar' })).toBeDisabled()
   })
 
   it('the dialog contains its own accessible dismiss; tapping it closes the sheet', async () => {
-    renderWithProviders(<RegisterSheet entry={undefined} onClose={onClose} />)
+    renderWithProviders(sheet())
     const dialog = screen.getByRole('dialog')
     expect(dialog).toHaveAttribute('aria-modal', 'true')
     const closeButton = within(dialog).getByRole('button', { name: 'Fechar' })
@@ -68,50 +87,59 @@ describe('RegisterSheet', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
-  it('tapping the backdrop closes the sheet', async () => {
-    renderWithProviders(<RegisterSheet entry={undefined} onClose={onClose} />)
-    const dialog = screen.getByRole('dialog')
-    // aria-hidden strips the backdrop's accessible name, so it is simply the one button outside the dialog
-    const backdrop = screen.getAllByRole('button', { hidden: true }).find((b) => !dialog.contains(b))
-    expect(backdrop).toBeDefined()
-    await userEvent.click(backdrop!)
+  it('tapping the water closes the sheet', async () => {
+    renderWithProviders(sheet())
+    await userEvent.click(screen.getByTestId('agua'))
     expect(onClose).toHaveBeenCalled()
   })
 
-  it('tapping a bottle raises the running total; tapping again increments', async () => {
-    renderWithProviders(<RegisterSheet entry={undefined} onClose={onClose} />)
-    const chip = screen.getByRole('button', { name: /Garrafa azul/ })
-    await userEvent.click(chip)
-    // '1,5 L' appears on the chip, in the running total and in the confirm label's unit span
-    expect(await screen.findAllByText('1,5 L')).toHaveLength(3)
-    await userEvent.click(chip)
-    expect(await screen.findAllByText('3 L')).toHaveLength(2)
-    expect(screen.getByText('×2')).toBeInTheDocument()
+  it('tapping a bottle raises the total; its own − and + change how many', async () => {
+    renderWithProviders(sheet())
+    await userEvent.click(screen.getByRole('button', { name: /^Garrafa azul/ }))
+    expect(total()).toBe('1,5 L')
+    await userEvent.click(screen.getByRole('button', { name: 'Garrafa azul: mais um' }))
+    expect(total()).toBe('3 L')
+    expect(screen.getByText('2 × Garrafa azul')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Garrafa azul: menos um' }))
+    expect(total()).toBe('1,5 L')
+    await userEvent.click(screen.getByRole('button', { name: 'Garrafa azul: menos um' }))
+    expect(total()).toBe('0 ml')
+    expect(screen.queryByRole('button', { name: 'Garrafa azul: menos um' })).toBeNull()
   })
 
-  it('pills add and the keypad edits the loose amount', async () => {
-    renderWithProviders(<RegisterSheet entry={undefined} onClose={onClose} />)
+  it('the quick amounts add up, and the keypad types after them', async () => {
+    renderWithProviders(sheet())
     await userEvent.click(screen.getByRole('button', { name: '+250' }))
     await userEvent.click(screen.getByRole('button', { name: '+250' }))
-    // '500 ml' shows as the running total and in the confirm label's unit span
-    expect(await screen.findAllByText('500 ml')).toHaveLength(2)
+    expect(total()).toBe('500 ml')
+    await typeDigits('0')
+    expect(total()).toBe('5 L')
+  })
+
+  it('a tap on the total opens the keypad, and the same button goes back to the bottles', async () => {
+    renderWithProviders(sheet())
+    await userEvent.click(screen.getByTestId('total'))
+    expect(screen.getByRole('button', { name: '7' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '+250' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Garrafas' }))
+    expect(screen.getByRole('button', { name: '+250' })).toBeInTheDocument()
   })
 
   it('Limpar appears once there is an amount and takes it all away', async () => {
-    renderWithProviders(<RegisterSheet entry={undefined} onClose={onClose} />)
+    renderWithProviders(sheet())
     expect(screen.queryByRole('button', { name: 'Limpar' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Garrafa azul/ }))
     await userEvent.click(screen.getByRole('button', { name: '+250' }))
     await userEvent.click(screen.getByRole('button', { name: 'Limpar' }))
-    expect(screen.getByText('0 ml')).toBeInTheDocument()
-    expect(screen.queryByText('×1')).not.toBeInTheDocument()
+    expect(total()).toBe('0 ml')
+    expect(screen.queryByRole('button', { name: 'Garrafa azul: menos um' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Registrar' })).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Limpar' })).not.toBeInTheDocument()
     expect(onClose).not.toHaveBeenCalled()
   })
 
   it('⌫ takes back a bottle tapped by mistake', async () => {
-    renderWithProviders(<RegisterSheet entry={undefined} onClose={onClose} />)
+    renderWithProviders(sheet())
     await userEvent.click(screen.getByRole('button', { name: '+250' }))
     await userEvent.click(screen.getByRole('button', { name: /Garrafa azul/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Apagar' }))
@@ -119,7 +147,7 @@ describe('RegisterSheet', () => {
   })
 
   it('submits an insert with the composition and closes optimistically', async () => {
-    renderWithProviders(<RegisterSheet entry={undefined} onClose={onClose} />)
+    renderWithProviders(sheet())
     await userEvent.click(screen.getByRole('button', { name: /Garrafa azul/ }))
     await userEvent.click(screen.getByRole('button', { name: /Registrar 1,5 L/ }))
     expect(insertMutate).toHaveBeenCalledTimes(1)
@@ -132,7 +160,7 @@ describe('RegisterSheet', () => {
   })
 
   it('a fast double-tap on the CTA only inserts once', async () => {
-    renderWithProviders(<RegisterSheet entry={undefined} onClose={onClose} />)
+    renderWithProviders(sheet())
     await userEvent.click(screen.getByRole('button', { name: /Garrafa azul/ }))
     const cta = screen.getByRole('button', { name: /Registrar 1,5 L/ })
     fireEvent.click(cta)
@@ -140,35 +168,44 @@ describe('RegisterSheet', () => {
     expect(insertMutate).toHaveBeenCalledTimes(1)
   })
 
-  it('opening the nota focuses the field and scrolls it above the confirm bar', async () => {
-    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView')
-    renderWithProviders(<RegisterSheet entry={undefined} onClose={onClose} />)
-    await userEvent.click(screen.getByRole('button', { name: /nota/ }))
-    expect(screen.getByRole('textbox')).toHaveFocus()
-    expect(scroll).toHaveBeenCalledTimes(1)
-    scroll.mockRestore()
+  it('opening the note focuses the field, and the same button puts it away', async () => {
+    renderWithProviders(sheet())
+    await userEvent.click(screen.getByRole('button', { name: 'Nota' }))
+    expect(screen.getByRole('textbox', { name: 'Nota' })).toHaveFocus()
+    await userEvent.click(screen.getByRole('button', { name: 'Nota' }))
+    expect(screen.queryByRole('textbox')).toBeNull()
+  })
+
+  it('the clock dates the register, and says so once it is not now', async () => {
+    renderWithProviders(sheet())
+    fireEvent.change(screen.getByLabelText('Hora do registro'), { target: { value: '2026-09-01T08:30' } })
+    expect(screen.getByText('terça, 1 de setembro, 08:30')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '+250' }))
+    await userEvent.click(screen.getByRole('button', { name: /Registrar/ }))
+    expect(insertMutate.mock.calls[0]?.[0].drankAt.toISOString()).toBe('2026-09-01T11:30:00.000Z')
   })
 
   it('includes a typed nota on submit', async () => {
-    renderWithProviders(<RegisterSheet entry={undefined} onClose={onClose} />)
-    await userEvent.click(screen.getByRole('button', { name: /nota/ }))
+    renderWithProviders(sheet())
+    await userEvent.click(screen.getByRole('button', { name: 'Nota' }))
     await userEvent.type(screen.getByRole('textbox'), 'pós treino')
+    await userEvent.click(screen.getByRole('button', { name: 'Nota' }))
     await userEvent.click(screen.getByRole('button', { name: '+100' }))
     await userEvent.click(screen.getByRole('button', { name: /Registrar/ }))
     expect(insertMutate.mock.calls[0]?.[0].note).toBe('pós treino')
   })
 
   it('shows a live character counter under the nota field', async () => {
-    renderWithProviders(<RegisterSheet entry={undefined} onClose={onClose} />)
-    await userEvent.click(screen.getByRole('button', { name: /nota/ }))
+    renderWithProviders(sheet())
+    await userEvent.click(screen.getByRole('button', { name: 'Nota' }))
     expect(screen.getByText('0/140')).toBeInTheDocument()
     await userEvent.type(screen.getByRole('textbox'), 'pós treino')
     expect(screen.getByText('10/140')).toBeInTheDocument()
   })
 
   it('shows the cap line and disables the CTA once the total exceeds the maximum', async () => {
-    renderWithProviders(<RegisterSheet entry={undefined} onClose={onClose} />)
-    const chip = screen.getByRole('button', { name: /Garrafa azul/ })
+    renderWithProviders(sheet())
+    const chip = screen.getByRole('button', { name: /^Garrafa azul/ })
     for (let i = 0; i < 14; i++) {
       fireEvent.click(chip)
     }
@@ -195,8 +232,8 @@ describe('RegisterSheet', () => {
       updated_at: '2026-09-01T11:00:00+00:00',
       deleted_at: null,
     } as Entry
-    renderWithProviders(<RegisterSheet entry={entry} onClose={onClose} />)
-    expect(screen.getByText('1,8 L')).toBeInTheDocument()
+    renderWithProviders(sheet(entry))
+    expect(total()).toBe('1,8 L')
     await userEvent.click(screen.getByRole('button', { name: /Salvar alterações/ }))
     expect(updateMutate).toHaveBeenCalledTimes(1)
     const [target, patch] = updateMutate.mock.calls[0]!
@@ -223,7 +260,7 @@ describe('RegisterSheet', () => {
       updated_at: '2026-09-01T11:00:00+00:00',
       deleted_at: null,
     } as Entry
-    renderWithProviders(<RegisterSheet entry={entry} onClose={onClose} />)
+    renderWithProviders(sheet(entry))
     await userEvent.click(screen.getByRole('button', { name: 'Remover foto' }))
     await userEvent.click(screen.getByRole('button', { name: /Salvar alterações/ }))
     expect(updateMutate).toHaveBeenCalledTimes(1)
@@ -249,7 +286,7 @@ describe('RegisterSheet', () => {
       deleted_at: null,
     } as Entry
     insertMutate.mockReturnValue(inserted)
-    renderWithProviders(<RegisterSheet entry={undefined} onClose={onClose} />)
+    renderWithProviders(sheet())
     await userEvent.click(screen.getByRole('button', { name: /Garrafa azul/ }))
     await userEvent.click(screen.getByRole('button', { name: /Registrar 1,5 L/ }))
     expect(celebrate).toHaveBeenCalledWith([], [inserted])
@@ -259,10 +296,10 @@ describe('RegisterSheet', () => {
     createBottleMock.mockRejectedValueOnce(new Error('boom'))
     renderWithProviders(
       <ToastProvider>
-        <RegisterSheet entry={undefined} onClose={onClose} />
+        {sheet()}
       </ToastProvider>,
     )
-    await userEvent.click(screen.getByRole('button', { name: '+ nova garrafa' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Nova garrafa' }))
     await userEvent.type(screen.getByLabelText('Nome da garrafa'), 'Copo')
     await userEvent.type(screen.getByLabelText('Volume (ml)'), '300')
     await userEvent.click(screen.getByRole('button', { name: 'Salvar garrafa' }))
@@ -271,35 +308,84 @@ describe('RegisterSheet', () => {
   })
 
   it('moves focus to the handle on open and closes on Escape', async () => {
-    renderWithProviders(<RegisterSheet entry={undefined} onClose={onClose} />)
+    renderWithProviders(sheet())
     expect(screen.getByRole('button', { name: 'Fechar' })).toHaveFocus()
     await userEvent.keyboard('{Escape}')
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('shows the loose amount only in the running total and the confirm label', async () => {
-    renderWithProviders(<RegisterSheet entry={undefined} onClose={onClose} />)
-    await userEvent.click(screen.getByRole('button', { name: '+250' }))
-    // total + confirm label span; the old blue line under the pills would make it 3
-    expect(await screen.findAllByText('250 ml')).toHaveLength(2)
-  })
-
-  it('the running total echoes the typed digits immediately', async () => {
-    // matchMedia present and not reduced: the old count-up hook would have animated here
-    vi.stubGlobal('matchMedia', () => ({
-      matches: false,
-      addEventListener() {},
-      removeEventListener() {},
-    }))
+  it('the total echoes the typed digits immediately, while the placar counts up to them', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
     try {
-      renderWithProviders(<RegisterSheet entry={undefined} onClose={onClose} />)
-      for (const key of ['2', '5', '0']) {
-        await userEvent.click(screen.getByRole('button', { name: key }))
-      }
-      // total + confirm span, asserted synchronously (no findBy / waitFor)
-      expect(screen.getAllByText('250 ml')).toHaveLength(2)
+      renderWithProviders(sheet())
+      await typeDigits('2', '5', '0')
+      expect(total()).toBe('250 ml')
     } finally {
       vi.unstubAllGlobals()
+    }
+  })
+
+  it('shows over the water what the register would leave, and asks for your ghost there', async () => {
+    renderWithProviders(sheet())
+    expect(currentShot()?.cast.map((s) => s.key)).toEqual(['u1', 'u2'])
+    await userEvent.click(screen.getByRole('button', { name: '+500' }))
+    expect(screen.getByRole('group', { name: 'Você: 500 ml' })).toBeInTheDocument()
+    expect(screen.getByText('Você fica 500 ml na frente')).toBeInTheDocument()
+    expect(currentShot()?.cast.at(-1)).toMatchObject({ key: 'pouso', fish: 'tambaqui', ml: 500, ghost: true })
+  })
+
+  it('calls your fish up to eat what you registered', async () => {
+    const eaten = vi.fn()
+    const off = onFeed(eaten)
+    insertMutate.mockReturnValue({ id: 'e9', drank_at: new Date().toISOString() })
+    renderWithProviders(sheet())
+    await userEvent.click(screen.getByRole('button', { name: '+500' }))
+    await userEvent.click(screen.getByRole('button', { name: /Registrar/ }))
+    expect(eaten).toHaveBeenCalledWith('u1')
+    off()
+  })
+
+  it('leaves the meal out when the register earns the full screen', async () => {
+    const eaten = vi.fn()
+    const off = onFeed(eaten)
+    insertMutate.mockReturnValue({ id: 'e9', drank_at: new Date().toISOString() })
+    celebrate.mockReturnValueOnce(true)
+    renderWithProviders(sheet())
+    await userEvent.click(screen.getByRole('button', { name: '+500' }))
+    await userEvent.click(screen.getByRole('button', { name: /Registrar/ }))
+    expect(celebrate).toHaveBeenCalled()
+    expect(eaten).not.toHaveBeenCalled()
+    off()
+  })
+
+  it('keeps what you had typed when it closes by accident, until it is saved or cleared', async () => {
+    const first = renderWithProviders(sheet())
+    await userEvent.click(screen.getByRole('button', { name: /^Garrafa azul/ }))
+    first.unmount()
+    const second = renderWithProviders(sheet())
+    expect(total()).toBe('1,5 L')
+    await userEvent.click(screen.getByRole('button', { name: 'Limpar' }))
+    second.unmount()
+    const third = renderWithProviders(sheet())
+    expect(total()).toBe('0 ml')
+    await userEvent.click(screen.getByRole('button', { name: '+100' }))
+    await userEvent.click(screen.getByRole('button', { name: /Registrar/ }))
+    third.unmount()
+    renderWithProviders(sheet())
+    expect(total()).toBe('0 ml')
+  })
+
+  it('a kept draft that was never dated is still about now', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T15:00:00Z') })
+    try {
+      const first = renderWithProviders(sheet())
+      fireEvent.click(screen.getByRole('button', { name: '+100' }))
+      first.unmount()
+      vi.setSystemTime(new Date('2026-12-24T18:00:00Z'))
+      renderWithProviders(sheet())
+      expect(screen.getByText('agora, 15:00')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
     }
   })
 })

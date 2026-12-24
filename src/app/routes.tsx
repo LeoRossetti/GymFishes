@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
+import { Navigate } from 'react-router'
+import { Aquario } from '@/screens/aquario/Aquario'
 import { Hoje } from '@/screens/hoje/Hoje'
 import { Historico } from '@/screens/historico/Historico'
-import { Perfil } from '@/screens/perfil/Perfil'
+import { Ajustes } from '@/screens/perfil/Ajustes'
 import { Ranking } from '@/screens/ranking/Ranking'
 import { STRINGS } from '@/lib/strings'
 import { Calendar, Drop, FishIcon, Trophy } from '@/ui/icons'
@@ -14,7 +16,7 @@ export type TabRoute = {
   element: ReactNode
 }
 
-const look = (active: boolean) => ({ size: 26, filled: active, strokeWidth: active ? 2.4 : 2 })
+const look = (active: boolean) => ({ size: 26, filled: active })
 
 /**
  * The single source of truth for both routing and the tab bar.
@@ -40,9 +42,16 @@ export const TAB_ROUTES: TabRoute[] = [
     element: <Historico />,
   },
   {
-    path: '/perfil',
-    label: STRINGS.nav.perfil,
+    path: '/aquario',
+    label: STRINGS.nav.aquario,
     icon: ({ active }) => <FishIcon {...look(active)} />,
-    element: <Perfil />,
+    element: <Aquario />,
   },
+]
+
+/** Everything that lives inside the shell: the tabs, what opens from one of them, and the addresses that moved. */
+export const SHELL_ROUTES: { path: string; element: ReactNode }[] = [
+  ...TAB_ROUTES,
+  { path: '/aquario/ajustes', element: <Ajustes /> },
+  { path: '/perfil', element: <Navigate to="/aquario" replace /> },
 ]

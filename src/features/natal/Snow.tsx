@@ -1,4 +1,4 @@
-import { smooth, type Pt } from '../aquarium/art/prims'
+import { smooth, type Pt } from './curve'
 import { SNOW } from './hat'
 import { isNatal } from './natal'
 
@@ -46,7 +46,7 @@ export function PlusSnow() {
       aria-hidden
       data-natal="neve"
       viewBox="0 0 52 18"
-      className="natal-neve-mais pointer-events-none absolute -top-[3px] left-0 h-[18px] w-[52px]"
+      className="natal-neve-mais pointer-events-none absolute -top-[3px] left-0 h-[19px] w-full"
     >
       <path d={CAP} fill={SNOW.base} />
       <path d={CAP_SHADE} fill={SNOW.shade} />

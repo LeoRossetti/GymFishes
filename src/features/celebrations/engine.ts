@@ -66,7 +66,7 @@ export function present(cels: readonly Celebration[]): Presentation {
 export function celebrationText(c: Celebration): string {
   switch (c.kind) {
     case 'unlock':
-      return `${STRINGS.celebracoes.novoPeixe} ${fishName(c.fish)}`
+      return `${c.fish === 'nina' ? STRINGS.celebracoes.olhaQuem : STRINGS.celebracoes.novoPeixe} ${fishName(c.fish)}`
     case 'record':
       return STRINGS.celebracoes.novoRecorde(formatVolume(c.ml))
     case 'streak':
