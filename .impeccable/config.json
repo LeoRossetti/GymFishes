@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "src/app/TabBar.tsx"
+        ],
+        "createdAt": "2026-12-24T07:43:15.056Z",
+        "reason": "project rule: CLAUDE.md, Visual, asks for a solid bottom border on primary buttons; this is the pressed edge of the round plus"
+      }
+    ]
+  }
+}

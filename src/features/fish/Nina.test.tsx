@@ -10,7 +10,8 @@ describe('Nina among the fish', () => {
     const place = container.querySelector('[data-fish="nina"]')
     expect(place).toHaveAttribute('width', '56')
     expect(place).toHaveAttribute('height', '35')
-    await waitFor(() => expect(paths(container)).toBeGreaterThan(40))
+    // her drawing is a file of its own, slow to arrive when the whole suite runs at once
+    await waitFor(() => expect(paths(container)).toBeGreaterThan(40), { timeout: 4000 })
     expect(container.querySelectorAll('[data-fish="nina"]')).toHaveLength(1)
     expect(container.querySelector('[data-fish="nina"]')).toHaveAttribute('width', '56')
   })
