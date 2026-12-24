@@ -88,22 +88,23 @@ Every decision below was explicitly settled during design. Recorded so we don't 
 | Offline writes | Durable outbox in IndexedDB, flushed on open/focus/online | iOS has no Background Sync API |
 | Bottles | Personal per user, not shared | Chosen over a shared household list |
 | Members | 2 today, group-based schema, horizontally scrollable columns | A third person is a row, not a migration |
-| Navigation | 4 tabs + center "+" | Each tab answers exactly one question |
+| Navigation | 4 tabs + center "+"; since 2.0 the last is Aquário, with the settings behind its gear | Each tab answers exactly one question |
 | Register list | Compact rows with small thumbnail, tap to expand | Most registers have no photo; big cards would leave an uneven feed |
 | Register input | Bottle chips + quick pills + numeric keypad | Fastest path; a draggable dial fights you at exactly 250 ml |
 | Theme | **Dark only**, deep-sea | Chosen over light-only or both |
-| Visual tone | Flat solid fills, 1px borders, solid bottom edge on buttons | Duolingo-like; no gradients, no glow |
-| Water surface | Continuously drifting sine waves, paused when hidden | The signature of a water app; it's shape rather than light, so it stays inside the no-glow rule |
+| Visual tone | Flat solid fills, 1px borders, solid bottom edge on buttons | Duolingo-like; since 2.0 gradients and light exist inside the water only |
+| Look (2.0) | Mergulho: one body of water behind the whole app, the fish as deep as you drank | Leo picked it from three working mockups on 2026-12-24 and allowed light and depth inside the water; it replaces the tubes and cards |
+| Water (2.0) | One WebGL2 canvas mounted once, screens ask it for a view | Every fish alive at 60 fps on a phone is out of reach for SVG; one canvas also lets the fish travel between tabs |
 | Fish art | Flat cel-shaded illustrations of the real species, layered SVG in a 160×100 box, species palettes; Rive stays the later swap | Real silhouettes at the "first realistic betta" level, drawn in code as a stopgap (M7); a second animation library (GSAP) buys nothing `motion` and CSS don't already do; per-species palette is the one documented exception to the tokens-only rule |
 | Rive | Optional future upgrade for **one** large moment | ~$9/mo for `.riv` export, plus a learning and illustration project |
 | Component base | A few hand-written primitives in `src/ui/` (Button, Field, Segmented, Stepper, Toast, icons) | No component library: the flat style is a handful of classes, and a library would bring more than it saves |
 | i18n | None — pt-BR strings in one module | Single locale forever |
 | Overriding constraint | **Never overcomplicate anything** | Simplicity is a product feature, not a tradeoff |
 | Display font | Nunito, self-hosted | System stack read generic on first real use (2026-09-01); ~30 KB buys the rounded Duolingo feel |
-| App version | `package.json` version, injected at build, shown in Perfil › Sobre with the build date, and used as the persister `buster` | One number answers "which build is this phone on?" and a bump is what discards an old-shaped mirror |
+| App version | `package.json` version, injected at build, shown in Ajustes with the build date, and used as the persister `buster` | One number answers "which build is this phone on?" and a bump is what discards an old-shaped mirror |
 | App frame (M7) | Fixed frame, inner scroll region; the document never scrolls | The only reliable way to stop iOS document rubber-band in standalone mode; also clips any horizontal overflow |
 | Zoom (M7) | `maximum-scale=1, user-scalable=no`; honoured by installed apps | Installed home-screen apps honour the meta; Safari in the browser ignores it, which is fine. Accepted WCAG 1.4.4 trade-off for a two-person app whose type sizes are fixed by the spec |
-| Themes (M7) | Five dark themes (six until M9) as token sets under `data-theme`, per device in `localStorage`, picked in Perfil | Leo asked for a theme option explicitly. This is the leanest form: no sync, no schema, no new screen; a section in Perfil |
+| Themes (M7) | Five dark themes (six until M9) as token sets under `data-theme`, per device in `localStorage`, picked in Ajustes | Leo asked for a theme option explicitly. This is the leanest form: no sync, no schema, no new screen |
 | Fish availability (M7) | All thirteen selectable from the start; `ALL_FISH_AVAILABLE` in `catalog.ts` | Leo's call on 2026-09-24 after seeing the redrawn set. The unlock conditions stay in the catalog: they still drive the streak milestones, and flipping the constant re-gates the gallery |
 | Conquistas (M8) | The gate is back on, behind nine achievements derived from your own registers and all reachable in about a month; the tambaqui is the 7-day fish, in the middle of the ladder; the unlock screen names the achievement like a game reward | Leo's call later on 2026-09-24: the fish should be rewards again, but easier, not only about streaks, and announced with a popup. Monthly wins were dropped because a month has to end first |
 
@@ -141,7 +142,7 @@ assumes one. If a user somehow has several, the first by `joined_at` is used.
 Six characters from the unambiguous alphabet `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (no
 `I`, `O`, `0`, `1`). Generated client-side; the unique constraint plus a retry loop
 handles collisions. Codes do not expire and are not single-use — the group owner can see
-and re-share the code from **Perfil** at any time.
+and re-share the code from **Ajustes** at any time.
 
 **Accepted risk, decided deliberately (security review 2026-08-25):** a leaked code lets
 anyone join, there is no member-eviction mechanism in v1, and leaving is voluntary. The
@@ -178,252 +179,118 @@ A single module (`lib/dates.ts`) owns every one of these. No date math anywhere 
 
 ## 5. Screens
 
-Five destinations: four tabs plus a modal register sheet. Perfil is the fourth tab; the
-center "+" is not a tab but a button.
+(2.0, 2026-12-24) Rewritten with the Mergulho look; its design and the reasons are in
+[`2026-12-24-mergulho-design.md`](2026-12-24-mergulho-design.md). What each screen was before (the tubes, the
+cards, the header with a title) is in this file's history.
+
+One body of water stands behind the whole app and everything read or pressed is written over it: amounts on top,
+the shore at the foot. Changing tabs moves the same water and the same fish, it never loads another picture.
 
 ```
-┌─────────────────────────────────────────────┐
-│  Hoje   Ranking   ( + )   Histórico  Perfil │
-└─────────────────────────────────────────────┘
+┌───────────────────────────────────────────────┐
+│  Hoje   Ranking   ( + )   Histórico   Aquário │
+└───────────────────────────────────────────────┘
 ```
 
-The "+" is a 52px round key raised 18px above the bar's top border, over the screen (M7 spec §5).
-Each tab shows a 26px icon over its name (2026-11-03; icons only from 2026-10-23). The bar is a 50px
-row over the home-indicator space, 76px on an iPhone and 58px without an indicator. Every earlier
-"too tall" (91px, 73px, 52px) was the bar plus a 59px band iOS 26 left under installed apps; the
-frame now asks for the whole screen (M7 spec §4.3). The bar stacks above the scroll
-region (`relative z-10`), so content scrolling behind never covers the raised part, in WebKit or
-Chromium, in any theme (2026-10-22: in WebKit the whole cap was hidden behind the scroll region).
+Four tabs and a round "+" for the register sheet. Settings are `/aquario/ajustes`, behind the gear of Aquário,
+with that tab still lit; `/perfil` redirects to `/aquario`. The bar is a 50px row over the home-indicator space
+and each tab is a 26px icon over its name; the four icons are one family, the fish is a tambaqui.
 
-**Header** — every tab opens with the same one (`ui/ScreenHeader`): the screen's name at 28px / 800
-centred on a 32px line, an optional 15px / 500 `--ink-2` line centred under it (only Hoje has one,
-the date), and the sync pill (§14), the streak chip's 24px pill, centred on its own line 8px below
-while it shows. The header ends 16px above the first card. Nothing else lives up there: no avatar,
-no shortcut to Perfil, which is a tab (2026-10-22, Leo). (2026-10-23, second pass, Leo: "bolder and centred") Until
-then the title was 24px, left-aligned with the cards, and the pill sat at the title row's right
-end. Centred, a side slot cannot hold "Pode estar desatualizado" at 320px, so the pill takes its
-own line and pushes the screen down 32px while it shows instead of crowding the title. The date
-went from 13px to 15px to read at a glance.
+**What the three water tabs share** (`screens/group.ts`, `ui/Placar`, `ui/Waterside`)
+
+- **Placar:** both names in their colours and both amounts, 50px, the one ahead 1.2 times bigger; 38px once a total
+  is longer than six characters, smaller again past seven, so four-digit totals fit at 320px. One sentence under
+  them says who is ahead ("Ana está 250 ml na frente") or who won. The sync pill (§14) takes its own centred line
+  under it and no room otherwise. Alone in the group there is one amount and no sentence.
+- **Water:** the biome of your own fish. A fish swims at the depth of what its owner drank: the more, the deeper.
+- **Shore:** the dark ground at the foot, with a waved edge, that slides up over the water.
+- A dark wash over the first 200px keeps the names readable. The page's `h1` is for screen readers only.
 
 ### 5.1 Hoje
 
-The default screen. Answers *how are we doing right now*.
+The default screen. Answers *how are we doing right now* before anything is touched.
 
-**Header** — "Hoje" at 28px / 800, centred, the date in full pt-BR ("segunda, 10 de agosto") centred beneath it. The fish
-avatar that sat on the right (a 44px circle ringed in your accent, tap → Perfil) was removed on
-2026-10-22 at Leo's request: the Perfil tab already goes there.
+The Placar, the date and the streak ("13 dias", hidden at 0). The water is 2 L deep, deeper on a day that passes it,
+with faint marks at 1 L and 2 L. The shore shows the last register in one line ("Ana bebeu 500 ml às 15:10");
+tapping or pulling it opens the day.
 
-**Progress card** — with two members, both tubes render side by side inside the card,
-centred, 16px apart, with no scroll; a third member brings back the horizontally scrollable
-strip of member columns, left-aligned (M7). Each column is a tube: flat dark base, 2px
-border, and a flat blue fill whose height is that member's total for today. The top of the
-fill is a **live wave surface**, not a straight edge — see [Water surface](#water-surface).
-The member's fish (56px) swims just under that surface, and, once the water covers it, stays 6px
-under the crest (the fish is not drawn before; M9b noted its belly clipped by the floor between
-480 and 560 ml, which M10's lift ends, below). Below the tube: the total ("1,8 L") and the name
-("VOCÊ", "ELA"). Rising bubbles were tried in M7 and removed the same day at Leo's request. (M9) The fish is drawn only
-once the water covers it: 35px of the tube's inner 216px, 325 ml on the 2 L tube (2026-11-10; 487 ml on the old 3 L tube in M10; M9 measured the outer 220px, 480 ml); below that the tube shows water alone. (M9b) The fish lives inside the water block, 6px under the crest, so it follows the level's own spring; an empty tube shows no crest, and the first drink still rises.
+**The day's registers** (`DayLedger`, shared with Histórico): two columns, one per person, newest first: time,
+amount, bottles, note, photo. A photo opens on the whole screen. Your own rows open "Editar" and "Excluir". A
+register in the outbox is marked and stays editable (§12); a failed one offers "tentar novamente".
 
-(M10) **The tube is a small aquarium** (aquarium spec `2026-10-20-m10-aquario-design.md`). Under "Com
-cenário" (§5.5) the tube's water moves in OKLab from the theme's water to river green (`#2A9C80`,
-crest `#6ACDB2`) or reef blue (`#1769C2`, crest `#4F98E6`) by 2 L, after the habitat of the fish
-that member wears (§6). The tube's root carries the mix as inline `--color-water` /
-`--color-water-hi`, so the body, both crests and the reduced-motion band take it and nothing
-outside the tube changes. A river or a reef builds up one step every ⅓ L: plain water below 0,67 L,
-floor pieces first, mid-water pieces last and only once the water covers them. The drawing is the
-tube's inner box (156×216 px) anchored to the floor and squeezed to the tube's real width. Back to
-front: water, crest, scene (clipped to the water), the mangrove roots or the anchor chain above the
-water (clipped to the air, 1,5 px into the water so no seam shows), the fish. A few bubbles rise in
-irregular bursts from up to five sources (they return, few and irregular, at Leo's request). "Só
-água" is the plain tube above. With either choice the fish rides up in shallow water: its top sits
-`min(6, water − 35)` px under the crest, so it never sinks into the floor, and the water is measured
-in the tube's inner 216px, so the fish shows from 325 ml at 2 L.
-
-The tube's full height is scaled to `max(2000, highestTotalToday)` ml (2026-11-10: the tube is full at
-2 L, it was 3 L), so the columns stay
-comparable and nobody's ever pinned at 100%. Since there are no goals, the scale is
-relative, not a target.
-
-Under the strip: the gap line — "Ela está 500 ml na frente" / "Você está 500 ml na frente"
-/ "Empate técnico" — in flat blue.
-
-**Registers card** — "Registros de hoje · 4" with the streak chip on the right (hidden
-while the streak is 0). Then the day's registers from **both** members, newest first,
-as compact rows:
-
-`[thumb 42px] [name · time / note or composition] [total, right-aligned, blue]`
-
-- (M9) A loose-only register has no subtitle (it repeated the amount) and, expanded, no composition chips.
-- Registers with a photo show the 96px thumbnail; those without show a 💧 tile, so the
-  rhythm never breaks.
-- Tapping a row expands it in place: full photo, full note, composition chips
-  ("1 × Garrafa azul 1,5 L", "+ 300 ml"), the resolved total, and — only on **your own**
-  registers — "Editar" and "Excluir".
-- A register still in the outbox shows a small dot next to the time. It stays editable —
-  edits and deletes while it waits merge into the queued operation (§12). If sending has
-  definitively failed, the row shows "Falha ao enviar — tentar novamente".
-
-**Empty state** — "Nenhum registro hoje. Bora beber água. 💧"
+**Empty:** "Beba água e seu peixe mergulha".
 
 ### 5.2 Registrar (modal sheet)
 
-Opened by the center "+". A bottom sheet, dismissible by tapping or swiping the handle
-down, or tapping the backdrop; the content scrolls freely. Everything on one screen — no
-steps, no wizard.
+Opened by the "+", over the water. Closes by flicking the handle, tapping outside or Escape; the draft survives.
 
-(M9) The confirm button is sticky at the bottom of the sheet's scroll area, so it never falls below the
-fold when the note is open; Escape closes the sheet and opening it focuses the handle. (M9b) A flick down closes the sheet too (it need not travel the full distance).
+- **The answer first:** your total on the Placar already counts what you are about to register, the sentence says
+  how it leaves the two of you, and a pale copy of your fish waits at the depth you will reach.
+- **The amount,** large, with its composition under it. ✕ clears it, ⌫ undoes the last tap, the dotted key opens the
+  keypad.
+- **Bottles** as drawings of their size: a tap adds one and the chosen one gets `− 1 +`. The last place is a new
+  bottle.
+- **`+100` `+200` `+250` `+500`** add to the one loose amount; the keypad replaces it.
+- **Photo, note and time** are three icons beside the button.
+- **"Registrar 1 L"** is always in reach, disabled at zero. Saving is optimistic: the sheet closes, your fish comes up
+  to eat and dives to its new depth.
 
-**Running total** — large, centered ("1,8 L"), with the composition beneath it in small
-muted text ("1 × Garrafa azul + 300 ml"). (M9) The blue loose-amount line
-under the pills is gone; the total and this line already show it. (M9b) The total changes instantly, with no count-up in the sheet; the tubes and the record screen still count.
-
-**"Minhas garrafas"** — a 2-column grid of your bottles, each showing emoji, name and
-volume. Tapping adds one; tapping again increments to `×2`, `×3`. A badge shows the
-count; tapping the badge decrements by one. Last cell is a dashed "+ nova garrafa"
-which opens an inline mini-form (name, volume, optional emoji).
-
-**"Valor avulso"** — four quick pills (`+100`, `+200`, `+250`, `+500`) and a numeric
-keypad (digits, `00`, `⌫`). There is exactly one loose amount per register, added to
-whatever the bottles contribute. The pills **add** to it; the keypad **replaces** it. (M9) Keys are 48px
-with 20px / 800 digits, and a selected bottle tile has a 2px border.
-
-**Optional chips** — three dashed chips that turn solid green once set:
-- "📷 foto" → opens `<input type="file" accept="image/*">`, which on iOS offers camera or
-  library. Once chosen, shows a thumbnail and an ✕ to remove.
-- "📝 nota" → expands a 140-character text field.
-- "🕐 agora" → expands a date + time picker, defaulting to now. Label becomes the chosen
-  moment once changed.
-
-**CTA** — a full-width button, "REGISTRAR 1,8 L", disabled while the total is zero. (M9) The unit keeps
-its case: "REGISTRAR 250 ml".
-
-Saving is **optimistic**: the sheet closes immediately, the register appears in Hoje, the
-water rises, and the outbox handles delivery. The user never waits on the network.
-
-**Editing** reuses this exact sheet, pre-filled, with the CTA reading "SALVAR ALTERAÇÕES".
+Editing is the same sheet, filled in, with "Salvar alterações".
 
 ### 5.3 Ranking
 
-Answers *who is winning*. Nothing else lives here.
+Answers *who is winning*. `Semana | Mês | Total` with arrows, or a swipe on the water, to step through periods; it
+opens on the month. The old "Hoje" period is gone, the Hoje tab is that. `Total` has no arrows, and there is no
+future to step into. Past months of another year carry the year.
 
-**Period control** — a segmented control: `Hoje | Semana | Mês | Total`, with `‹ ›`
-arrows to step backwards and forwards through periods (previous day, previous week,
-previous month). `Total` has no arrows. The current period label sits between the arrows
-("Semana de 4–10 de agosto", "Julho", "Desde 12 de junho").
+The Placar shows the period's totals and the leader swims deeper. Under them, four lines with both people and the
+better number brighter: média por dia, melhor dia, dias registrados ("19 de 24"), registros. "Média por dia" divides
+by the days elapsed in the period, not the days registered, so skipping a day costs you; for `Total` they count from
+the group's first register.
 
-The `›` arrow is disabled while the current period is shown — there is no future to step
-into. A single day is labelled "Hoje", "Ontem", then the full date ("sexta, 7 de agosto").
-Months outside the current year carry it ("Julho de 2025"), as does the all-time label.
-
-Stepping into a past period is how you answer *"quem bebeu mais na semana passada?"*.
-
-**Standings** — one row per member, ordered by volume descending:
-
-`[position] [fish] [name] [·············· bar ··············] [total]`
-
-The bar shows each member's share of the period leader's total. First place is marked with
-a flat first-place treatment (yellow position badge); no crowns, no glow. (M9b) A long name wraps inside the row instead of truncating, and totals share one minimum width so every bar has the same track length. Tied members
-share a position (1, 1, 3) and every tied leader gets the badge. A period with no
-registers shows "Nada registrado neste período".
-
-**"Médias e recordes"** — a comparison card, one column per member:
-
-| | Você | Ela |
-|---|---|---|
-| Média por dia | 2,4 L | 2,9 L |
-| Melhor dia | 4,2 L (7 ago) | 3,8 L (2 ago) |
-| Dias registrados | 9 de 10 | 10 de 10 |
-| Registros | 41 | 58 |
-
-"Média por dia" divides by *days elapsed in the period*, not days registered — so skipping
-a day genuinely costs you. For `Total`, days elapsed counts from the group's first
-register. This is the figure that answers *"quem tem a maior média?"*.
-
-The card is shown for every period, Hoje included; a single day simply reads "1 de 1". (M9) It now shows
-only for week, month and all-time, and only when someone has water in the period; on a day it repeated the
-standings, on an empty period it printed zeros.
-
-**Month wrap-up** — during a month, if the previous month has registers, a dismissible card
-sits at the top of Ranking until it is dismissed (a tie reads "Empate"):
-
-> **Julho encerrado** — Ela venceu 🏆
-> 68,4 L × 61,2 L
-
-Dismissal is stored per device in `localStorage`, one key per month
-(`gymfishes:wrapup:YYYY-MM`). Deliberately not synced; re-showing it
-once on a second device is harmless.
+**Month wrap-up** — during a month, if the last one has registers, "Novembro encerrado: Você venceu" with both
+totals is the first thing ashore until dismissed (`gymfishes:wrapup:YYYY-MM`, per device). A tie reads "Empate";
+somebody alone sees nothing.
 
 ### 5.4 Histórico
 
-Answers *what happened before*.
+Hoje for any day, and the month at a glance. Opens on the last day with a register.
 
-**Member toggle** — two small tabs, "Você" / "Ela", switching whose history is shown.
+- **The day:** Placar, result ("Ana venceu por 250 ml") and date stay on top, with both fish at that day's depth.
+  Arrows, a swipe on the water or a tap on the calendar change the day.
+- **The month:** "Você venceu 12 dias, Ana 7" with both totals, then the calendar. Each day is a glass split in two,
+  you on the left, in both people's colours; full is 2 L and a line above it means past 2 L. Exact amounts are in
+  each day's accessible name.
+- **That day's registers,** then **"Fotos de dezembro"**, a strip that opens large.
 
-**Calendar** — a month grid with `‹ ›` month arrows. Each day cell is filled with one of
-five discrete flat blue steps based on that day's total (0, <1L, 1–2L, 2–3L, >3L). Flat
-steps, not a continuous gradient. Today gets a border (M9: `--ink`, so it stays visible on a filled day). Days before the group's first
-register, and days after today, are blank. The toggle opens on "Você". Day numbers sit on
-the fills at the best available contrast; the 2–3 L step is a known 4.1:1 against AA's
-4.5:1 and is accepted.
+### 5.5 Aquário
 
-**Day detail** — tapping a day expands a panel below the calendar showing both members'
-totals for that day and the full register list, reusing the same compact-row component
-from Hoje (including tap-to-expand and, for your own registers, edit/delete).
+Every fish you have, in the place it lives. One panorama, river on one side and sea on the other, scrolled sideways;
+"Rio" and "Mar" jump to each. Fish leave the screen and come back. It opens where the fish you wear lives.
 
-**Month footer** — "Agosto: 61,2 L · média 2,4 L/dia · 22 de 25 dias".
+- **Earned fish** swim. The older ones you do not have yet are dark shapes. The four **secret** ones (§6) are a "?" on
+  a stone on the bottom, never a shape.
+- **Touching a fish** brings it big to the glass over a sheet: name, how it was earned, its colours, "Usar este
+  peixe". A locked one shows its condition and a bar with numbers. A stone asks "Quem mora aqui?".
+- **The chest in the sand, "Conquistas",** opens the list: "Quase lá" with the three closest, then every fish of the
+  river and of the sea in big tiles. Secrets are called "Peixe secreto".
+- "13 de 22 peixes" and the gear for the settings on top.
 
-### 5.5 Perfil
+**Ajustes:** your name and its colour, the theme (samples of its water), "Cenário" (off leaves water and fish only;
+`gymfishes:tube`, the key the tube had), your bottles (archived, never deleted), the group and its invite code,
+"Instalar o app" (§9), sign out, and the version.
 
-Settings and identity. Nothing competitive lives here.
-
-- **Seu peixe** — your current fish, large. Tapping expands the fish gallery in place: a grid of all
-  fish, unlocked ones in full colour and tappable, locked ones as a flat silhouette with
-  the unlock condition below ("Sequência de 14 dias"). Selecting one saves immediately and
-  the partner sees the change. (M10) A locked fish also shows how far you are under its condition:
-  the number against the target ("12 de 14") and a slim 4 px bar (`bg-line` track, `bg-water` fill).
-  Records show one decimal ("2,3 de 2,5"), accumulated litres whole ("84 de 150"), the rest whole
-  numbers; a streak fish shows the current run, not the longest. Above the grid, one line counts the
-  collection, the worn fish included: "9 de 18 peixes". The onboarding picker shows no progress.
-  (2026-11-13) Every card in the grid is the same size, locked or not: the rows share one height, the
-  card fills its cell, the border is 2 px whether the fish is worn or not (only its colour changes, as
-  in the theme tiles), a locked card's progress sits at its bottom, an unlocked card's fish and name
-  sit in its middle, and the fish shrinks on a narrow phone instead of spilling past the card.
-- **Nome** — inline editable.
-- **Cor** — a row of six flat accent swatches used for your name label under the tube
-  and in the ranking. The water itself is always `--water` blue — it's water. (M10: under "Com
-  cenário" each tube's water shifts toward its fish's habitat colour, §5.1.)
-- **Tema** (M7) — five previewing tiles in a 3-column grid, each painted in that theme's own
-  background, card and water colour, not the current theme's. Tapping applies it
-  immediately, no save button. Lives per device in `localStorage`, not synced. Default
-  "Fundo do mar". See the M7 spec §7 for the five token sets and the picker layout (M9: Tinta removed; a stored `tinta` falls back to
-  Fundo do mar).
-- **Tubo** (M10) — right under Tema, the two-option selector "Com cenário" (default) / "Só água".
-  Per device in `localStorage` (`gymfishes:tube`), like the theme, and it applies to every tube that
-  device shows, the partner's included. "Só água" is the plain tube: the theme's water, no scene, no
-  bubbles, no colour shift (§5.1).
-- **Instalar o app** (M9) — a ghost button between the group card and Sair, shown only while the browser has
-  offered `beforeinstallprompt` and the app is not standalone; tapping it opens the browser's prompt. On an iPhone
-  browser, not standalone, one line replaces it: "No iPhone: Compartilhar → Adicionar à Tela de Início".
-- **Minhas garrafas** — list with volume; add, rename, change volume, or archive.
-  Archiving hides a bottle from the register sheet but never rewrites history, because
-  every register stores a snapshot of the bottle's name and volume at the time. The button
-  reads "Remover" — that is what the user experiences — while the row is archived, never
-  deleted.
-- **Grupo** — group name, members, and the invite code with a copy button.
-- **Sair** — sign out, with a confirm.
-- **Sobre** — app version and build date. Useful when debugging a stale service worker.
+Login, sign-up and the first run stand in the same water; the four starters swim there and you pick one by touching
+it.
 
 ---
 
 ## 6. Fish catalog and unlocks
 
-Eighteen fish: four starters plus fourteen earned through achievements ("conquistas", M8,
-2026-09-24; reworked in M10). Every achievement is an all-time fact of your own registers, so
-nothing waits for a month to end and, once earned, a fish never re-locks. The ladder is paced so
-that nothing opens before day 3 and a regular user (§ below) lands the whale around month four. The order
-below is the order of the ladder and of the gallery, quickest first, which is also the animals'
-real size, the whale last. Ids stay English; the pt-BR name is what the app shows.
+Twenty-two (2.0): four starters, seventeen earned through achievements ("conquistas", M8, 2026-09-24; reworked in M10
+and again in 2.0) and, last, a cat. Every achievement is an all-time fact of your own registers, so nothing waits for a
+month to end and, once earned, a fish never re-locks. The order below is the order of the ladder and of the list,
+quickest first for the regular user of `regularUser.fixture.ts`. Ids stay English; the pt-BR name is what the app shows.
 
 | Fish | pt-BR | Habitat | Achievement, as shown |
 |---|---|---|---|
@@ -431,25 +298,42 @@ real size, the whale last. Ids stay English; the pt-BR name is what the app show
 | Betta | Betta | Rio | Inicial |
 | Goldfish | Kinguio | Rio | Inicial |
 | Neon tetra | Neon | Rio | Inicial |
+| Corydoras | Coridora, **secret** | Rio | 2 dias com registro (since 2.0) |
+| Dwarf gourami | Colisa, **secret** | Rio | 6 registros (since 2.0) |
+| Pleco | Cascudo, **secret** | Rio | 4 L acumulados (since 2.0) |
 | Clownfish | Peixe-palhaço | Mar | Sequência de 3 dias |
-| Pufferfish | Baiacu | Mar | Antes das 10h em 5 dias |
 | Peacock bass | Tucunaré | Rio | Sequência de 5 dias |
-| Tambaqui | Tambaqui | Rio | 5 dias com 2 L |
+| Pufferfish | Baiacu | Mar | Antes das 10h em 5 dias |
 | Dorado | Dourado | Rio | 75 registros |
-| Barracuda | Barracuda | Mar | Sequência de 10 dias |
-| Mahi-mahi | Mahi-mahi | Mar | Um dia com 2,5 L |
+| Tambaqui | Tambaqui | Rio | 5 dias com 2 L |
+| Mahi-mahi | Mahi-mahi | Mar | 30 dias com registro |
 | Grouper | Garoupa | Mar | 60 L acumulados |
 | Pintado catfish | Pintado | Rio | 50 dias com registro |
+| Barracuda | Barracuda | Mar | Sequência de 10 dias |
 | Pirarucu | Pirarucu | Rio | Sequência de 14 dias |
 | Tuna | Atum | Mar | 15 dias com 2 L |
+| Whale | Baleia | Mar | 75 dias com registro |
 | Sailfish | Agulhão-bandeira | Mar | 250 registros |
 | Shark | Tubarão | Mar | 150 L acumulados |
-| Whale | Baleia | Mar | 100 dias com registro |
+| A cat and a stray | Nina (Big Bilba) e Fred, **secret** | Rio | 100 dias com registro |
+
+**Secrets** (2.0, Leo: "every new fish is a ?"): the four new ones show neither shape nor name anywhere until earned,
+only how to earn them (`isMystery`, `shownName`). If your partner wears one, it swims on Hoje like any other.
+
+**`SINCE`** in `catalog.ts` is the release day of 2.0. The three quick ones count only the registers from it on, so nobody
+opens the update and finds them already earned; Nina counts every day ever registered.
+
+**Balance** (2.0): nothing asks for more than 2 L in a day (Leo: "we wont ever drink 2,5 liters"), so the mahi-mahi's
+2,5 L day became 30 days with a register, and the "record" kind is gone. Nina took the whale's 100 days and the whale
+moved to 75.
+
+**Colours** (2.0): guppy, betta, kinguio, peixe-palhaço, coridora, colisa and cascudo have four varieties each. The first
+is the default. The choice is stored after the fish in `profiles.fish_variant` (`guppy:azul`), so there is no migration.
 
 The achievement kinds, all derived from registers and evaluated in one place (`UNLOCKS` in
 `catalog.ts`): a **streak** of N days in a row; **mornings**, registers before a given hour on N
 different days; **goal days**, N days at or above a given volume; **days**, N different days with
-any register; a **record**, one day at or above a volume; a **count** of registers; an accumulated
+any register; a **count** of registers; an accumulated
 **volume**. "Antes das 10h" is the São Paulo wall clock (`hourOf` in `dates.ts`). Photos and
 notes are not conditions: the photo path only lands after the upload, which would delay the popup
 to the next register.
@@ -473,15 +357,12 @@ land three fish in the first ten days and the whale around day 114. A 30-day str
 45 days of 2 L were out of their reach. Lowering targets re-locks nothing; fish that the old data now
 meets are each celebrated, one per register, as in the M10 update.
 
-Every fish has a **habitat** (`HABITAT` / `habitatOf` in `catalog.ts`), which picks its tube's
-scene and water colour (§5.1). Nine live in the river (freshwater): guppy, betta, kinguio, neon,
-tucunaré, tambaqui, dourado, pintado, pirarucu. Nine live on the reef (saltwater): clownfish,
-baiacu, barracuda, mahi-mahi, garoupa, atum, agulhão-bandeira, tubarão, baleia. Changing fish changes
-the scene at once.
+Every fish has a **habitat** (`HABITAT` / `habitatOf` in `catalog.ts`), which picks the water it lives in: twelve in the
+river and Nina with them, nine in the sea.
 
 ### How unlocks work
 
-The gate is `ALL_FISH_AVAILABLE` in `catalog.ts`, read by `availableFish`, which the gallery
+The gate is `ALL_FISH_AVAILABLE` in `catalog.ts`, read by `availableFish`, which the Aquário
 and the celebrations use. It was `true` for a few hours on 2026-09-24 and is `false` since the
 achievements arrived; it stays as the one-line switch to open every fish again. The fish you
 already wear is always yours in the gallery, so a choice made while every fish was open never
@@ -513,28 +394,15 @@ fish is unlocked either way. Acceptable.
 
 ### Art
 
-Since M7, each fish is drawn in code from a layered model rather than a fixed five-part
-structure: `FishArt` (`features/fish/svg/types.ts`) is a silhouette `body` plus an ordered
-list of `Layer`s — fins, shading, scales, head, mouth — built from shared pure helpers in
-`features/fish/svg/helpers.ts` (`part`, `shade`, `stroke`, `rays`, `scaleRows`, `dots`,
-`tone`), one file per fish, each under 200 lines. All eighteen face right in a shared
-160×100 box. Instead of the accent and ink tokens, each fish draws from its own species
-palette — hex constants in its art file, the one documented exception to the tokens-only
-rule (§8), because a real betta is red and blue whatever the theme. `npm run fish:sheet`
-renders all eighteen to a contact sheet (`scripts/fish-sheet.mjs` +
-`scripts/fish-sheet.entry.tsx`) for a quick visual check outside the running app.
+Each fish is drawn in code from a layered model: `FishArt` (`features/fish/svg/types.ts`) is a silhouette `body`, a tail with
+its pivot, an ordered list of `Layer`s, the fins that move on their own, the eyes and where the head ends. One file per
+fish, in a shared 160×100 box, facing right, fetched when the fish is first drawn (2.0: together they would have tripled
+the first load; the worker precaches them all). Each fish has its own species palette, hex constants in its art file, the
+documented exception to the tokens-only rule (§8). `npm run fish:sheet` renders them all to a contact sheet.
 
-The public interface stays deliberately narrow so any single fish can later be swapped for a
-Rive file without touching callers:
-
-```tsx
-<Fish variant="betta" state="idle" size={20} />
-```
-
-CSS keyframes drive a slow tail wag and vertical bob at rest, paused with the water whenever
-the tube is hidden; the tube's own spring lifts the fish when a register lands.
-`prefers-reduced-motion` disables both. States are `idle`, `still` and `locked` (every layer
-flattened to `--ink-3` with no stroke, for the gallery).
+There are two ways to see one. **Swimming**, in `features/world`: the drawing is a texture on a mesh that bends along the
+spine and turns with a real front view. **Still**, `<Fish variant colour state size />`, for lists and buttons, and `locked`,
+one flat shape or a "?" for a secret. Nina and Fred are a rig of their own in `features/cats`, over the water's canvas.
 
 ---
 
@@ -549,11 +417,11 @@ celebrationsFor(before: DayState, after: DayState): Celebration[]
 
 | Trigger | Presentation | Text |
 |---|---|---|
-| New fish unlocked (§6) | Full screen | the achievement as a checked chip ("Sequência de 7 dias"), the fish springing in (M9: no ring), "Novo peixe!" + the name, "Escolher agora" / "Depois" |
+| New fish unlocked (§6) | Full screen, in the deep | the achievement with a check, a shadow or a "?" that becomes the fish, "Novo peixe!" + the name, "Escolher agora" / "Depois". Nina: "Olha quem chegou!" and both cats swim in |
 | New personal best day | Full screen | "Novo recorde! 4,2 L" |
 | Streak milestone (3/7/14/30, read off the streak fish) | Full screen | "🔥 7 dias seguidos!" |
 | Took the lead today | Toast | "Você assumiu a liderança 🏆" |
-| Round litre crossed (1L, 2L, 3L…) | Inline | water surge + count-up + "2 L hoje" |
+| Round litre crossed (1L, 2L, 3L…) | Inline | count-up + "2 L hoje" |
 
 **Rules that keep it from becoming noise:**
 
@@ -562,7 +430,7 @@ celebrationsFor(before: DayState, after: DayState): Celebration[]
 - Anything outranked degrades to a toast, or is dropped if it was already inline. (M9) No toast is drawn while a
   full screen is up; outranked kinds are dropped, since the lead shows on Hoje's gap line and the streak on its chip.
 - Record and streak screens dismiss on tap and auto-dismiss after 4 seconds; the unlock screen
-  waits for "Escolher agora" or "Depois" (a tap outside counts as Depois).
+  waits for "Escolher agora", "Depois" or Escape (2.0: a tap on the water is for the fish).
 - (M9) When the register that earned the unlock screen also put you in the lead, a flat yellow trophy (44px, the
   shared icon, named "Você está na frente") springs in above the achievement chip. Record and streak screens carry
   no marker, and the ring behind the fish is gone: the app has no pulse.
@@ -578,13 +446,9 @@ celebrationsFor(before: DayState, after: DayState): Celebration[]
   celebrate your own water.
 - `prefers-reduced-motion` replaces every animation with a crossfade.
 
-Implementation is a `motion` sequence per celebration type, over flat shapes — bubbles rising,
-the fish leaping, the number counting. No particles, no bloom. The bubbles (`Bubbles.tsx`) are a
-seeded, irregular field of fourteen: sizes 6–28 px skewed small, each with its own delay, speed,
-rise and sideways sway, drawn as a thin ring with a translucent fill and a highlight dot, fading
-in at the bottom and swelling as they fade at the top. Seeded so every recording is comparable. The unlock screen is the reward
-screen (M8): yellow, until then the streak and first-place colour, also marks the achievement
-just completed. `npm run celebration:shots` records the three full screens with Playwright
+(2.0) Every full screen happens in the same water: the camera goes down where it is dark and empty and the guest is a
+living fish; a record or a streak takes your own fish down. Yellow marks the achievement just completed.
+`npm run celebration:shots` records the three full screens with Playwright
 WebKit into `.tmp/celebracoes/` (a frame strip, the video and a GIF each), which is how they
 are reviewed without a phone.
 
@@ -598,7 +462,7 @@ Defined once as CSS custom properties, consumed through Tailwind v4's `@theme`. 
 there is no light palette to maintain. Since M7, dark theme token sets exist (five since M9, when Tinta was removed) instead of
 one fixed palette — `--bg`, `--surface`, `--surface-2`, `--line`, `--ink`, `--ink-2`,
 `--ink-3`, `--water`, `--water-edge`, `--water-hi` and `--ink-on-water` each vary by theme,
-switched by `data-theme` on `<html>` and picked per device from Perfil. See the M7 spec §7.1
+switched by `data-theme` on `<html>` and picked per device from Ajustes. See the M7 spec §7.1
 for the mechanism and §7.2 for the five value tables; default theme is Fundo do mar.
 
 The rest hold the same value in every theme: `--ok` `#58CC02` (confirmation, set-state
@@ -606,36 +470,31 @@ chips), `--streak` `#FFC800` (streak chip, first place), `--danger` `#FF4B4B` (d
 
 Six accent swatches for member colours — `#1CB0F6` blue, `#58CC02` green, `#FFC800` yellow,
 `#FF9600` orange, `#CE82FF` purple, `#FF86D0` pink — picked to stay legible on `--bg` and to
-remain distinguishable from each other in the tubes; unaffected by the theme.
+remain distinguishable from each other in the calendar's glasses; unaffected by the theme.
 
 ### Rules
 
-- **Flat only.** No gradients, no glow, no drop shadows on surfaces, and (M9) no pulse of any kind. Depth comes from a
-  1px `--line` border and, on primary buttons, a 3–4px solid `--water-edge` bottom edge.
+- **Flat controls, deep water** (2.0). Buttons, sheets and text are flat: no gradient, no glow, no drop shadow, no pulse,
+  a 1px `--line` border where one is needed and a solid `--water-edge` bottom edge on primary buttons. Light, colour that
+  falls with depth and haze belong to the water alone, where they mean something: how deep you are.
 - **One accent at a time.** Beyond blue, only green (confirm), yellow (streak/first) and
   red (delete) exist. If a screen needs a fourth, the screen is wrong.
-- (M10) **Two documented palettes** sit outside the tokens: each fish's species palette (§6 Art)
-  and the aquarium's decor palettes, hex constants per habitat in `features/aquarium/art/river.ts`
-  and `reef.ts` (the reef's tones pulled toward the ocean blue). The far bank, the far reef, the
-  school and the jellyfish derive their tones from the tube's current water. Flat tones and a
-  darkest-tone outline, like the fish: no gradients, glow or shadows.
+- **Two documented palettes** sit outside the tokens: each fish's species palette (§6 Art) and the scenery's
+  (`features/world/scenery/palette.ts`). The water's colours are per theme and biome in `features/world/water.ts`.
 - **Numbers carry the emphasis.** Totals are the largest, heaviest text on any screen.
 - **Radius:** 16px cards and sheets, 12px controls, 10px keypad keys, 99px pills.
-- (M9) Segmented controls use 15px labels; keypad keys are 48px tall with 20px / 800 digits; the toast keeps its
-  text on one line up to the screen width.
+- Segmented controls are words with a short underline (2.0); keypad keys are 48px tall with 20px / 800 digits; the toast
+  keeps its text on one line up to the screen width.
 - **Spacing:** 4px scale; 13px screen gutter; 11px between cards.
 - **Type:** Nunito, self-hosted (Fontsource), weights 500 / 700 / 800, falling back to
   the system stack. Rounded and friendly — the Duolingo feel. Scale: 38 / 28 / 24 / 20 / 17 /
   15 / 13 / 11 / 10. Tight tracking (`-0.4px` and below) on large numbers only. Screen
   titles sit at 28px, centred (2026-10-23; 24px from M7, 20px before).
-- **Labels** are 10px (M7, up from 9px), uppercase, `letter-spacing: 1px`, `--ink-3`,
-  weight 800. The tab bar's names are the exception: 11px / 700, sentence case, in the tab's
-  colour (screen-reader text only from 2026-10-23 to 2026-11-03).
+- **Labels and buttons** are sentence case (2.0; small uppercase before): labels 15px / 700 in `--ink-2`, buttons
+  17px / 800 and at least 48px high. The tab bar's names are 11px / 700.
 - **Icons** (M7): one shared SVG set in `src/ui/icons.tsx` — stroke 2, round caps and
-  joins, 24×24 viewBox, `currentColor` — replaces every emoji used as a UI icon: the tab
-  bar, the register row's water-drop tile, the streak chip's flame, the register sheet's
-  optional chips. Emoji remain only inside copy: "Nenhum registro hoje. Bora beber água.
-  💧", "Ela venceu 🏆", celebration text.
+  joins, 24×24 viewBox, `currentColor` — replaces every emoji used as a UI icon. Emoji
+  remain only in celebration text and in the name of a bottle.
 - **Touch targets** never below 44px.
 - **Press feedback:** every tappable control has a 100 ms flat `active` state; nothing
   relies on the removed tap highlight. (M9b) The press lands on the first frame and fades only on release; the primary button never changes its box when pressed or disabled; counted numbers use tabular digits.
@@ -648,41 +507,30 @@ remain distinguishable from each other in the tubes; unaffected by the theme.
 |---|---|---|
 | State/toggle | 150 ms | ease-out |
 | Sheet in/out | 280 ms | spring, low bounce |
-| Water level change | 1000 ms | spring, bounce 0.25 |
+| A register lands | the fish comes up to eat, then dives | the swimming engine |
+| Change of tab, sheet or day | the camera eases to the new view | spring, interruptible |
 | Number count-up | 1000 ms | ease-out |
-| Water surface wave | continuous loop | linear, see below |
+| Water, fish, scenery | continuous | one canvas, see below |
 | Celebration sequence | 900–1400 ms | `motion` spring + stagger |
-| (M10) Aquarium bubble | one seeded burst per source every 8 s | linear rise, sway ease-in-out |
-| (M10) Aquarium piece joins | 400 ms | ease-out, opacity only |
 
-`motion` handles component and layout transitions and the celebration sequences; the water
-and the fish idle loop are CSS keyframes. `prefers-reduced-motion` collapses everything to a
-120ms crossfade. (M9b) The count-up starts from the number on screen, never from the previous target; the register sheet crossfades under reduced motion too. (M10) The water lands in a full second and the number counts with it, after Leo saw 0.6 s against 0.8 s on the canvas and asked for slower still (2026-10-20). (M10) The aquarium's bubbles are CSS keyframes on `transform` and `opacity` only, rising at `30 + 6 × radius` px/s; they pause with the waves and are left out under reduced motion, where the scene shows still. When a drink brings new pieces while Hoje is open they fade in over 400 ms; pieces already earned when Hoje opens are simply there, and nothing fades under reduced motion.
+`motion` handles the sheets, the shore and the celebration sequences; the water and everything in it is one canvas.
+`prefers-reduced-motion` shows the water as a still picture and turns every movement into a 120ms crossfade. The count-up
+starts from the number on screen, never from the previous target.
 
-### Water surface
+### The water
 
-The water's top edge is never a straight line. Two SVG sine paths sit inside the tube's
-clip region and drift horizontally at different speeds, so the crest never visibly repeats:
+(2.0) One WebGL2 canvas (`features/world`), mounted once by the shell behind every tab. A screen says what it wants to see
+with `useShot` (biome, where the surface and the bottom are, who swims and how deep) and the camera eases there; the
+newest mounted view wins, so a sheet borrows the water and gives it back. Back to front: water, far scenery, fish,
+near scenery. Two painted panoramas of 1500px, river and sea, meet at a river mouth; their planes slide at different
+speeds.
 
-| | Back crest | Front crest |
-|---|---|---|
-| Amplitude | 4 px (M7, up from 3 px) | 3 px (M7, up from 2 px) |
-| Period | 1.4 × tube width | 1.0 × tube width |
-| Drift | 7 s per cycle | 4.5 s per cycle, opposite direction |
-| Fill | `--water-hi` | `--water` |
-
-Both are CSS `translateX` keyframe loops — GPU-composited, with no per-frame JavaScript.
-The animation pauses when the document is hidden (`visibilitychange`) and when the tube
-scrolls out of view (`IntersectionObserver`), so an idle app costs nothing.
-
-This is **shape, not light**: flat fills and a wavy edge, no gradients and no glow.
-
-When a register lands, the level springs to its new height over 1 s while the wave
-amplitude briefly doubles and settles back over ~900 ms, so new water reads as a splash
-rather than a rectangle getting taller. The fish is displaced upward by the same spring.
-
-Under `prefers-reduced-motion` the wave is replaced by a static 3px `--water-hi` band and
-the level change becomes a 120 ms crossfade.
+- **Fish** bend along the spine, turn with a real front view, breathe, and each kind has its own habits. The two you wear
+  stay whole on the screen on every tab but Aquário.
+- **Touching the glass:** the shy ones flee, the bold ones come to look, and knocking on and on makes them all wary.
+- **It costs nothing when nobody looks:** no frames while the page is hidden.
+- **Without WebGL2, with reduced motion or after a lost context** the same view is a still picture: a gradient and the
+  still fish at the right depths.
 
 ### Natal
 
@@ -693,17 +541,17 @@ returns the next December. Nothing is stored and there is no setting.
 
 - **Fish:** every fish wears a santa hat wherever it is drawn, in colour on a locked silhouette too. One
   drawing, placed per species by `HAT_FIT`; the hanging end swings on a swimming fish.
-- **Tubes:** a string of lights hangs from the rim from the first moment, empty tube included, with its
+- **Tubes** (gone with them in 2.0): a string of lights hangs from the rim from the first moment, empty tube included, with its
   middle left bare for the fish. From 667 to 1667 ml each step of the ladder (M10 §3.3) brings a Christmas
   piece along with the scene's own. River: snow on the rock, a small pine and snow on the log, a present
   and the crab's hat, lights wound round the root. Reef: a present, a branching coral dressed as the tree,
   a wreath on the anchor, the seahorse's hat. "Só água" stays plain water.
-- **App:** the same lights over the title of the four tabs, never over the text, and snow on the tab bar's
+- **App:** a string of lights once, in the shell, under the status bar of every tab and never over the text, and snow on the tab bar's
   top edge and on the round button. All of it floats: no layout moves and no touch is taken.
 - **Exception to "flat only":** each lit bulb has a faint two-step halo. Colours are the app's red, green
   and yellow plus a snow white.
 - **Motion:** the pompom (1.3 s) and the lights (a 4.2 s cycle in three phases), `transform` and `opacity`
-  only, paused with the waves, still under reduced motion.
+  only, still under reduced motion.
 
 Everything lives in `features/natal/`; to retire the event, delete the folder, `isDecember` and the lines
 that import it.
@@ -762,7 +610,7 @@ hatch is a Postgres view plus a windowed query, without changing the UI.
 ### App frame (M7)
 
 `#root` is a fixed-height flex column (`100dvh`) that never scrolls; each screen renders
-inside its own `<main class="scroll-region">` — `AppShell` for the four tabs, `AuthFrame`
+inside its own `<main class="scroll-region">` — `AppShell` for the four tabs and the settings, `AuthFrame`
 for login, sign-up and onboarding — so the tab bar and the update bar stay still while
 content scrolls underneath. This is what stops iOS's document rubber-band and pinch/
 double-tap zoom inside the installed PWA. See the M7 spec §4 for the full layout, the zoom
@@ -805,7 +653,7 @@ value tables and the picker. (M9) Breu's `--surface` is `#1B1E24` so cards clear
   in bed dreaming of a glass of water (`docs/img/icone-origem.jpg`): 512 and 192 `any`, a 180 Apple touch icon, and
   a maskable 512 with the scene at 80% on `#2B3D4B`. Only `icon-192.png` is precached; the other three are
   install-only and kept out by `globIgnores`.
-- (M9) Perfil offers "Instalar o app" when the browser fires `beforeinstallprompt`; iOS has no install API, so an
+- (M9) Ajustes offers "Instalar o app" when the browser fires `beforeinstallprompt`; iOS has no install API, so an
   iPhone browser gets a one-line hint instead.
 - Service worker precaches the app shell. Supabase requests are **never** cached by the
   service worker — TanStack Query's persisted cache is the only read cache, so there is
@@ -815,7 +663,7 @@ value tables and the picker. (M9) Breu's `--surface` is `#1B1E24` so cards clear
   which is why photos are compressed to ~200 KB before they ever enter the outbox.
 - No Background Sync API on iOS. The outbox flushes on app start, `visibilitychange` to
   visible, the `online` event, and after each successful mutation. Never in the background.
-- A version string and build date are displayed in Perfil › Sobre. The worker is registered in
+- A version string and build date are displayed in Ajustes. The worker is registered in
   prompt mode: when a new build is waiting, a flat bar above the tab bar reads "Nova versão
   disponível" with an "Atualizar" button. The bar lives in the app shell, which reserves its
   space so it never covers content; the worker registers on the first authenticated screen, so
@@ -1113,7 +961,7 @@ The principle: **never fail silently, and never block the fast path**.
 | Invalid invite code | Inline "Código inválido" on the field |
 | Realtime socket dropped | Silent. Focus-sync covers it. A stale-data pill appears after 5 minutes with no successful sync |
 | Unexpected render error | Error boundary per tab: "Algo quebrou nesta aba" plus a reload button, so one broken screen never takes down the app |
-| Name too short/long in Perfil | Inline field error, same strings as onboarding |
+| Name too short/long in Ajustes | Inline field error, same strings as onboarding |
 | Register above 20 L | "Máximo de 20 L por registro" under the CTA; CTA disabled |
 | Sign-up returns no session | "Confira seu e-mail para confirmar a conta." |
 
@@ -1170,8 +1018,8 @@ src/
   main.tsx
   globals.d.ts            declares the Vite `define` globals (version, build date)
   app/
-    routes.tsx            the route table: /hoje /ranking /historico /perfil — the tab bar
-                           builds itself from it
+    routes.tsx            the route table: /hoje /ranking /historico /aquario — the tab bar
+                           builds itself from it — and /aquario/ajustes
     AppShell.tsx          fixed frame, tab bar, update bar; the register sheet is AppShell
                            state, not a route (deep-linking a modal buys nothing here)
     AuthFrame.tsx         the same frame without the tab bar, for login and onboarding
@@ -1181,13 +1029,14 @@ src/
     ErrorBoundary.tsx
   screens/
     auth/                 Login, SignUp
-    onboarding/           Onboarding (nome → peixe → grupo)
-    hoje/                 Hoje, ProgressStrip, MemberTube, WaveSurface, RegistersCard, EntryRow,
-                           EntryList, SyncPill, useWavePause
-    registrar/            RegisterSheet, BottleGrid, LooseAmount, OptionalChips, draft, submit
-    ranking/              Ranking, PeriodControl, Standings, StatsCompare, MonthWrapUp
-    historico/            Historico, CalendarGrid, DayDetail
-    perfil/               Perfil, FishGallery, BottleManager, GroupCard
+    onboarding/           Onboarding (nome → peixe → grupo), StarterPicker, InviteCode
+    group.ts              who is in the water and the sentence about them, the same on every tab
+    hoje/                 Hoje, LastRegister, DayLedger, LedgerRow, SyncPill
+    registrar/            RegisterSheet, BottleShelf, Vessel, NewBottle, AmountPad, Extras, landing, draft, submit
+    ranking/              Ranking, PeriodControl, StatsCompare, MonthWrapUp
+    historico/            Historico, MonthCalendar, DayGlass, MonthLine, MonthPhotos
+    aquario/              Aquario, Chest, Stone, Album (the list), FishSheet, Colours, collection.ts, panorama.ts
+    perfil/               Ajustes, NameAndColour, BottleManager, GroupInfo
   features/
     auth/                 AuthProvider.tsx api.ts validate.ts
     entries/              api.ts cache.ts queries.ts mutations.ts outbox.ts outboxStore.ts
@@ -1195,26 +1044,28 @@ src/
     bottles/              queries.ts mutations.ts BottleForm.tsx
     group/                queries.ts mutations.ts inviteCode.ts useGroupData.ts
     profile/              mutations.ts useBootstrap.ts
-    fish/                 catalog.ts unlocks.ts Fish.tsx FishGrid.tsx svg/ (helpers.ts +
+    fish/                 catalog.ts unlocks.ts colours.ts progress.ts Fish.tsx Nina.tsx svg/ (helpers.ts +
                            types.ts + one file per fish)
-    celebrations/         engine.ts dayState.ts seenUnlocks.ts bubbleField.ts Bubbles.tsx
+    world/                the water (§8): shot.ts is all a screen needs; draw/ swim/ scenery/
+    cats/                 Nina and Fred: NinaEFred.tsx (alive), NinaStill.tsx
+    celebrations/         engine.ts dayState.ts seenUnlocks.ts deep.ts NinaArrives.tsx
                            CelebrationProvider.tsx CelebrationScreen.tsx
     pwa/                  registerSW.ts UpdatePrompt.tsx useInstallPrompt.ts  (M9)
     theme/                themes.ts theme.ts useTheme.ts ThemePicker.tsx  (M7)
-    natal/                the December event (§8 Natal): natal.ts, the hat, the lights, the snow, tube pieces
+    natal/                the December event (§8 Natal): natal.ts, the hat, the lights, the snow
   lib/
     supabase.ts  env.ts  idb.ts  dates.ts  periods.ts  rankings.ts  averages.ts  calendar.ts
     wrapup.ts  streaks.ts  composition.ts  keypad.ts  gap.ts  accents.ts  format.ts  image.ts
     strings.ts  version.ts  contrast.ts (M7)  database.types.ts (generated, never hand-edited)
   styles/
     tokens.css  globals.css
-  ui/                     Button, Field, ScreenHeader, Segmented, Stepper, Toast, icons.tsx (M7), useCountUp —
+  ui/                     Button, Field, Placar, Waterside, Shore, Segmented, Stepper, PhotoView, Toast, icons.tsx, useCountUp —
                            a few hand-written primitives, no component library
   test/                   setup.ts utils.tsx (Vitest setup and the render-with-providers helper)
 e2e/                    smoke.spec.ts (Playwright)
 playwright.config.ts
 scripts/                fish-sheet.mjs + fish-sheet.entry.tsx (M7 — `npm run fish:sheet` renders
-                        all 18 fish to a contact sheet)
+                        every fish to a contact sheet)
                         celebration-shots.mjs + .entry.tsx + .html (M8 — `npm run
                         celebration:shots` records the three full-screen celebrations)
 public/                 apple-touch-icon.png icon-192.png icon-512.png icon-maskable-512.png

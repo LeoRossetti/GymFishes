@@ -21,6 +21,7 @@ codebase rather than an imagined one.
 | M8 | Conquistas | [`2026-09-24-m8-conquistas.md`](2026-09-24-m8-conquistas.md) | **code-complete** — pending owner verification: on a real phone, register with a bottle and see the Baiacu popup; open Perfil › Trocar peixe and read the nine conditions; watch the GIFs in `.tmp/celebracoes/` after `npm run celebration:shots` |
 | M9 | Fechamento | [`2026-10-20-m9-fechamento.md`](2026-10-20-m9-fechamento.md) | **merged into `development` 2026-10-22** (local, not pushed); e2e passed after the Supabase reset — pending owner verification: on both phones open the sheet with the note open and see the confirm button stay; register the first 250 ml of a day before anyone passes 3 L and see the tube without a fish, then 500 ml with it (the tube scale grows past 3 L on a big day, which raises the threshold); open the sheet with three bottles and tap nota: the field appears above the confirm button; the home-screen icon only changes after removing and re-adding the app on iPhone (sync the outbox first); (M9b) register twice within half a second (or on both phones at once) and Hoje's tube total never counts backwards; flick the sheet shut; long-press a tab shows no callout; (candidates) a row slides open and shut, the toast rises in and fades out, the sheet's backdrop fades with the sheet, the period pill slides between Hoje / Semana / Mês, the celebration screen fades out on tap, "Excluir mesmo?" returns to "Excluir" by itself after 3 s, the month wrap-up names both totals, Histórico's ‹ dims on the first register's month; (pre-M10) a register lands with the water taking a full second and the number counting along with it |
 | M10 | Aquário vivo, peixes e conquistas | [`2026-10-22-m10-aquario-peixes-conquistas.md`](2026-10-22-m10-aquario-peixes-conquistas.md); the aquarium's design: [`../specs/2026-10-20-m10-aquario-design.md`](../specs/2026-10-20-m10-aquario-design.md); the fish and achievements design: [`../specs/2026-10-22-m10-peixes-conquistas-design.md`](../specs/2026-10-22-m10-peixes-conquistas-design.md); next steps: [`2026-10-22-m10-handoff.md`](2026-10-22-m10-handoff.md) | **built on `m10` 2026-10-22, not merged** — the living aquarium (river and reef tubes, bubbles, the Tubo switch), eighteen fish and the four-month achievement ladder with progress in the gallery; version 1.4.0. Pending owner verification on the phone: the tubes at several litres for a river fish and a reef fish; both habitats' bubbles; the Tubo switch (Com cenário / Só água); the gallery progress lines and the "N de 18 peixes" count; all 18 fish at real size; each fish in its full habitat tube; Hoje smooth with two full tubes (one river, one reef), scrolling, bubbles running; the water colour steps per 0,5 L while the level springs — does it look right |
+| M11 | Mergulho — gatos, peixes e a água viva | design: [`../specs/2026-12-24-mergulho-design.md`](../specs/2026-12-24-mergulho-design.md) | **built on `gatos` 2026-12-24, not merged** — version 2.0.0. The Christmas event went live earlier the same day. Pending owner verification on a real iPhone: the water's smoothness and battery on all four tabs; Nina and Fred together with the water; the swipe in Aquário, Ranking and Histórico; the shore sliding over the water; touching the glass; the photo picker; VoiceOver on the Placar and the list |
 
 ---
 
@@ -291,3 +292,21 @@ sliding segmented pill, celebration fade-out, delete auto-disarm, names on the w
 lower bound); faster springs and narrower tubes were rejected. Pending owner verification: the candidate
 motions on a real phone, and the slower water rise once rendered. Next milestone brief:
 [`2026-10-21-m10-handoff.md`](2026-10-21-m10-handoff.md).
+
+## M11 — Mergulho
+
+**Done when:** both amounts and who is ahead read at a glance from the first screen, every fish moves like an animal,
+and there is something new to find every few days, down to Nina and Fred.
+
+- The look Leo picked from three working mockups: one body of water behind every tab, fish as deep as you drank
+- Amounts huge on top, the day's registers on a shore, Histórico for any day with a calendar of split glasses and the
+  month's photos, settings behind the Aquário's gear
+- Aquário: a river and a sea in one panorama, the chest that opens the list, the secrets as "?" on stones
+- Four new ones, secret until earned: Coridora, Colisa, Cascudo, and last Nina (Big Bilba) e Fred
+- Sixteen fish redrawn after Leo's verdict on each, colours to choose for seven
+- A swimming engine: bending, turning with a front view, fins and mouths, habits, reactions to a touch and to a meal
+- Ladder without anything over 2 L in a day; ⌫ undoes the last tap and ✕ clears the amount
+- Christmas until midnight on 31 December: hats, lights, snow
+
+Calls made here: the new fish count from the release day on, so nobody opens the update with them earned; colours live
+inside `fish_variant`, so there is no migration; the tubes, the cards and the "Hoje" period of Ranking are gone.
