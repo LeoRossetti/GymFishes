@@ -13,8 +13,8 @@ describe('inTheWater', () => {
       { id: 'u2', name: 'Ana', accent: 'pink', ml: 700 },
     ])
     expect(cast).toEqual([
-      { key: 'u1', fish: 'betta', colour: 'azul', ml: 0 },
-      { key: 'u2', fish: 'clownfish', colour: 'preto', ml: 700 },
+      { key: 'u1', fish: 'betta', colour: 'azul', ml: 0, name: 'Você', accent: 'blue' },
+      { key: 'u2', fish: 'clownfish', colour: 'preto', ml: 700, name: 'Ana', accent: 'pink' },
     ])
   })
 

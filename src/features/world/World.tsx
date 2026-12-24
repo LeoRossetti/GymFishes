@@ -1,12 +1,11 @@
 import { useReducedMotion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { formatVolume } from '@/lib/format'
 import { homeOf } from './camera'
-import { depthY } from './depth'
 import type { Water } from './engine'
 import { Nina, type Pets } from './Nina'
 import { currentShot, emitTap, onScroll, scrollNow, subscribeShot } from './shot'
 import { StillWater } from './StillWater'
+import { Thermometer } from './Thermometer'
 import { onGlass } from './touch'
 
 /** What the living water needs. Without it (and in tests) the still picture stays. */
@@ -18,7 +17,6 @@ export function World() {
   const reduced = useReducedMotion() ?? false
   const root = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
-  const marks = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLDivElement>(null)
   const water = useRef<Water | null>(null)
   const pets = useRef<Pets>(new Map())
@@ -37,20 +35,10 @@ export function World() {
     const el = canvas.current
     if (!el || !canLive()) return
     let gone = false
-    const moved = (ys: readonly number[], to: number) => {
-      pan(to)
-      const now = currentShot()
-      ys.forEach((y, i) => {
-        const mark = marks.current?.children[i]
-        if (!(mark instanceof HTMLElement) || !now) return
-        mark.style.transform = `translateY(${y.toFixed(1)}px)`
-        mark.style.opacity = y > now.top + 12 && y < now.bottom - 12 ? '1' : '0'
-      })
-    }
     const start = async () => {
       const { startWater } = await import('./engine')
       if (gone || water.current) return
-      const made = await startWater(el, { moved, living: () => setLiving(true), cat: () => pets.current.values().next().value?.at() ?? null }, reduced)
+      const made = await startWater(el, { moved: pan, living: () => setLiving(true), cat: () => pets.current.values().next().value?.at() ?? null }, reduced)
       if (gone || water.current) made?.stop()
       else water.current = made
     }
@@ -108,18 +96,7 @@ export function World() {
           s.fish === 'nina' ? <Nina key={s.key} shot={shot} swimmer={s} width={width} still={reduced} pets={pets} x={cameraX} /> : null,
         )}
       </div>
-      <div ref={marks} className="absolute inset-y-0 right-3">
-        {shot?.ticks?.map((ml) => (
-          <span
-            key={ml}
-            data-tick={ml}
-            className="absolute right-0 top-[-10px] whitespace-nowrap text-[14px] font-bold leading-5 text-white/75 transition-opacity duration-200"
-            style={{ transform: `translateY(${depthY(ml, shot)}px)` }}
-          >
-            {formatVolume(ml)}
-          </span>
-        ))}
-      </div>
+      {shot?.scale ? <Thermometer shot={shot} still={reduced} /> : null}
     </div>
   )
 }

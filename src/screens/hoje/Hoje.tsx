@@ -16,8 +16,6 @@ import { DayLedger } from './DayLedger'
 import { LAST_PX, LastRegister } from './LastRegister'
 import { SyncPill } from './SyncPill'
 
-const TICKS = [1000, 2000]
-
 /** Today: who drank how much, both fish at their level, and the day's registers ashore (Mergulho §4.1). */
 export function Hoje() {
   const { userId, groupId, members, entries } = useGroupData()
@@ -34,7 +32,7 @@ export function Hoje() {
   return (
     <Waterside
       shorePx={LAST_PX}
-      water={{ biome, cast, fullMl: Math.max(GLASS_ML, ...people.map((p) => p.ml)), ticks: TICKS }}
+      water={{ biome, cast, fullMl: Math.max(GLASS_ML, ...people.map((p) => p.ml)), scale: true }}
       head={
         <>
           <h1 className="sr-only">{STRINGS.hoje.titulo}</h1>

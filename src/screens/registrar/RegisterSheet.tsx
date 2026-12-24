@@ -95,7 +95,7 @@ export function RegisterSheet({ entry, kept, onClose }: Props) {
       }}
       className="absolute inset-0 z-40 flex flex-col overflow-hidden"
     >
-      <Water biome={biome} top={top} bottom={bottom} cast={cast} fullMl={Math.max(GLASS_ML, ...cast.map((s) => s.ml ?? 0))} ticks={[1000, 2000]} />
+      <Water biome={biome} top={top} bottom={bottom} cast={cast} fullMl={Math.max(GLASS_ML, ...cast.map((s) => s.ml ?? 0))} scale />
       <motion.div ref={headRef} initial={{ opacity: onHoje ? 1 : 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2, ease: 'easeOut' }}>
         <Placar people={people} line={line} />
         <p className="mt-1 pb-3 text-center text-[15px] leading-5 font-medium">{when}</p>

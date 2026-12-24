@@ -4,6 +4,7 @@ import { Fish } from '@/features/fish/Fish'
 import { VIEW_H, VIEW_W } from '@/features/fish/svg/types'
 import { homeOf, MOUTH, PANORAMA } from './camera'
 import { depthsOf, depthY } from './depth'
+import { RAIL } from './marks'
 import { onScroll, scrollNow, type Shot, type Swimmer } from './shot'
 import { sizeOf } from './size'
 import { slotOf } from './slot'
@@ -73,7 +74,7 @@ function Swims({ shot, swimmer: s, across, middle }: { shot: Shot; swimmer: Swim
     <span
       data-swimmer={s.key}
       className="absolute block"
-      style={{ left: `${across * 100}%`, transform: `translateX(${-across * 100}%)`, top: Math.min(bottom - height, Math.max(shot.top, middle - height / 2)), opacity: s.ghost ? 0.45 : undefined }}
+      style={{ left: `calc((100% - ${shot.scale ? RAIL : 0}px) * ${across})`, transform: `translateX(${-across * 100}%)`, top: Math.min(bottom - height, Math.max(shot.top, middle - height / 2)), opacity: s.ghost ? 0.45 : undefined }}
     >
       <span className="block" style={s.shadow ? { filter: 'brightness(0)', opacity: 0.34 } : undefined}>
         <Fish variant={s.fish} colour={s.colour} size={width} />

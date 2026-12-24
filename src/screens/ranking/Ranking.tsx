@@ -32,7 +32,7 @@ export function Ranking() {
 
   return (
     <Waterside
-      water={{ biome, cast, fullMl: Math.max(GLASS_ML, most) }}
+      water={{ biome, cast, fullMl: Math.max(GLASS_ML, most), scale: true }}
       shorePx={wrap ? 390 : 306}
       onSwipe={(delta) => {
         const to = neighbour(shown, delta, today, firstDay)

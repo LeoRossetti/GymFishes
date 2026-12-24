@@ -4,7 +4,6 @@ import { sceneryOn, subscribeScenery } from '@/features/aquarium/tubeStyle'
 import { hatRim } from '@/features/natal/hat'
 import { isNatal } from '@/features/natal/natal'
 import { aimAt, MOUTH, newCamera, settleCamera, steer, type Camera } from './camera'
-import { depthsOf, depthY } from './depth'
 import { newAnimals } from './draw/animals'
 import { compiled, openGl } from './draw/gl'
 import { newScene } from './draw/scene'
@@ -22,8 +21,8 @@ import { onTheme, themeNow } from './theme'
 
 export type Water = { tap: (x: number, y: number) => string | null; hold: (at: Finger | null) => void; stop: () => void }
 export type Host = {
-  /** Where each of the shot's ticks is now, screen y; and the camera, x of the panorama. */
-  moved: (ticks: readonly number[], x: number) => void
+  /** Where the camera is now, x of the panorama. */
+  moved: (x: number) => void
   /** Everybody is in the picture: the still one can go. */
   living: () => void
   cat: () => Cat | null
@@ -52,7 +51,6 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
   let goal: Float32Array = light.slice()
   let [width, height, time, scenery, raf, last, started] = [0, 0, rnd.between(0, 200), sceneryOn() ? 1 : 0, 0, 0, 0]
   let cam: Camera | null = null
-  let ticks: number[] = []
   let shown = false
   let natal = isNatal()
   let breath = rnd.between(4, 9)
@@ -106,14 +104,6 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
     }
   }
 
-  /** What stands over the canvas follows the same camera. */
-  function tell(dt: number, shot: Shot, camera: Camera): void {
-    const depths = depthsOf(shot)
-    const to = (shot.ticks ?? []).map((ml) => depthY(ml, shot, depths) + camera.off.surface)
-    ticks = to.map((y, i) => (dt > 0 && ticks[i] !== undefined ? y + (ticks[i] - y) * Math.exp(-dt / 0.1) : y))
-    host.moved(ticks, camera.x)
-  }
-
   function paint(dt: number, shot: Shot, camera: Camera): void {
     if (animals.build(time)) again()
     const biome = camera.x + width / 2 < MOUTH ? 'rio' : 'mar'
@@ -139,7 +129,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
     light.set(goal)
     scenery = sceneryOn() ? 1 : 0
     paint(0, shot, cam)
-    tell(0, shot, cam)
+    host.moved(cam.x)
   }
   function again(): void {
     if (still && !raf && !document.hidden) raf = requestAnimationFrame(rest)
@@ -158,7 +148,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
     const steps = Math.ceil(dt / 0.021)
     for (let i = 0; i < steps; i++) step(dt / steps, shot, cam)
     paint(dt, shot, cam)
-    tell(dt, shot, cam)
+    host.moved(cam.x)
   }
 
   function wake(): void {

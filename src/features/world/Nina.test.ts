@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { RAIL } from './marks'
 import { waterOf } from './Nina'
 import type { Shot, Swimmer } from './shot'
 
@@ -20,6 +21,12 @@ describe('the water Nina gets', () => {
       expect(target.y + size * 0.4).toBeLessThanOrEqual(640)
       expect(size * 1.4).toBeLessThan(393)
     }
+  })
+
+  it('ends before the numbers of the thermometer', () => {
+    const { water, target } = waterOf({ ...hoje, scale: true }, nina, 393)
+    expect(water.right).toBe(393 - RAIL - 8)
+    expect(Math.abs(target.x - (water.left + water.right) / 2)).toBeLessThan(2)
   })
 
   it('is her page in the Aquário, and the screen again when she comes to the glass', () => {

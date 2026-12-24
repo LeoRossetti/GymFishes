@@ -29,10 +29,13 @@ describe('World without WebGL', () => {
     const { container } = render(<World />)
     expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true')
   })
-  it('marks the depths a screen asks for', () => {
+
+  it('has a thermometer where a screen asks for it', () => {
     const { container } = render(<World />)
-    act(() => void renderHook(() => useShot({ ...hoje, ticks: [1000, 2000] })))
-    expect([...container.querySelectorAll('[data-tick]')].map((t) => t.textContent)).toEqual(['1 L', '2 L'])
+    act(() => void renderHook(() => useShot(hoje)))
+    expect(container.querySelector('[data-label]')).toBeNull()
+    act(() => void renderHook(() => useShot({ ...hoje, scale: true })))
+    expect(container.querySelectorAll('[data-label]').length).toBeGreaterThan(2)
   })
 
   it('takes the size a screen gives, nose to tail', () => {

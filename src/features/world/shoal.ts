@@ -6,6 +6,7 @@ import { depthsOf, depthY, type Depths } from './depth'
 import type { Build } from './extent'
 import { answer, curious, drawn, knock, noKnocks, type Finger } from './glass'
 import type { Shot, Swimmer } from './shot'
+import { roomOf } from './marks'
 import { giveWay, leanApart, nextSwap, partWays, shareOut, swapSides, type Cat, type Sided } from './sides'
 import { sizeOf } from './size'
 import { slotOf } from './slot'
@@ -46,6 +47,8 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
   const later: { at: number; run: () => void }[] = []
   const shoal = { actors: [] as Actor[], /** Where Nina is, for the screens that hold her. */ cat: null as Cat | null, sync, step, rest, under, tap, hold, feed, calm: () => stage.quiet }
   let [shot, depths, width, x0]: [Shot | null, Depths | null, number, number] = [null, null, 1, 0]
+  /** What the thermometer leaves of the screen. */
+  const room = () => roomOf(shot, width, EDGE)
   let swap = nextSwap(rnd)
   let last = { x: 0, surface: 0, floor: 1 }
   let finger: Finger | null = null
@@ -57,18 +60,24 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
   function water(a: Actor, cam: Camera): void {
     const { mind: { pond, s, sp }, side } = a
     const tank = tankOf(a)
-    const [left, right] = tank ? [tank.left, tank.right] : [cam.x, cam.x + width]
-    Object.assign(pond, { left: left + EDGE, right: right - EDGE, surface: cam.surface, floor: cam.floor - (tank?.lift ?? 0) })
-    if (!tank && side && sp.still > 0) pond[side < 0 ? 'right' : 'left'] = cam.x + width / 2 - side * s.length * 0.03
+    const { wide, right } = room()
+    Object.assign(pond, { left: (tank?.left ?? cam.x) + EDGE, right: tank ? tank.right - EDGE : cam.x + right, surface: cam.surface, floor: cam.floor - (tank?.lift ?? 0) })
+    if (!tank && side && sp.still > 0) pond[side < 0 ? 'right' : 'left'] = cam.x + wide / 2 - side * s.length * 0.03
   }
   function glassOf(a: Actor, { x }: Camera, { top, bottom }: Shot): Glass {
-    const { left, right, lift } = tankOf(a) ?? { left: x, right: x + width, lift: 0 }
-    return { x: [left + EDGE, right - EDGE], y: [top + BRIM, bottom - lift - BRIM] }
+    const tank = tankOf(a)
+    return { x: tank ? [tank.left + EDGE, tank.right - EDGE] : [x + EDGE, x + room().right], y: [top + BRIM, bottom - (tank?.lift ?? 0) - BRIM] }
+  }
+
+  /** At once in the water, all of it. */
+  function whole(a: Actor, cam: Camera, view: Shot): void {
+    a.whole = { x: true, y: true }
+    contain(a, { x: a.mind.s.x, y: a.mind.s.y }, glassOf(a, cam, view), 0)
   }
 
   const fits = (a: Actor) => {
     const free = shot ? shot.bottom - shot.top : 400
-    return Math.min(sizeOf(a.swimmer), width - 2 * EDGE - 8, ((free - 12) / (a.build.above + a.build.below)) * a.build.span)
+    return Math.min(sizeOf(a.swimmer), room().wide - 2 * EDGE - 8, ((free - 12) / (a.build.above + a.build.below)) * a.build.span)
   }
   function grow({ mind, build }: Actor, length: number): void {
     const k = length / build.span
@@ -93,7 +102,7 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
     else {
       const free = (x: number, y: number) => spots.reduce((least, o) => (o === mind.spot ? least : Math.min(least, Math.hypot(x - o.x, (y - o.y) * 1.6) - o.r)), 900)
       const at = Array.from({ length: s.ml === null ? 24 : 1 }, () => {
-        const x = s.ml === null ? own.between(pond.left + body.length * 0.62, pond.right - body.length * 0.62) : pond.left + width * (nth % 2 ? 0.68 : 0.32)
+        const x = s.ml === null ? own.between(pond.left + body.length * 0.62, pond.right - body.length * 0.62) : pond.left + room().wide * (nth % 2 ? 0.68 : 0.32)
         const y = pond.surface + tall[0] + (pond.floor - pond.surface - tall[0] - tall[1]) * (s.tank && shot ? clamp(slotOf(shot.cast, s) + own.between(-0.05, 0.05), 0, 1) : own.between(...sp.roam))
         return { x, y }
       }).reduce((best, p) => (free(p.x, p.y) > free(best.x, best.y) ? p : best))
@@ -155,7 +164,8 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
       if (!now && !s.ghost) fresh.add(actor)
     }
     level(fresh)
-    if (shot.scroll === undefined) shareOut(shoal.actors, cam.x + width / 2)
+    for (const a of fresh) whole(a, cam, next)
+    if (shot.scroll === undefined) shareOut(shoal.actors, cam.x + room().wide / 2)
     else for (const a of shoal.actors) a.side = 0
     stage.quiet = clamp((shoal.actors.length - 2) / 10, 0, 1)
   }
@@ -171,7 +181,7 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
     knocks.wary = Math.max(0, knocks.wary - dt / 7)
     for (const l of later.splice(0)) if (l.at <= stage.now) l.run(); else later.push(l)
     const cat = shot?.scroll === undefined ? shoal.cat : null
-    if (cat) giveWay(shoal.actors, cat, w)
+    if (cat) giveWay(shoal.actors, cat, room().wide)
     swap -= dt
     if (swap < 0 && !cat) {
       swap = nextSwap(rnd)
@@ -207,14 +217,14 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
     width = w
     x0 = cam.x
     shoal.actors = shoal.actors.filter((a) => !a.leaving)
-    shoal.actors.filter((a) => !tankOf(a)).forEach((a, i, all) => (a.mind.s.x = cam.x + (width * (i + 1)) / (all.length + 1)))
+    shoal.actors.filter((a) => !tankOf(a)).forEach((a, i, all) => (a.mind.s.x = cam.x + (room().wide * (i + 1)) / (all.length + 1)))
     for (const a of shoal.actors) {
       a.shown = 1
       water(a, cam)
       grow(a, fits(a))
       if (a.mind.band) a.mind.s.y = a.mind.band.y
       settle(a.mind)
-      if (shot) contain(Object.assign(a, { whole: { x: true, y: true } }), { x: a.mind.s.x, y: a.mind.s.y }, glassOf(a, cam, shot), 0)
+      if (shot) whole(a, cam, shot)
     }
   }
 
@@ -265,7 +275,7 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
     if (!eater || !shot) return null
     const { s, tall } = eater.mind
     const y = Math.max(eater.mind.pond.surface + tall[0] * 0.3, shot.top + tall[0] * 0.8)
-    const x = clamp(s.x, x0 + s.length * 0.6, x0 + width - s.length * 0.6)
+    const x = clamp(s.x, x0 + s.length * 0.6, x0 + room().wide - s.length * 0.6)
     notice(eater.mind, { kind: 'food', x, y })
     return { x: x - x0, y }
   }

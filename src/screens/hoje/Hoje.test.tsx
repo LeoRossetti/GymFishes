@@ -91,7 +91,7 @@ describe('Hoje', () => {
     const shot = currentShot()
     expect(shot?.biome).toBe('rio')
     expect(shot?.cast.map(({ key, fish, ml }) => [key, fish, ml])).toEqual([['u1', 'guppy', 1800], ['u2', 'clownfish', 2300]])
-    expect(shot?.ticks).toEqual([1000, 2000])
+    expect(shot?.scale).toBe(true)
   })
 
   it('keeps 2 L at the floor until somebody drinks more', () => {

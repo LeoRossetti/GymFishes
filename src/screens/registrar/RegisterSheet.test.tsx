@@ -338,6 +338,7 @@ describe('RegisterSheet', () => {
     await userEvent.click(screen.getByRole('button', { name: '+500' }))
     expect(screen.getByRole('group', { name: 'Você: 500 ml' })).toBeInTheDocument()
     expect(screen.getByText('Você fica 500 ml na frente')).toBeInTheDocument()
+    expect(currentShot()?.scale).toBe(true)
     expect(currentShot()?.cast.at(-1)).toMatchObject({ key: 'pouso', fish: 'tambaqui', ml: 500, ghost: true })
   })
 

@@ -5,6 +5,7 @@ import { LivingNina } from '@/features/cats/living'
 import type { NinaHandle } from '@/features/cats/NinaEFred'
 import { isNatal } from '@/features/natal/natal'
 import { depthY } from './depth'
+import { roomOf } from './marks'
 import type { Cat } from './sides'
 import { onFeed, type Shot, type Swimmer } from './shot'
 import { sizeOf } from './size'
@@ -20,10 +21,11 @@ export function waterOf(shot: Shot, s: Swimmer, width: number) {
   const tank = shot.scroll !== undefined && s.ml === null ? s.tank : undefined
   const { top } = shot
   const bottom = shot.bottom - (tank?.lift ?? 0)
-  const size = Math.min(sizeOf(s), (width - 16) / ACROSS, (bottom - top - 8) / DOWN)
+  const { wide, right } = roomOf(shot, width, EDGE)
+  const size = Math.min(sizeOf(s), (wide - 16) / ACROSS, (bottom - top - 8) / DOWN)
   const half = (size * DOWN) / 2 + 4
   const y = s.ml === null ? top + (bottom - top) * slotOf(shot.cast, s) : depthY(s.ml, shot)
-  return { page: tank?.left ?? null, size, water: { left: EDGE, top, right: width - EDGE, bottom }, target: { x: width / 2, y: Math.min(bottom - half, Math.max(top + half, y)) } }
+  return { page: tank?.left ?? null, size, water: { left: EDGE, top, right, bottom }, target: { x: wide / 2, y: Math.min(bottom - half, Math.max(top + half, y)) } }
 }
 
 export type Pets = Map<string, { tap: (x: number, y: number) => boolean; /** Where the screen holds her; null while she is on her way or roams. */ at: () => Cat | null }>

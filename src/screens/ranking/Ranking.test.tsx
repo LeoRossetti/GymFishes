@@ -87,6 +87,7 @@ describe('Ranking', () => {
 
   it('the leader swims on top of the scale', async () => {
     renderWithProviders(routed())
+    expect(currentShot()?.scale).toBe(true)
     expect(height('u1')).toBe(1)
     expect(height('u2')).toBeLessThan(1)
     await userEvent.click(button('Semana'))

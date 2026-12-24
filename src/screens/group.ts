@@ -3,6 +3,7 @@ import { colourOf } from '@/features/fish/colours'
 import type { Member } from '@/features/group/queries'
 import { memberName, selfFirst } from '@/features/group/useGroupData'
 import type { Biome, Swimmer } from '@/features/world/shot'
+import { accentOf } from '@/lib/accents'
 import { resultText } from '@/lib/result'
 import type { Person } from '@/ui/Placar'
 
@@ -23,6 +24,8 @@ export function inTheWater(members: readonly Member[], userId: string, totals: R
     fish: fishOf(m.fish_variant),
     colour: colourOf(m.fish_variant),
     ml: totals.get(m.id) ?? 0,
+    name: memberName(members, userId, m.id),
+    accent: accentOf(m.accent),
   }))
   const biome: Biome = habitatOf(fishOf(all[0]?.fish_variant ?? '')) === 'fresh' ? 'rio' : 'mar'
   return { people, cast, biome }

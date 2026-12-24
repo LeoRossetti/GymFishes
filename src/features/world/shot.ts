@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { FishId } from '@/features/fish/catalog'
+import type { Accent } from '@/lib/accents'
 
 export type Biome = 'rio' | 'mar'
 
@@ -12,6 +13,9 @@ export type Swimmer = {
   ml: number | null
   /** px from nose to tail; the species' own size at that place if left out. */
   size?: number
+  /** Whose it is, on the thermometer and under the fish; without them it is nobody's. */
+  name?: string
+  accent?: Accent
   /** See-through: where you would land. */
   ghost?: boolean
   /** Far away and dark: a locked fish. */
@@ -29,8 +33,8 @@ export type Shot = {
   cast: readonly Swimmer[]
   /** ml on top of the scale; nothing drunk is at the bottom. */
   fullMl: number
-  /** Depths marked on the right edge, in ml. */
-  ticks?: readonly number[]
+  /** The thermometer at the right edge, and a name under each fish. */
+  scale?: boolean
   /** Aquário: how far the panorama is scrolled, px. */
   scroll?: number
 }

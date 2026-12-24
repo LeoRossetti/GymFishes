@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { aimAt, homeOf, MOUTH, newCamera, PANORAMA, steer } from './camera'
 import { depthY } from './depth'
+import { RAIL } from './marks'
 import type { Shot, Swimmer } from './shot'
 import { newShoal } from './shoal'
 import { extentOf } from './extent'
@@ -145,6 +146,24 @@ describe('worn fish stay whole in the picture', () => {
       if (every(17)) w.shoal.feed('ana')
     })
     expect(room).toBeGreaterThan(-0.01)
+  })
+
+  it.each(PAIRS)('%s and %s never swim over the numbers of the thermometer', (one, two) => {
+    const w = water(hoje({ scale: true, cast: [{ ...me, fish: one, ml: 900 }, { ...ana, fish: two, ml: 1000 }] }))
+    let out = 999
+    for (const seconds of [0, 20, 20]) {
+      w.shoal.tap(60, 400)
+      w.live(seconds, () => {
+        for (const { mind: { s, sp }, build } of w.shoal.actors) out = Math.min(out, w.cam.x + W - RAIL - s.x - extentOf(s, sp.gait, build).right)
+      })
+    }
+    expect(out).toBeGreaterThan(2)
+  })
+
+  it('in a still picture they are beside the thermometer, too', () => {
+    const w = water(hoje({ scale: true }))
+    w.shoal.rest(w.cam, W)
+    for (const { mind: { s, sp }, build } of w.shoal.actors) expect(s.x + extentOf(s, sp.gait, build).right).toBeLessThan(w.cam.x + W - RAIL)
   })
 
   it('with a hat on and feelers hanging, in the little water over the add sheet', () => {
