@@ -32,13 +32,13 @@ describe('where the water is', () => {
 
   it('leaves a whole fish over the top mark, and a fish with its name under the lowest', () => {
     const v = depthsOf(hoje(0, 0))
-    expect(v.full - 170).toBeCloseTo(54, 0)
+    expect(v.full - 170).toBeCloseTo(68, 0)
     expect(620 - v.zero).toBeCloseTo(82, 0)
   })
 
   it('shrinks that room in little water', () => {
     const v = depthsOf(hoje(0, 0, { top: 200, bottom: 320 }))
-    expect(v.zero - v.full).toBeGreaterThan(70)
+    expect(v.zero - v.full).toBeGreaterThan(60)
   })
 
   it('keeps whoever is past the top of the scale at its end', () => expect(depthY(9000, hoje(0, 0))).toBe(depthsOf(hoje(0, 0)).full))

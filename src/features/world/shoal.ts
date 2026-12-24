@@ -31,8 +31,8 @@ const ease = (from: number, to: number, dt: number, tau: number) => to + (from -
 const [COMING, GOING] = [0.45, 0.3]
 /** px of water between a worn fish and the edge of the screen, and over and under it: the wave of the shore is 11 high. */
 const [EDGE, BRIM] = [12, 12]
-/** px a fish may stray from the depth of what it drank. */
-const SLACK = 13
+/** px a fish may stray from the level of what it drank, and those it has for it at the ends of the scale. */
+const [SLACK, EASE] = [13, 6]
 
 const seedOf = (key: string) => [...key].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7)
 
@@ -77,7 +77,7 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
 
   const fits = (a: Actor) => {
     const free = shot ? shot.bottom - shot.top : 400
-    return Math.min(sizeOf(a.swimmer), room().wide - 2 * EDGE - 8, ((free - 12) / (a.build.above + a.build.below)) * a.build.span)
+    return Math.min(sizeOf(a.swimmer, free), room().wide - 2 * EDGE - 8, ((free - 12) / (a.build.above + a.build.below)) * a.build.span)
   }
   function grow({ mind, build }: Actor, length: number): void {
     const k = length / build.span
@@ -127,7 +127,7 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
     leanApart(held).forEach((at, i) => {
       const { a: { mind }, a, up, down } = held[i]!
       // where all of it fits: against the glass it would never be content
-      const y = clamp(at, view.top + up + 2 * BRIM, view.bottom - down - 2 * BRIM)
+      const y = clamp(at, view.top + up + BRIM + EASE, view.bottom - down - BRIM - EASE)
       const moved = !mind.band || Math.abs(mind.band.y - y) > 6 || Math.abs(mind.s.y - y) > 60
       mind.band = { y, slack: SLACK }
       if (moved && !(fresh.has(a) && Math.abs(mind.s.y - y) < 6)) heed(mind)

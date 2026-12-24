@@ -12,7 +12,7 @@ import { onTheme, themeNow } from './theme'
 import { waterCss } from './water'
 
 /** The drawing's box for a fish so long from nose to tail. */
-const boxOf = (s: Swimmer) => (sizeOf(s) * VIEW_W) / 140
+const boxOf = (s: Swimmer, { top, bottom }: Shot) => (sizeOf(s, bottom - top) * VIEW_W) / 140
 
 export function StillWater({ shot }: { shot: Shot | null }) {
   const theme = useSyncExternalStore(onTheme, themeNow)
@@ -67,7 +67,7 @@ function Tank({ shot, cast }: { shot: Shot; cast: readonly Swimmer[] }) {
 
 /** `across`: 0 at the left edge, 1 at the right one, and whole at both. */
 function Swims({ shot, swimmer: s, across, middle }: { shot: Shot; swimmer: Swimmer; across: number; middle: number }) {
-  const width = boxOf(s)
+  const width = boxOf(s, shot)
   const height = (width * VIEW_H) / VIEW_W
   const bottom = shot.bottom - (s.ml === null ? (s.tank?.lift ?? 0) : 0)
   return (

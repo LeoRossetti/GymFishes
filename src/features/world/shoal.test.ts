@@ -323,6 +323,14 @@ describe('two at nearly the same depth', () => {
     expect(w.of('ghost').mind.band!.y).toBeCloseTo(depthY(1100, shot), 5)
   })
 
+  it.each([[170, 620, 5], [230, 456, 22], [230, 395, 30]])('stands at its mark or close to it, also at the ends and in little water: %d to %d', (top, bottom, off) => {
+    for (const ml of [0, 2000]) {
+      const shot = hoje({ top, bottom, cast: [{ ...me, ml }] })
+      // a tambaqui as it is, with a hat on
+      expect(Math.abs(water(shot, () => boxed(140, 48, 36)).of('me').mind.band!.y - depthY(ml, shot))).toBeLessThan(off)
+    }
+  })
+
   it('those that can stop keep to the level of what they drank', () => {
     const shot = hoje({ cast: [{ ...me, ml: 1250 }, { ...ana, ml: 1300 }] })
     const w = water(shot)
@@ -337,6 +345,17 @@ describe('two at nearly the same depth', () => {
 })
 
 describe('sizeOf', () => {
+  it('is smaller in little water, where two have to stand apart on the scale', () => {
+    const at = (free?: number) => sizeOf({ key: '', fish: 'tambaqui', ml: 500 }, free)
+    expect(at(460)).toBe(at())
+    expect(at(226)).toBeLessThan(at() * 0.92)
+    expect(at(165)).toBeLessThan(at(226))
+    expect(at(120)).toBeGreaterThan(75)
+    // a screen that says how large it wants one gets it, and the Aquário has its own sizes
+    expect(sizeOf({ key: '', fish: 'tambaqui', ml: 500, size: 250 }, 226)).toBe(250)
+    expect(sizeOf({ key: '', fish: 'tambaqui', ml: null }, 120)).toBe(sizeOf({ key: '', fish: 'tambaqui', ml: null }))
+  })
+
   it('brings a neon and a whale closer together where only two swim, and tells them apart where all do', () => {
     const pair = (fish: Swimmer['fish']) => sizeOf({ key: '', fish, ml: 1 })
     const all = (fish: Swimmer['fish']) => sizeOf({ key: '', fish, ml: null })

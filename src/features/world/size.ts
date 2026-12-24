@@ -1,9 +1,12 @@
 import type { Swimmer } from './shot'
 import { speciesOf } from './swim/species'
 
-/** px from nose to tail. Two alone are about as big as each other; where all of them swim, a whale is a whale. */
-export function sizeOf({ fish, size, ml, shadow }: Swimmer): number {
+/**
+ * px from nose to tail. Two alone are about as big as each other; where all of them swim, a whale is a whale. In little
+ * water, `free` px of it, two are smaller: they have to stand apart on a short scale.
+ */
+export function sizeOf({ fish, size, ml, shadow }: Swimmer, free = Infinity): number {
   if (size) return size
   const own = speciesOf(fish).size
-  return (ml === null ? 51 + own * 0.64 : 120 + own * 0.16) * (shadow ? 0.62 : 1)
+  return (ml === null ? 51 + own * 0.64 : Math.min(120 + own * 0.16, 40 + free * 0.36)) * (shadow ? 0.62 : 1)
 }

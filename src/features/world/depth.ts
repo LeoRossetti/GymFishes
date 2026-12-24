@@ -16,7 +16,7 @@ export type Depths = {
 }
 
 /** Room for a whole fish over the scale, and for one with its name under it; a share of the water when there is little. */
-const [OVER, UNDER] = [{ px: 54, share: 0.14 }, { px: 82, share: 0.2 }]
+const [OVER, UNDER] = [{ px: 68, share: 0.2 }, { px: 82, share: 0.24 }]
 
 export function depthsOf({ top, bottom }: Free): Depths {
   const free = Math.max(1, bottom - top)
