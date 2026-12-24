@@ -136,7 +136,7 @@ function Tank({ userId, groupId, variant, entries }: Props) {
         >
           <div className="relative h-full" style={{ width: PANORAMA }}>
             {PAGES.map((_, i) => (
-              <span key={i} className="absolute inset-y-0 snap-start snap-always" style={{ left: stopOf(i, screen), width: screen }} />
+              <span key={i} data-stop={i} className="absolute inset-y-0 snap-start snap-always" style={{ left: stopOf(i, screen), width: screen }} />
             ))}
             <Stones secrets={collection.all.filter((f) => f.secret)} screen={screen} layer={layer} onOpen={show} />
           </div>

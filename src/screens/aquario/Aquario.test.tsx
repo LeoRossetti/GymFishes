@@ -100,6 +100,28 @@ describe('Aquário', () => {
     await waitFor(() => expect(currentShot()?.scroll).toBe(300))
   })
 
+  it('lets go of a page once a finger has clearly left it, so that a thumb swipe turns it', async () => {
+    renderWithProviders(<Aquario />)
+    const scroller = document.querySelector<HTMLElement>('.panorama')!
+    const to = (left: number) => act(() => { scroller.scrollLeft = left; scroller.dispatchEvent(new Event('scroll')) })
+    const holds = () => [...scroller.querySelectorAll('[data-stop]')].map((s) => s.classList.contains('snap-start'))
+    to(stopOf(1, innerWidth))
+    await waitFor(() => expect(currentShot()?.scroll).toBe(stopOf(1, innerWidth)))
+    to(stopOf(1, innerWidth) + 40)
+    expect(holds()).toEqual([true, true, true, true, true, true])
+    to(stopOf(1, innerWidth) - 90)
+    expect(holds()).toEqual([true, false, true, true, true, true])
+    // held still half way it is still the page it came from
+    await waitFor(() => expect(currentShot()?.scroll).toBe(stopOf(1, innerWidth) - 90))
+    to(stopOf(1, innerWidth) - 95)
+    expect(holds()).toEqual([true, false, true, true, true, true])
+    to(stopOf(1, innerWidth) + 10)
+    expect(holds()).toEqual([true, true, true, true, true, true])
+    to(stopOf(2, innerWidth))
+    await waitFor(() => expect(currentShot()?.scroll).toBe(stopOf(2, innerWidth)))
+    expect(holds()).toEqual([true, true, true, true, true, true])
+  })
+
   it.each(['whale', 'pirarucu', 'guppy'] as const)('opens on the page of your fish: %s', (fish) => {
     me.fish = fish
     renderWithProviders(<Aquario />)
