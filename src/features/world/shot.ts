@@ -53,6 +53,8 @@ const meals = channel<[key: string]>()
 const held: { shot: Shot }[] = []
 let shot: Shot | null = null
 let written = ''
+/** Where the finger has scrolled the panorama to, until a shot says something new about it. */
+let panned: number | null = null
 
 export const currentShot = () => shot
 export const subscribeShot = shots.on
@@ -65,6 +67,7 @@ export const emitTap = taps.say
 function show(next: Shot): void {
   const text = JSON.stringify(next)
   if (text === written) return
+  if (next.scroll !== shot?.scroll) panned = null
   shot = next
   written = text
   shots.say()
@@ -75,7 +78,18 @@ export function clearShot(): void {
   held.length = 0
   shot = null
   written = ''
+  panned = null
 }
+
+/** The panorama under a finger: straight from the scroll event, without a render. The shot's own `scroll` only has to be right when it changes. */
+export function setScroll(px: number): void {
+  panned = px
+  pans.say()
+}
+const pans = channel<[]>()
+export const onScroll = pans.on
+/** Where the panorama is now; nothing for a screen that stands still. */
+export const scrollNow = () => (shot?.scroll === undefined ? undefined : (panned ?? shot.scroll))
 
 /** The screen's only way in. The last view stays when a screen leaves, so the next one glides from it. */
 export function useShot(next: Shot): void {

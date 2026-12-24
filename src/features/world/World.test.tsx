@@ -1,8 +1,7 @@
-import { act, render, renderHook } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
-import { clearShot, useShot, type Shot } from './shot'
+import { act, fireEvent, render, renderHook } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { clearShot, useShot, useWorldTap, type Shot } from './shot'
 import { World } from './World'
-import { depthY } from './depth'
 
 const hoje: Shot = {
   biome: 'rio',
@@ -17,19 +16,6 @@ const hoje: Shot = {
 
 afterEach(clearShot)
 
-describe('depthY', () => {
-  it('puts nothing drunk under the surface and the full scale on the floor', () => {
-    expect(depthY(0, hoje)).toBe(150)
-    expect(depthY(2000, hoje)).toBe(700)
-    expect(depthY(1000, hoje)).toBe(425)
-  })
-
-  it('stays in the water whatever the number', () => {
-    expect(depthY(9000, hoje)).toBe(700)
-    expect(depthY(100, { ...hoje, floorMl: 0 })).toBe(150)
-  })
-})
-
 describe('World without WebGL', () => {
   it('shows who swims, the one who drank more deeper', () => {
     const { container } = render(<World />)
@@ -42,5 +28,38 @@ describe('World without WebGL', () => {
   it('is scenery to a screen reader', () => {
     const { container } = render(<World />)
     expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true')
+  })
+  it('marks the depths a screen asks for', () => {
+    const { container } = render(<World />)
+    act(() => void renderHook(() => useShot({ ...hoje, ticks: [1000, 2000] })))
+    expect([...container.querySelectorAll('[data-tick]')].map((t) => t.textContent)).toEqual(['1 L', '2 L'])
+  })
+
+  it('takes the size a screen gives, nose to tail', () => {
+    const { container } = render(<World />)
+    act(() => void renderHook(() => useShot({ ...hoje, cast: [{ key: 'me', fish: 'tambaqui', ml: 1000, size: 260 }] })))
+    expect(Number(container.querySelector('[data-fish="tambaqui"]')?.getAttribute('width'))).toBeGreaterThan(260)
+  })
+
+  it('still says whose fish a finger is on', () => {
+    const heard = vi.fn()
+    const { container } = render(<World />)
+    act(() => {
+      renderHook(() => useShot(hoje))
+      renderHook(() => useWorldTap(heard))
+    })
+    const me = container.querySelector('[data-swimmer="me"]')!
+    me.getBoundingClientRect = () => new DOMRect(100, 300, 150, 90)
+    const tap = (x: number, y: number) => {
+      for (const type of ['pointerdown', 'pointerup']) {
+        const e = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y })
+        Object.defineProperty(e, 'isPrimary', { value: true })
+        fireEvent(document.body, e)
+      }
+    }
+    tap(160, 340)
+    expect(heard).toHaveBeenLastCalledWith('me', 160, 340)
+    tap(20, 500)
+    expect(heard).toHaveBeenLastCalledWith(null, 20, 500)
   })
 })

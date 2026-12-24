@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { clearShot, currentShot, emitTap, feed, onFeed, subscribeShot, useShot, useWorldTap, type Shot } from './shot'
+import { clearShot, currentShot, emitTap, feed, onFeed, scrollNow, setScroll, subscribeShot, useShot, useWorldTap, type Shot } from './shot'
 
 const hoje: Shot = {
   biome: 'rio',
@@ -86,5 +86,29 @@ describe('taps and food', () => {
     stop()
     feed('me')
     expect(eats).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('setScroll', () => {
+  const aquario = (scroll: number): Shot => ({ biome: 'rio', top: 90, bottom: 700, floorMl: 2000, cast: [], scroll })
+
+  it('moves the panorama without a render, and nothing at all elsewhere', () => {
+    const { rerender } = renderHook(({ scroll }) => useShot(aquario(scroll)), { initialProps: { scroll: 0 } })
+    const heard = vi.fn()
+    const off = subscribeShot(heard)
+    setScroll(120)
+    expect(scrollNow()).toBe(120)
+    expect(heard).not.toHaveBeenCalled()
+    rerender({ scroll: 0 })
+    expect(scrollNow()).toBe(120)
+    rerender({ scroll: 1400 })
+    expect(scrollNow()).toBe(1400)
+    off()
+  })
+
+  it('means nothing to a screen that stands still', () => {
+    renderHook(() => useShot({ biome: 'mar', top: 90, bottom: 700, floorMl: 2000, cast: [] }))
+    setScroll(300)
+    expect(scrollNow()).toBeUndefined()
   })
 })

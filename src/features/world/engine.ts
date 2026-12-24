@@ -1,0 +1,206 @@
+// The living water: one canvas, one clock. It follows the shot the screens ask for, sleeps when nobody can see it, and
+// gives everything back when it stops.
+import { sceneryOn, subscribeScenery } from '@/features/aquarium/tubeStyle'
+import { isNatal } from '@/features/natal/natal'
+import { aimAt, MOUTH, newCamera, settleCamera, steer, type Camera } from './camera'
+import { depthsOf, depthY } from './depth'
+import { newAnimals } from './draw/animals'
+import { compiled, openGl } from './draw/gl'
+import { newScene } from './draw/scene'
+import type { Finger } from './glass'
+import { lightOf, skinOf } from './light'
+import { newPace, paced } from './pace'
+import { newShoal, type Build } from './shoal'
+import { currentShot, onFeed, onScroll, scrollNow, subscribeShot, type Shot, type Swimmer } from './shot'
+import { sizeOf } from './size'
+import { newSpecks } from './specks'
+import { random } from './swim/random'
+import { onTheme, themeNow } from './theme'
+
+export type Water = { tap: (x: number, y: number) => string | null; hold: (at: Finger | null) => void; stop: () => void }
+export type Host = {
+  /** Where each of the shot's ticks is now, screen y; and the camera, x of the panorama. */
+  moved: (ticks: readonly number[], x: number) => void
+  /** Everybody is in the picture: the still one can go. */
+  living: () => void
+}
+
+/** Two frames of a 120 Hz screen make one of ours. */
+const SHORTEST = 11
+/** ms after which the picture shows even if a drawing is still on its way. */
+const PATIENCE = 1500
+
+/** Null without WebGL2. `still`: no clock at all, one picture whenever something changes (reduced motion). */
+export async function startWater(canvas: HTMLCanvasElement, host: Host, still = false): Promise<Water | null> {
+  const dpr = window.devicePixelRatio || 1
+  const opened = openGl(canvas, { antialias: dpr < 2.5 })
+  if (!opened) return null
+  const g = opened
+  const rnd = random(Math.floor(performance.now() * 1000))
+  const specks = newSpecks(rnd)
+  const animals = newAnimals(g, () => syncShoal())
+  const scene = newScene(g, animals, () => again())
+  await compiled(g.gl, [g.skin, g.fin, g.eye, ...scene.programs])
+  g.prime()
+  const pace = newPace(dpr)
+  const shoal = newShoal(buildOf, undefined, specks.blow)
+  const light = lightOf(themeNow())
+  let goal: Float32Array = light.slice()
+  let [width, height, time, scenery, raf, last, started] = [0, 0, rnd.between(0, 200), sceneryOn() ? 1 : 0, 0, 0, 0]
+  let cam: Camera | null = null
+  let ticks: number[] = []
+  let shown = false
+  let natal = isNatal()
+  let breath = rnd.between(4, 9)
+
+  /** The shot with the panorama where the finger has it. */
+  function shotNow(): Shot | null {
+    const shot = currentShot()
+    const scroll = scrollNow()
+    return shot && scroll !== shot.scroll ? { ...shot, scroll } : shot
+  }
+
+  function buildOf(s: Swimmer): Build | null {
+    const a = animals.get(s.fish, s.colour, (sizeOf(s) / 140) * pace.ratio, time)
+    if (!a) return null
+    const { frame, body } = a
+    const { box } = body.sprite.outline
+    return { span: frame.snout - frame.tail, above: frame.axis - box.y, below: box.y + box.h - frame.axis }
+  }
+
+  function syncShoal(): void {
+    const shot = shotNow()
+    if (!shot || !width) return
+    cam ??= newCamera(aimAt(shot))
+    shoal.sync(shot, cam, width)
+    again()
+  }
+
+  function resize(): void {
+    const box = canvas.parentElement
+    if (!box) return
+    // never more than the window: without its styles the canvas would grow its own box
+    ;[width, height] = [Math.min(box.clientWidth, window.innerWidth), Math.min(box.clientHeight, window.innerHeight + 100)]
+    const [w, h] = [Math.round(width * pace.ratio), Math.round(height * pace.ratio)]
+    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h })
+    syncShoal()
+  }
+
+  function step(dt: number, shot: Shot, camera: Camera): void {
+    time += dt
+    steer(camera, aimAt(shot), dt)
+    shoal.step(dt, camera, width)
+    specks.step(dt, camera.surface)
+    const k = 1 - Math.exp(-dt / 0.35)
+    for (let i = 0; i < light.length; i++) light[i]! += (goal[i]! - light[i]!) * k
+    scenery += Math.sign((sceneryOn() ? 1 : 0) - scenery) * Math.min(dt / 0.5, Math.abs((sceneryOn() ? 1 : 0) - scenery))
+    // now and then the ground lets go of some air
+    breath -= dt
+    if (breath < 0) {
+      breath = rnd.between(8, 17)
+      if (camera.floor < height) specks.blow({ x: camera.x + width * rnd.between(0.1, 0.9), y: camera.floor - 14, count: Math.round(rnd.between(2, 4)) })
+    }
+  }
+
+  /** What stands over the canvas follows the same camera. */
+  function tell(dt: number, shot: Shot, camera: Camera): void {
+    const depths = depthsOf(shot)
+    const to = (shot.ticks ?? []).map((ml) => depthY(ml, shot, depths) + camera.off.surface)
+    ticks = to.map((y, i) => (dt > 0 && ticks[i] !== undefined ? y + (ticks[i] - y) * Math.exp(-dt / 0.1) : y))
+    host.moved(ticks, camera.x)
+  }
+
+  function paint(dt: number, shot: Shot, camera: Camera): void {
+    if (animals.build(time)) again()
+    const biome = camera.x + width / 2 < MOUTH ? 'rio' : 'mar'
+    scene.draw(
+      { cam: camera, width, height, bottom: shot.bottom, ratio: pace.ratio, time, dt, light, scenery, actors: shoal.actors, specks: specks.shown(camera.x, skinOf(light, biome)), now: time, natal },
+      canvas.width, canvas.height,
+    )
+    if (shown) return
+    const here = shot.cast.every((s) => s.fish === 'nina' || shoal.actors.some((a) => a.key === s.key))
+    if (here || performance.now() - started > PATIENCE) {
+      shown = true
+      host.living()
+    }
+  }
+
+  /** Everything in its place at once, and nothing moves until the next change. */
+  function rest(): void {
+    raf = 0
+    const shot = shotNow()
+    if (!shot || !cam || !width) return
+    settleCamera(cam, aimAt(shot))
+    shoal.rest(cam, width)
+    light.set(goal)
+    scenery = sceneryOn() ? 1 : 0
+    paint(0, shot, cam)
+    tell(0, shot, cam)
+  }
+  function again(): void {
+    if (still && !raf && !document.hidden) raf = requestAnimationFrame(rest)
+  }
+
+  function frame(now: number): void {
+    raf = requestAnimationFrame(frame)
+    const ms = now - last
+    if (ms < SHORTEST) return
+    last = now
+    const shot = shotNow()
+    if (!shot || !cam || !width) return
+    if (shown && paced(pace, ms)) resize()
+    const dt = Math.min(ms, 60) / 1000
+    // the body of a fish wants small steps
+    const steps = Math.ceil(dt / 0.021)
+    for (let i = 0; i < steps; i++) step(dt / steps, shot, cam)
+    paint(dt, shot, cam)
+    tell(dt, shot, cam)
+  }
+
+  function wake(): void {
+    if (still) return again()
+    const awake = !document.hidden
+    if (awake === raf > 0) return
+    if (!awake) {
+      cancelAnimationFrame(raf)
+      raf = 0
+      return
+    }
+    last = performance.now()
+    natal = isNatal()
+    raf = requestAnimationFrame(frame)
+  }
+
+  const sized = new ResizeObserver(resize)
+  if (canvas.parentElement) sized.observe(canvas.parentElement)
+  document.addEventListener('visibilitychange', wake)
+  const relight = () => {
+    goal = lightOf(themeNow())
+    again()
+  }
+  const off = [subscribeShot(syncShoal), onScroll(again), subscribeScenery(again), onTheme(relight), onFeed((key) => {
+    const at = still ? null : shoal.feed(key)
+    if (at && cam) specks.crumbs(at.x + cam.x, at.y)
+  })]
+  resize()
+  started = performance.now()
+  wake()
+
+  return {
+    tap(x, y) {
+      if (still) return shoal.under(x, y)?.key ?? null
+      specks.ring(x, y)
+      return shoal.tap(x, y)
+    },
+    hold: still ? () => {} : shoal.hold,
+    stop() {
+      cancelAnimationFrame(raf)
+      off.forEach((f) => f())
+      sized.disconnect()
+      document.removeEventListener('visibilitychange', wake)
+      scene.close()
+      animals.close()
+      g.close()
+    },
+  }
+}

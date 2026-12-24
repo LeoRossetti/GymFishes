@@ -1,0 +1,280 @@
+// Everybody in the water right now: who arrives, who stays (the same key keeps swimming), who leaves, and what a finger
+// does to them. x is the panorama's, y the screen's. No pixels here.
+import { habitatOf } from '@/features/fish/catalog'
+import { homeOf, MOUTH, PANORAMA, type Camera } from './camera'
+import { depthsOf, depthY, type Depths } from './depth'
+import { answer, curious, drawn, knock, noKnocks, type Finger } from './glass'
+import type { Shot, Swimmer } from './shot'
+import { nextSwap, partWays, shareOut, swapSides, type Sided } from './sides'
+import { sizeOf } from './size'
+import { goTo } from './swim/acts'
+import { heed, mingle, newMind, notice, settle, startled, think, type Mind, type Stage } from './swim/brain'
+import type { Bubble, Pond, Spot } from './swim/pond'
+import { random } from './swim/random'
+import { speciesOf } from './swim/species'
+import { reach } from './swim/swimmer'
+
+/** What the drawing says of the animal, in its 160 units: nose to tail, and how high it stands over its spine and under it. */
+export type Build = { span: number; above: number; below: number }
+export type Actor = Sided & {
+  key: string
+  swimmer: Swimmer
+  build: Build
+  /** 0 not there yet .. 1. */
+  shown: number
+  /** Whole in the picture, and held there; one still on its way in is not. */
+  whole: boolean
+}
+
+const clamp = (v: number, a: number, b: number) => Math.min(Math.max(a, b), Math.max(Math.min(a, b), v))
+const ease = (from: number, to: number, dt: number, tau: number) => to + (from - to) * Math.exp(-dt / tau)
+/** Seconds to come out of the haze, and to go back into it. */
+const [COMING, GOING] = [0.45, 0.3]
+/** px of water between a worn fish and the edge of the screen. */
+const EDGE = 12
+/** px a fish may stray from the depth of what it drank. */
+const SLACK = 13
+
+const seedOf = (key: string) => [...key].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7)
+
+export type Shoal = ReturnType<typeof newShoal>
+
+/** `buildOf`: null while its drawing is on the way; call `sync` again when it is there. */
+export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floor(Math.random() * 1e9), blow: (b: Bubble) => void = () => {}) {
+  const rnd = random(seed)
+  const spots: Spot[] = []
+  const stage: Stage = { now: 0, freeAt: 1.5, gap: [2, 5], quiet: 0 }
+  const knocks = noKnocks()
+  const later: { at: number; run: () => void }[] = []
+  const shoal = { actors: [] as Actor[], sync, step, rest, under, tap, hold, feed, calm: () => stage.quiet }
+  let [shot, depths, width, x0]: [Shot | null, Depths | null, number, number] = [null, null, 1, 0]
+  let swap = nextSwap(rnd)
+  let last = { x: 0, surface: 0, floor: 1 }
+  let finger: Finger | null = null
+
+  /** In a panorama only those without a depth of their own roam it; the others are held by the screen. */
+  const held = (a: Pick<Actor, 'swimmer'>) => shot?.scroll === undefined || a.swimmer.ml !== null
+
+  /** The water it may swim in: the screen's, or its own half of the panorama and a little beyond it. */
+  function water({ swimmer, mind, side }: Actor, cam: Camera): void {
+    const { pond } = mind
+    pond.surface = cam.surface
+    pond.floor = cam.floor
+    const out = mind.s.length * 0.7
+    if (held({ swimmer })) {
+      ;[pond.left, pond.right] = [cam.x + EDGE, cam.x + width - EDGE]
+      const half = cam.x + width / 2 - side * mind.s.length * 0.03
+      if (side && mind.sp.still > 0) pond[side < 0 ? 'right' : 'left'] = half
+    }
+    else if (habitatOf(swimmer.fish) === 'fresh') [pond.left, pond.right] = [-out, MOUTH - 24]
+    else [pond.left, pond.right] = [MOUTH + 24, PANORAMA + out]
+  }
+
+  const fits = (a: Actor) => {
+    const free = shot ? shot.bottom - shot.top : 400
+    return Math.min(sizeOf(a.swimmer), width - 2 * EDGE - 8, ((free - 12) / (a.build.above + a.build.below)) * a.build.span)
+  }
+  function grow({ mind, build }: Actor, length: number): void {
+    const k = length / build.span
+    Object.assign(mind.s, { length, size: 160 * k })
+    mind.tall = [build.above * k, build.below * k]
+    mind.spot.r = length * 0.5
+  }
+
+  function place(s: Swimmer, build: Build, cam: Camera, was?: Actor): Actor {
+    const own = random(seedOf(s.key) ^ seed)
+    const sp = speciesOf(s.fish)
+    const pond: Pond = { left: 0, right: 1, surface: 0, floor: 1, depth: 90, sights: [] }
+    const twin = was ?? (s.ghost ? shoal.actors.find((a) => a.swimmer.fish === s.fish && !a.leaving) : undefined)
+    const nth = shoal.actors.filter((a) => !a.leaving && !a.swimmer.ghost).length
+    const lane = s.shadow ? -1 : s.ml === null ? own.between(-0.8, 0.9) : nth % 2 ? -0.35 : 0.35
+    const mind = newMind(sp, pond, { x: 0, y: 0, dir: nth % 2 ? -1 : 1, size: 160, length: build.span, tall: [build.above, build.below], lane, seed: own.next() * 1e9, hold: 0.8 }, blow, spots)
+    const actor: Actor = { key: s.key, swimmer: s, mind, build, shown: 0, whole: false, leaving: false, side: 0 }
+    grow(actor, fits(actor))
+    water(actor, cam)
+    const { s: body, tall } = mind
+    if (twin) Object.assign(body, { x: twin.mind.s.x, y: twin.mind.s.y, heading: twin.mind.s.heading, goal: twin.mind.s.goal })
+    else {
+      // the worn ones, and the first two others of each water, begin where its view opens
+      const home = homeOf(habitatOf(s.fish) === 'fresh' ? 'rio' : 'mar')
+      const there = shoal.actors.filter((a) => a.key === a.swimmer.fish && habitatOf(a.swimmer.fish) === habitatOf(s.fish)).length
+      const [from, to] = s.ml === null && (s.key !== s.fish || there < 2) ? [home, home + width] : [pond.left, pond.right]
+      const free = (x: number, y: number) => spots.reduce((least, o) => (o === mind.spot ? least : Math.min(least, Math.hypot(x - o.x, (y - o.y) * 1.6) - o.r)), 900)
+      const at = Array.from({ length: s.ml === null ? 24 : 1 }, () => {
+        const x = s.ml === null ? own.between(from + body.length * 0.62, to - body.length * 0.62) : pond.left + width * (nth % 2 ? 0.68 : 0.32)
+        const y = pond.surface + tall[0] + (pond.floor - pond.surface - tall[0] - tall[1]) * own.between(...sp.roam)
+        return { x, y }
+      }).reduce((best, p) => (free(p.x, p.y) > free(best.x, best.y) ? p : best))
+      Object.assign(body, at)
+      if (s.ml !== null && shot && depths) body.y = depthY(s.ml, shot, depths)
+      mind.home.t = clamp((body.y - pond.surface - tall[0]) / Math.max(1, pond.floor - pond.surface - tall[0] - tall[1]), 0, 1)
+    }
+    body.pose.yaw.fill(body.heading)
+    Object.assign(mind.spot, { x: body.x, y: body.y })
+    return actor
+  }
+
+  /** Its depth, from what it drank. */
+  function sink(a: Actor, fresh: boolean): void {
+    if (!shot || !depths) return
+    if (a.swimmer.ml === null) return void (a.mind.band = undefined)
+    const y = depthY(a.swimmer.ml, shot, depths)
+    const moved = !a.mind.band || Math.abs(a.mind.band.y - y) > 6 || Math.abs(a.mind.s.y - y) > 60
+    a.mind.band = { y, slack: SLACK }
+    if (moved && !(fresh && Math.abs(a.mind.s.y - y) < 6)) heed(a.mind)
+  }
+
+  function leave(a: Actor): void {
+    a.leaving = true
+    const i = spots.indexOf(a.mind.spot)
+    if (i >= 0) spots.splice(i, 1)
+  }
+
+  function sync(next: Shot, cam: Camera, w: number): void {
+    const early = shot === null
+    ;[shot, depths, width] = [next, depthsOf(next), w]
+    if (early) last = { x: cam.x, surface: cam.surface, floor: cam.floor }
+    for (const a of shoal.actors) if (!a.leaving && !next.cast.some((s) => s.key === a.key)) leave(a)
+    for (const s of next.cast) {
+      const now = shoal.actors.find((a) => a.key === s.key && !a.leaving)
+      const same = now && now.swimmer.fish === s.fish && now.swimmer.colour === s.colour && !now.swimmer.shadow === !s.shadow
+      if (same) {
+        now.swimmer = s
+        sink(now, false)
+        continue
+      }
+      const build = buildOf(s)
+      if (!build) continue
+      const actor = place(s, build, cam, now)
+      if (now) leave(now)
+      shoal.actors.push(actor)
+      sink(actor, !now && !s.ghost)
+    }
+    if (shot.scroll === undefined) shareOut(shoal.actors, cam.x + width / 2)
+    else for (const a of shoal.actors) a.side = 0
+    stage.quiet = clamp((shoal.actors.length - 2) / 10, 0, 1)
+  }
+
+  /** Further out than a nudge brings it back. */
+  const outside = ({ s, pond }: Mind) => s.x < pond.left - s.length * 0.2 || s.x > pond.right + s.length * 0.2
+  const visible = ({ mind: { s } }: Actor, x: number) => s.x + s.length * 0.6 > x && s.x - s.length * 0.6 < x + width
+
+  /** Nose and tail stay inside the glass: it slows down before the edge, and turning there it pushes itself off. */
+  function contain(a: Actor, was: number, left: number, dt: number): void {
+    const { s } = a.mind
+    const [l, r] = reach(s)
+    const [min, max] = [left + EDGE - l, left + width - EDGE - r]
+    a.whole ||= s.x >= min && s.x <= max
+    if (!a.whole) {
+      // on its way in it does not dawdle at the edge
+      const way = clamp(s.x, min, max) - s.x
+      s.x += Math.sign(way) * Math.min(Math.abs(way), s.length * 0.8 * dt)
+      return
+    }
+    const gap = s.x > was ? max - was : was - min
+    s.x = clamp(was + (s.x - was) * clamp(gap / (s.length * 0.22), 0.1, 1), min, max)
+  }
+
+  function step(dt: number, cam: Camera, w: number): void {
+    width = w
+    x0 = cam.x
+    stage.now += dt
+    knocks.wary = Math.max(0, knocks.wary - dt / 7)
+    for (const l of later.splice(0)) if (l.at <= stage.now) l.run(); else later.push(l)
+    swap -= dt
+    if (swap < 0) {
+      swap = nextSwap(rnd)
+      swapSides(shoal.actors)
+    }
+    partWays(shoal.actors, dt)
+    const [dx, dy, tall] = [cam.x - last.x, cam.surface - last.surface, (cam.floor - cam.surface) / Math.max(1, last.floor - last.surface)]
+    for (const a of shoal.actors) {
+      const { mind } = a
+      const { s } = mind
+      a.shown = a.leaving ? Math.max(0, a.shown - dt / GOING) : Math.min(1, a.shown + dt / COMING)
+      // the camera takes along whom the screen holds; one that was out of sight comes in at the nearer side
+      if (held(a)) s.x = clamp(visible(a, last.x) ? s.x + dx : s.x, cam.x - s.length * 0.7, cam.x + width + s.length * 0.7)
+      s.y = mind.band ? s.y + dy * 0.35 : cam.surface + (s.y - last.surface) * tall
+      grow(a, ease(s.length, fits(a), dt, 0.28))
+      water(a, cam)
+      if (outside(mind) && mind.act.name !== 'nada') mind.act = goTo(mind, (mind.pond.left + mind.pond.right) / 2, mind.band?.y ?? s.y, { speed: Math.max(1.2, mind.sp.speed) })
+      const was = s.x
+      think(mind, dt, stage)
+      if (held(a)) contain(a, was, cam.x, dt)
+      else a.whole = false
+    }
+    mingle(shoal.actors.filter((a) => !a.swimmer.ghost && !a.leaving).map((a) => a.mind), dt)
+    shoal.actors = shoal.actors.filter((a) => a.shown > 0 || !a.leaving)
+    last = { x: cam.x, surface: cam.surface, floor: cam.floor }
+  }
+
+  /** For a still picture: everybody whole, side by side, at their depth. */
+  function rest(cam: Camera, w: number): void {
+    width = w
+    x0 = cam.x
+    shoal.actors = shoal.actors.filter((a) => !a.leaving)
+    shoal.actors.filter(held).forEach((a, i, all) => (a.mind.s.x = cam.x + (width * (i + 1)) / (all.length + 1)))
+    for (const a of shoal.actors) {
+      a.shown = 1
+      water(a, cam)
+      grow(a, fits(a))
+      if (a.mind.band) a.mind.s.y = a.mind.band.y
+      if (held(a)) contain(Object.assign(a, { whole: true }), a.mind.s.x, cam.x, 0)
+      settle(a.mind)
+    }
+  }
+
+  /** Who is under this point of the screen, the nearest to the glass first. */
+  function under(x: number, y: number): Actor | undefined {
+    const on = ({ mind: { s, tall } }: Actor) => {
+      const [halfX, halfY] = [Math.max(24, s.length * 0.52), Math.max(24, (tall[0] + tall[1]) * 0.5)]
+      return ((x + x0 - s.x) / halfX) ** 2 + ((y - s.y - (tall[1] - tall[0]) / 2) / halfY) ** 2 < 1
+    }
+    return shoal.actors.filter((a) => !a.leaving && !a.swimmer.ghost && on(a)).sort((a, b) => b.mind.s.z - a.mind.s.z)[0]
+  }
+
+  function tap(x: number, y: number): string | null {
+    knock(knocks, stage.now)
+    const hit = under(x, y)
+    const at = { x: x + x0, y }
+    if (hit) startled(hit.mind, at.x)
+    for (const a of shoal.actors) {
+      if (a === hit || a.leaving || a.swimmer.ghost || a.swimmer.shadow || !visible(a, x0)) continue
+      // the knock takes a moment to reach them, and nobody answers in step with the others
+      const reach = Math.hypot(a.mind.s.x - at.x, a.mind.s.y - y) / 900 + rnd.between(0.03, 0.2)
+      const wary = knocks.wary
+      later.push({ at: stage.now + reach, run: () => (a.mind.act = answer(a.mind, at, wary) ?? a.mind.act) })
+    }
+    return hit?.key ?? null
+  }
+
+  /** A finger resting on the glass, where it is now, or null when it lifts. */
+  function hold(at: Finger | null): void {
+    const first = finger === null && at !== null
+    finger = at && { x: at.x + x0, y: at.y }
+    if (!first || !finger) return
+    const to = finger
+    const near = (a: Actor) => Math.hypot(a.mind.s.x - to.x, a.mind.s.y - to.y)
+    shoal.actors
+      .filter((a) => !a.leaving && !a.swimmer.ghost && !a.swimmer.shadow && curious(a.mind) && near(a) < 520)
+      .sort((a, b) => near(a) - near(b))
+      .slice(0, 4)
+      .forEach((a, i) => {
+        const side = i % 2 ? 1 : -1
+        later.push({ at: stage.now + rnd.between(0.05, 0.35) * (i + 1), run: () => (a.mind.act = drawn(a.mind, () => finger, side, i < 2 ? 0 : i === 2 ? -1.6 : 1.6)) })
+      })
+  }
+
+  /** Something to eat for whoever just drank. Returns where it falls in, on the screen. */
+  function feed(key: string): { x: number; y: number } | null {
+    const eater = shoal.actors.find((a) => a.key === key && !a.leaving)
+    if (!eater || !shot) return null
+    const { s, tall } = eater.mind
+    const y = Math.max(eater.mind.pond.surface + tall[0] * 0.3, shot.top + tall[0] * 0.8)
+    const x = clamp(s.x, x0 + s.length * 0.6, x0 + width - s.length * 0.6)
+    notice(eater.mind, { kind: 'food', x, y })
+    return { x: x - x0, y }
+  }
+
+  return shoal
+}
