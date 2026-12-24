@@ -31,4 +31,11 @@ describe('Button', () => {
     render(<Button variant="danger">Excluir</Button>)
     expect(screen.getByRole('button').className).toContain('text-danger')
   })
+
+  it('is written the way we speak, big, and tall enough for a thumb', () => {
+    render(<Button>Usar este peixe</Button>)
+    const button = screen.getByRole('button', { name: 'Usar este peixe' })
+    expect(button).toHaveClass('text-[17px]', 'min-h-[48px]')
+    expect(button).not.toHaveClass('uppercase')
+  })
 })

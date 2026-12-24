@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FULL_ML, HABITAT_WATER, mixOklab, tubeWater } from './color'
-
-const START = { fill: '#1CB0F6', hi: '#62CDFF' }
+import { mixOklab } from './color'
 
 describe('mixOklab', () => {
   it('returns the ends at t=0 and t=1, in uppercase hex', () => {
@@ -11,29 +9,5 @@ describe('mixOklab', () => {
 
   it('matches the reference mix at the midpoint', () => {
     expect(mixOklab('#1CB0F6', '#2A9C80', 0.5)).toBe('#20A7BB')
-  })
-})
-
-describe('tubeWater', () => {
-  it('keeps the theme water at 0 ml and for negative amounts', () => {
-    expect(tubeWater(0, 'fresh', START)).toEqual(START)
-    expect(tubeWater(-100, 'salt', START)).toEqual(START)
-  })
-
-  it('reaches the habitat water at 2 L and stays there', () => {
-    expect(FULL_ML).toBe(2000)
-    for (const h of ['fresh', 'salt'] as const) {
-      expect(tubeWater(2000, h, START)).toEqual(HABITAT_WATER[h])
-      expect(tubeWater(5000, h, START)).toEqual(HABITAT_WATER[h])
-    }
-  })
-
-  it('is halfway at 1 L, for fill and highlight', () => {
-    for (const h of ['fresh', 'salt'] as const) {
-      expect(tubeWater(1000, h, START)).toEqual({
-        fill: mixOklab(START.fill, HABITAT_WATER[h].fill, 0.5),
-        hi: mixOklab(START.hi, HABITAT_WATER[h].hi, 0.5),
-      })
-    }
   })
 })

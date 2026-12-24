@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { render } from '@testing-library/react'
-import { Calendar, Camera, Check, Clock, Close, Drop, FishIcon, Flame, Note, Plus, Trophy } from './icons'
+import { Backspace, Calendar, Camera, Check, ChevronLeft, ChevronUp, Clear, Clock, Close, Drop, FishIcon, Flame, Glass, Keys, Minus, Note, Plus, Trophy } from './icons'
 
-const ALL = { Drop, Trophy, Calendar, FishIcon, Plus, Flame, Camera, Note, Clock, Check, Close }
+const ALL = { Drop, Trophy, Calendar, FishIcon, Plus, Minus, Flame, Camera, Note, Clock, Check, Close, Clear, ChevronUp, ChevronLeft, Backspace, Keys, Glass }
 
 describe('icons', () => {
   it('every icon is a hidden svg sized by the size prop, drawn in currentColor', () => {
@@ -23,46 +23,26 @@ describe('icons', () => {
     expect(container.querySelector('svg')).toHaveAttribute('width', '24')
   })
 
-  it('filled and hollow behavior for Drop, Trophy, Calendar, FishIcon', () => {
-    // Drop: first path's fill toggles
-    const dropHollow = render(<Drop />)
-    expect(dropHollow.container.querySelector('path')).toHaveAttribute('fill', 'none')
-    dropHollow.unmount()
-    const dropSolid = render(<Drop filled />)
-    expect(dropSolid.container.querySelector('path')).toHaveAttribute('fill', 'currentColor')
-    dropSolid.unmount()
+  it('the four tab icons are outlines until their tab is open, then solid', () => {
+    for (const [name, Icon] of Object.entries({ Drop, Trophy, Calendar, FishIcon })) {
+      const { container, rerender } = render(<Icon />)
+      const shape = () => container.querySelector('svg > :first-child')
+      expect(shape(), name).toHaveAttribute('fill', 'none')
+      rerender(<Icon filled />)
+      expect(shape(), name).toHaveAttribute('fill', 'currentColor')
+    }
+  })
 
-    // Trophy: first path (cup) fill toggles
-    const trophyHollow = render(<Trophy />)
-    expect(trophyHollow.container.querySelector('path')).toHaveAttribute('fill', 'none')
-    trophyHollow.unmount()
-    const trophySolid = render(<Trophy filled />)
-    expect(trophySolid.container.querySelector('path')).toHaveAttribute('fill', 'currentColor')
-    trophySolid.unmount()
-
-    // Calendar: the card rect fills solid like Drop; the header line reads as a cut-out
-    const calendarHollow = render(<Calendar />)
-    const calendarHollowFill = calendarHollow.container.querySelector('rect')?.getAttribute('fill')
-    expect(calendarHollowFill === null || calendarHollowFill === 'none').toBe(true)
-    calendarHollow.unmount()
-    const calendarSolid = render(<Calendar filled />)
-    expect(calendarSolid.container.querySelector('rect')).toHaveAttribute('fill', 'currentColor')
-    expect(calendarSolid.container.querySelector('path')).toHaveAttribute('stroke', 'var(--color-bg)')
-    calendarSolid.unmount()
-
-    // FishIcon: first two paths and circle fill toggle
-    const fishHollow = render(<FishIcon />)
-    const fishHollowPaths = fishHollow.container.querySelectorAll('path')
-    expect(fishHollowPaths[0]).toHaveAttribute('fill', 'none')
-    expect(fishHollowPaths[1]).toHaveAttribute('fill', 'none')
-    expect(fishHollow.container.querySelector('circle')).toHaveAttribute('fill', 'currentColor')
-    fishHollow.unmount()
-    const fishSolid = render(<FishIcon filled />)
-    const fishSolidPaths = fishSolid.container.querySelectorAll('path')
-    expect(fishSolidPaths[0]).toHaveAttribute('fill', 'currentColor')
-    expect(fishSolidPaths[1]).toHaveAttribute('fill', 'currentColor')
-    expect(fishSolid.container.querySelector('circle')).toHaveAttribute('fill', 'var(--color-bg)')
-    fishSolid.unmount()
+  it('what is drawn inside a tab icon is cut out of the solid one', () => {
+    const cut = 'var(--color-bg)'
+    const drop = render(<Drop filled />)
+    expect(drop.container.querySelectorAll('path')[1]).toHaveAttribute('stroke', cut)
+    const calendar = render(<Calendar filled />)
+    expect(calendar.container.querySelector('path')).toHaveAttribute('stroke', cut)
+    const fish = render(<FishIcon filled />)
+    expect(fish.container.querySelector('circle')).toHaveAttribute('fill', cut)
+    fish.rerender(<FishIcon />)
+    expect(fish.container.querySelector('circle')).toHaveAttribute('fill', 'currentColor')
   })
 
   it('stroke-only icons ignore the filled prop', () => {

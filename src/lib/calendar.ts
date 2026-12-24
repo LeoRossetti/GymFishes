@@ -1,15 +1,27 @@
 import { weekdayMon0, type DayKey } from './dates'
-import { daysOf, type Period } from './periods'
+import { containsDay, daysOf, type Period } from './periods'
+import { lastRegisterDay, type RankableEntry } from './rankings'
 
-export type FillStep = 0 | 1 | 2 | 3 | 4
+/** What fills one half of a day's glass. */
+export const GLASS_ML = 2000
 
-/** Five flat steps for a day's total (spec §5.4): none, <1 L, 1–2 L, 2–3 L, 3 L and up. */
-export function fillStep(ml: number): FillStep {
-  if (ml <= 0) return 0
-  if (ml < 1000) return 1
-  if (ml < 2000) return 2
-  if (ml < 3000) return 3
-  return 4
+/** How full a day's glass is, in proportion to 2 L; past that it stays full and `over` says there was more. */
+export function glassLevel(ml: number): { level: number; over: boolean } {
+  return { level: Math.min(1, ml / GLASS_ML), over: ml > GLASS_ML }
+}
+
+/** `open` days can be looked at: from the first register ever to today. */
+export type DayKind = 'before' | 'open' | 'future'
+
+export function dayKind(day: DayKey, { firstDay, today }: { firstDay: DayKey | undefined; today: DayKey }): DayKind {
+  if (day > today) return 'future'
+  return day >= (firstDay ?? today) ? 'open' : 'before'
+}
+
+/** The day a month opens on: its last one with a register, or its end when it has none. */
+export function landingDay(entries: readonly RankableEntry[], month: Period, today: DayKey): DayKey {
+  const last = lastRegisterDay(entries.filter((e) => containsDay(month, e.drank_on)))
+  return last ?? (month.end < today ? month.end : today)
 }
 
 /** A month laid out Monday-first: leading nulls pad the first week, then every day in order. */

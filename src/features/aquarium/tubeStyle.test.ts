@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { TUBE_STYLE_KEY, readTubeStyle, storeTubeStyle } from './tubeStyle'
+import { act, renderHook } from '@testing-library/react'
+import { TUBE_STYLE_KEY, readTubeStyle, sceneryOn, storeTubeStyle, subscribeScenery } from './tubeStyle'
+import { useTubeStyle } from './useTubeStyle'
 
 describe('tube style storage', () => {
   afterEach(() => {
@@ -44,5 +46,24 @@ describe('tube style storage', () => {
     })
     storeTubeStyle('agua')
     expect(readTubeStyle()).toBe('agua')
+  })
+
+  it('says whether the scenery shows, and tells whoever listens when that changes', () => {
+    const heard = vi.fn()
+    const stop = subscribeScenery(heard)
+    expect(sceneryOn()).toBe(true)
+    storeTubeStyle('agua')
+    expect(sceneryOn()).toBe(false)
+    expect(heard).toHaveBeenCalledTimes(1)
+    stop()
+    storeTubeStyle('cenario')
+    expect(heard).toHaveBeenCalledTimes(1)
+  })
+
+  it('every component that shows it follows the same pick', () => {
+    const here = renderHook(() => useTubeStyle())
+    const there = renderHook(() => useTubeStyle())
+    act(() => here.result.current.setStyle('agua'))
+    expect(there.result.current.style).toBe('agua')
   })
 })

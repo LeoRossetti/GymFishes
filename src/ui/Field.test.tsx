@@ -19,4 +19,10 @@ describe('Field', () => {
     render(<Field label="E-mail" />)
     expect(screen.getByLabelText('E-mail')).toHaveClass('text-[16px]')
   })
+
+  it('writes its label large enough to read, in sentence case', () => {
+    render(<Field label="Nome" />)
+    expect(screen.getByText('Nome')).toHaveClass('text-[15px]')
+    expect(screen.getByText('Nome')).not.toHaveClass('uppercase')
+  })
 })

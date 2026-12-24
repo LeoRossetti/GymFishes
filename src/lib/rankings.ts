@@ -81,3 +81,29 @@ export function firstRegisterDay(entries: readonly RankableEntry[]): DayKey | un
   }
   return first
 }
+
+/** Latest day with a live register, the one Histórico opens on. */
+export function lastRegisterDay(entries: readonly RankableEntry[]): DayKey | undefined {
+  let last: DayKey | undefined
+  for (const e of entries) {
+    if (!e.deleted_at && (last === undefined || e.drank_on > last)) last = e.drank_on
+  }
+  return last
+}
+
+/** On how many finished days of the period each member drank more than everybody else; a tie is nobody's. */
+export function daysWon(
+  entries: readonly RankableEntry[],
+  p: Period,
+  memberIds: readonly string[],
+  today: DayKey,
+): Map<string, number> {
+  const won = new Map(memberIds.map((id) => [id, 0]))
+  const days = new Set(live(entries, p).map((e) => e.drank_on))
+  for (const day of days) {
+    if (day >= today) continue
+    const [first, second] = standings(totalsForDay(entries, day), memberIds)
+    if (first && first.ml !== second?.ml) won.set(first.profileId, (won.get(first.profileId) ?? 0) + 1)
+  }
+  return won
+}

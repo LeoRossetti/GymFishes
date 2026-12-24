@@ -32,3 +32,12 @@ it('counts over a full second, easing out', () => {
   expect(opts.duration).toBe(1)
   expect(opts.ease).toEqual([0.23, 1, 0.32, 1])
 })
+
+it('snaps while it must stay still, and does not count what it missed afterwards', () => {
+  const { result, rerender } = renderHook(({ v, still }) => useCountUp(v, v, still), { initialProps: { v: 250, still: true } })
+  rerender({ v: 900, still: true })
+  expect(result.current).toBe(900)
+  rerender({ v: 900, still: false })
+  expect(result.current).toBe(900)
+  expect(animate).not.toHaveBeenCalled()
+})

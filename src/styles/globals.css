@@ -75,24 +75,7 @@ nav a:focus-visible {
   outline-offset: -2px;
 }
 
-@keyframes wave-back-drift {
-  to { transform: translateX(-260px); }
-}
-@keyframes wave-front-drift {
-  from { transform: translateX(-190px); }
-  to { transform: translateX(0); }
-}
-.wave-back { animation: wave-back-drift 7s linear infinite; }
-.wave-front { animation: wave-front-drift 4.5s linear infinite; }
-[data-waves='paused'] .wave-back,
-[data-waves='paused'] .wave-front { animation-play-state: paused; }
-.wave-static { display: none; height: 3px; background: var(--color-water-hi); }
-@media (prefers-reduced-motion: reduce) {
-  .wave-back, .wave-front { display: none; }
-  .wave-static { display: block; }
-}
-
-/* Fish idle loop (spec §6): shape only — paused with the water, off under reduced motion. */
+/* Fish idle loop (spec §6): shape only, off under reduced motion. */
 @keyframes fish-tail-wag {
   from { transform: rotate(-9deg); }
   to { transform: rotate(9deg); }
@@ -103,18 +86,8 @@ nav a:focus-visible {
 }
 .fish-tail { animation: fish-tail-wag 0.8s ease-in-out infinite alternate; }
 .fish-bob { animation: fish-bob 2.4s ease-in-out infinite alternate; }
-[data-waves='paused'] .fish-tail,
-[data-waves='paused'] .fish-bob { animation-play-state: paused; }
-/* !important: each bubble sets its `animation` shorthand inline, which would reset the play state to running. */
-[data-waves='paused'] .aq-bubble,
-[data-waves='paused'] .aq-bubble > g { animation-play-state: paused !important; }
-/* A piece a drink brings fades in (M10 §3.6); each tube's <style> names its new pieces. */
-@keyframes aq-fade {
-  from { opacity: 0; }
-}
 .fish-locked path,
 .fish-locked circle { fill: var(--color-ink-3); stroke: none; }
 @media (prefers-reduced-motion: reduce) {
   .fish-tail, .fish-bob { animation: none; }
-  .aq-bubble { display: none; }
 }

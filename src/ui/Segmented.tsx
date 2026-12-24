@@ -10,12 +10,12 @@ type Props<T extends string> = {
   label: string
 }
 
-/** Flat segmented control: one water-filled pill slides to the selected segment, the rest are quiet text. */
+/** Plain words side by side: the chosen one is white over a short bar of water that slides to it. */
 export function Segmented<T extends string>({ options, value, onChange, label }: Props<T>) {
-  const pill = useId()
+  const bar = useId()
   const reduced = useReducedMotion() ?? false
   return (
-    <div role="group" aria-label={label} className="flex rounded-control border border-line bg-surface-2 p-0.5">
+    <div role="group" aria-label={label} className="-mx-2 flex">
       {options.map((o) => {
         const selected = o.value === value
         return (
@@ -24,18 +24,18 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
             type="button"
             aria-pressed={selected}
             onClick={() => onChange(o.value)}
-            className={`relative min-h-[44px] flex-1 rounded-key text-[15px] font-extrabold ${
-              selected ? 'text-ink-on-water' : 'text-ink-2 active:bg-line transition-colors duration-100'
+            className={`relative min-h-[44px] flex-1 rounded-control text-[17px] transition-colors duration-100 ${
+              selected ? 'font-extrabold text-ink' : 'font-bold text-ink-2 active:text-ink'
             }`}
           >
+            {o.label}
             {selected ? (
               <motion.span
-                layoutId={reduced ? undefined : pill}
-                transition={{ type: 'spring', duration: 0.25, bounce: 0.1 }}
-                className="absolute inset-0 rounded-key bg-water"
+                layoutId={reduced ? undefined : bar}
+                transition={{ type: 'spring', duration: 0.25, bounce: 0 }}
+                className="absolute bottom-1 left-1/2 -ml-[13px] h-[3px] w-[26px] rounded-full bg-water"
               />
             ) : null}
-            <span className="relative">{o.label}</span>
           </button>
         )
       })}

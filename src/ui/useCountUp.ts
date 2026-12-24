@@ -4,14 +4,15 @@ import { animate } from 'motion'
 /**
  * Animates `value` changes over 1 s ease-out (spec §8 "Number count-up"), the time the water takes to land. A retarget mid-count
  * continues from the number on screen. `from` is where the first render starts — the tube leaves
- * it at `value` (no jump on mount), the record screen passes 0 so the number climbs. Reduced
- * motion, or no matchMedia (tests), snaps.
+ * it at `value` (no jump on mount), the record screen passes 0 so the number climbs. `still`,
+ * reduced motion, or no matchMedia (tests), snaps.
  */
-export function useCountUp(value: number, from: number = value): number {
+export function useCountUp(value: number, from: number = value, still = false): number {
   const [shown, setShown] = useState(from)
   const shownRef = useRef(from)
   useEffect(() => {
     const reduced =
+      still ||
       typeof window.matchMedia !== 'function' ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const start = shownRef.current
@@ -29,6 +30,6 @@ export function useCountUp(value: number, from: number = value): number {
       },
     })
     return () => controls.stop()
-  }, [value])
+  }, [value, still])
   return shown
 }

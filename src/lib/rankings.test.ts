@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { monthPeriod, weekPeriod } from './periods'
-import { dayTotals, firstRegisterDay, standings, totalsByDay, totalsForDay, totalsForPeriod } from './rankings'
+import { dayTotals, daysWon, firstRegisterDay, lastRegisterDay, standings, totalsByDay, totalsForDay, totalsForPeriod } from './rankings'
 
 const e = (profile_id: string, total_ml: number, drank_on: string, deleted_at: string | null = null) => ({
   profile_id,
@@ -96,6 +96,41 @@ describe('firstRegisterDay', () => {
 
   it('is undefined with no registers', () => {
     expect(firstRegisterDay([])).toBeUndefined()
+  })
+})
+
+describe('lastRegisterDay', () => {
+  it('finds the latest live day', () => {
+    expect(
+      lastRegisterDay([e('a', 1, '2026-06-12'), e('b', 1, '2026-08-10'), e('a', 1, '2026-09-01', '2026-09-02T00:00:00Z')]),
+    ).toBe('2026-08-10')
+    expect(lastRegisterDay([])).toBeUndefined()
+  })
+})
+
+describe('daysWon', () => {
+  const august = monthPeriod('2026-08-01')
+
+  it('counts the days each one drank more, and gives a tie to nobody', () => {
+    const won = daysWon(
+      [
+        e('a', 900, '2026-08-01'),
+        e('b', 500, '2026-08-01'),
+        e('b', 700, '2026-08-02'),
+        e('a', 300, '2026-08-03'),
+        e('b', 300, '2026-08-03'),
+        e('a', 5000, '2026-07-31'),
+      ],
+      august,
+      ['a', 'b'],
+      '2026-08-10',
+    )
+    expect([...won]).toEqual([['a', 1], ['b', 1]])
+  })
+
+  it('leaves out today, which is not over', () => {
+    const won = daysWon([e('a', 900, '2026-08-10')], august, ['a', 'b'], '2026-08-10')
+    expect([...won]).toEqual([['a', 0], ['b', 0]])
   })
 })
 

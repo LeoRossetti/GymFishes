@@ -28,8 +28,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: reduced ? 0 : 8 }}
             transition={{ duration: 0.15, ease: 'easeOut' }}
-            className="fixed bottom-28 left-1/2 z-50 -translate-x-1/2 w-max max-w-[calc(100%-32px)] text-center rounded-[99px]
-                       border border-line bg-surface-2 px-4 py-3 text-[13px] text-ink"
+            // over the water of Hoje: clear of the tab bar and of the line with the last register
+            className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+136px)] left-1/2 z-50 w-max max-w-[calc(100%-40px)] -translate-x-1/2
+                       rounded-control border border-line bg-surface-2 px-4 py-2.5 text-center text-[15px] leading-5 font-bold text-ink"
           >
             {msg}
           </motion.div>

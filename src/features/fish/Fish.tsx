@@ -32,7 +32,7 @@ const layersOf = (fins: readonly Fin[]) => fins.flatMap((f) => f.layers)
 
 /**
  * The species as a still, layered illustration, facing right; the living one swims in `features/world`. `idle` wags
- * the tail and bobs via CSS keyframes: paused by a `data-waves="paused"` ancestor, off under prefers-reduced-motion.
+ * the tail and bobs via CSS keyframes, off under prefers-reduced-motion.
  * `locked` paints every layer `--ink-3` with no stroke, a one-colour silhouette, or a "?" for a mystery.
  */
 export function Fish({ variant, colour, size = 24, state = 'still' }: Props) {

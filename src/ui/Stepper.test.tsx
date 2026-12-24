@@ -50,4 +50,17 @@ describe('Stepper', () => {
     expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Próximo' })).toBeEnabled()
   })
+
+  it('says the new label aloud when it steps', () => {
+    setup()
+    expect(screen.getByText('Julho')).toHaveAttribute('aria-live', 'polite')
+  })
+
+  it('as a title it is a heading, with both arrows after it', () => {
+    render(<Stepper title label="Julho" prevLabel="Anterior" nextLabel="Próximo" nextDisabled={false} onPrev={vi.fn()} onNext={vi.fn()} />)
+    const heading = screen.getByRole('heading', { level: 2, name: 'Julho' })
+    const arrows = screen.getAllByRole('button')
+    expect(arrows).toHaveLength(2)
+    for (const a of arrows) expect(heading.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
 })
