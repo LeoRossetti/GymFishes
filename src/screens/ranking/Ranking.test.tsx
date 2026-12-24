@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
+import { clearShot, currentShot } from '@/features/world/shot'
 import { renderWithProviders } from '@/test/utils'
 import { Ranking } from './Ranking'
 
-const mirror = vi.hoisted(() => ({ entries: [] as unknown[] }))
+const mirror = vi.hoisted(() => ({ entries: [] as unknown[], members: [] as unknown[] }))
 
 vi.mock('@/features/auth/AuthProvider', () => ({
   useSession: () => ({ session: { user: { id: 'u1' } }, loading: false }),
@@ -14,15 +15,10 @@ vi.mock('@/features/auth/AuthProvider', () => ({
 vi.mock('@/features/profile/useBootstrap', () => ({
   useBootstrap: () => ({ data: { profile: { id: 'u1' }, groupId: 'g1' } }),
 }))
-vi.mock('@/features/group/queries', () => ({
-  useMembers: () => ({
-    data: [
-      { id: 'u1', display_name: 'Leo', fish_variant: 'guppy', accent: 'blue', joined_at: '1' },
-      { id: 'u2', display_name: 'Ana', fish_variant: 'guppy', accent: 'pink', joined_at: '2' },
-    ],
-  }),
-}))
+vi.mock('@/features/group/queries', () => ({ useMembers: () => ({ data: mirror.members }) }))
 
+const leo = { id: 'u1', display_name: 'Leo', fish_variant: 'guppy', accent: 'blue', joined_at: '1' }
+const ana = { id: 'u2', display_name: 'Ana', fish_variant: 'guppy', accent: 'pink', joined_at: '2' }
 const row = (id: string, profile_id: string, total_ml: number, drank_on: string) => ({
   id,
   profile_id,
@@ -44,21 +40,26 @@ vi.mock('@/features/entries/queries', () => ({
   useSyncStatus: () => ({ ...syncStatus }),
 }))
 
-function renderRanking() {
-  return renderWithProviders(
-    <Routes>
+/** A new tree each time: React skips a rerender of the very same element. */
+const routed = () => (
+  <Routes>
+    <Route element={<Outlet context={{ openRegister: vi.fn() }} />}>
       <Route path="/" element={<Ranking />} />
-    </Routes>,
-  )
-}
+    </Route>
+  </Routes>
+)
+const side = (name: string) => screen.getByRole('group', { name })
+const button = (name: string) => screen.getByRole('button', { name })
+const depth = (key: string) => currentShot()?.cast.find((s) => s.key === key)?.ml ?? NaN
 
 describe('Ranking', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-08-10T15:00:00Z')) // segunda, 10 de agosto, meio-dia em São Paulo
     localStorage.clear()
+    clearShot()
     syncStatus.offline = false
-    syncStatus.stale = false
+    mirror.members = [ana, leo]
     mirror.entries = [
       row('e1', 'u1', 1800, '2026-08-10'),
       row('e2', 'u2', 2300, '2026-08-10'),
@@ -68,79 +69,74 @@ describe('Ranking', () => {
   })
   afterEach(() => vi.useRealTimers())
 
-  it('shows the offline pill in the header', () => {
+  it('shows the offline pill', () => {
     syncStatus.offline = true
-    renderRanking()
+    renderWithProviders(routed())
     expect(screen.getByText('Sem conexão')).toBeInTheDocument()
   })
 
-  it('ranks today by default with the leader first', () => {
-    renderRanking()
-    expect(screen.getByRole('heading', { name: 'Ranking' })).toBeInTheDocument()
-    expect(screen.getByText('Hoje', { selector: 'p' })).toBeInTheDocument()
-    const items = screen.getAllByRole('listitem')
-    expect(items[0]).toHaveTextContent('Ana')
-    expect(items[0]).toHaveTextContent('2,3 L')
-    expect(items[1]).toHaveTextContent('Você')
+  it('opens on this month, with who is ahead and by how much', () => {
+    renderWithProviders(routed())
+    expect(screen.getByRole('heading', { level: 1, name: 'Ranking' })).toBeInTheDocument()
+    expect(screen.getByText('Agosto')).toBeInTheDocument()
+    expect(side('Você: 4,8 L')).toBeInTheDocument()
+    expect(side('Ana: 2,3 L')).toBeInTheDocument()
+    expect(screen.getByText('Você está 2,5 L na frente')).toBeInTheDocument()
   })
 
-  it('steps back to last week', async () => {
-    renderRanking()
-    await userEvent.click(screen.getByRole('button', { name: 'Semana' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Período anterior' }))
+  it('the leader swims deeper', async () => {
+    renderWithProviders(routed())
+    expect(depth('u1')).toBeGreaterThan(depth('u2'))
+    await userEvent.click(button('Semana'))
+    expect(depth('u2')).toBeGreaterThan(depth('u1'))
+  })
+
+  it('a finished week has a winner', async () => {
+    renderWithProviders(routed())
+    await userEvent.click(button('Semana'))
+    await userEvent.click(button('Período anterior'))
     expect(screen.getByText('Semana de 3–9 de agosto')).toBeInTheDocument()
-    const items = screen.getAllByRole('listitem')
-    expect(items[0]).toHaveTextContent('Você')
-    expect(items[0]).toHaveTextContent('3 L')
+    expect(screen.getByText('Você venceu por 3 L')).toBeInTheDocument()
   })
 
-  it('shows all-time since the first register', async () => {
-    renderRanking()
-    await userEvent.click(screen.getByRole('button', { name: 'Total' }))
-    expect(screen.getByText('Desde 15 de julho')).toBeInTheDocument()
+  it('a swipe on the water changes the period too', () => {
+    renderWithProviders(routed())
+    const water = screen.getByText('Você está 2,5 L na frente')
+    const at = (clientX: number) => ({ clientX, clientY: 100, pointerId: 1, isPrimary: true })
+    fireEvent.pointerDown(water, at(100))
+    fireEvent.pointerMove(water, at(200))
+    fireEvent.pointerUp(water, at(260))
+    expect(screen.getByText('Julho')).toBeInTheDocument()
   })
 
-  it('shows the July wrap-up, and the comparison card on the month period', async () => {
-    renderRanking()
-    expect(screen.getByText('Julho encerrado: Ana venceu 🏆')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Mês' }))
-    expect(screen.getByText('Médias e recordes')).toBeInTheDocument()
+  it('shows the July wrap-up over the comparison', () => {
+    renderWithProviders(routed())
+    expect(screen.getByText('Julho encerrado: Ana venceu')).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: 'Médias e recordes' })).toBeInTheDocument()
   })
 
-  it('hides the comparison card on the day period', () => {
-    renderRanking()
-    expect(screen.queryByText('Médias e recordes')).toBeNull()
-  })
-
-  it('hides the comparison card on an empty period', async () => {
-    renderRanking()
-    await userEvent.click(screen.getByRole('button', { name: 'Semana' }))
-    expect(screen.getByText('Médias e recordes')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Período anterior' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Período anterior' }))
+  it('says so when nobody registered in the period, and keeps the rows', async () => {
+    renderWithProviders(routed())
+    await userEvent.click(button('Semana'))
+    await userEvent.click(button('Período anterior'))
+    await userEvent.click(button('Período anterior'))
     expect(screen.getByText('Nada registrado neste período')).toBeInTheDocument()
-    expect(screen.queryByText('Médias e recordes')).toBeNull()
+    expect(screen.getByRole('table')).toBeInTheDocument()
   })
 
   it('recomputes Total when the mirror hydrates after the tap', async () => {
     mirror.entries = []
-    const { rerender, client } = renderRanking()
-    await userEvent.click(screen.getByRole('button', { name: 'Total' }))
+    const { rerender, client } = renderWithProviders(routed())
+    await userEvent.click(button('Total'))
     expect(screen.getByText('Desde 10 de agosto')).toBeInTheDocument()
-    expect(screen.getByText('Nada registrado neste período')).toBeInTheDocument()
 
     mirror.entries = [row('e4', 'u2', 500, '2026-07-15')]
     rerender(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={['/']}>
-          <Routes>
-            <Route path="/" element={<Ranking />} />
-          </Routes>
-        </MemoryRouter>
+        <MemoryRouter>{routed()}</MemoryRouter>
       </QueryClientProvider>,
     )
     expect(screen.getByText('Desde 15 de julho')).toBeInTheDocument()
-    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Ana')
-    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('500 ml')
+    expect(side('Ana: 500 ml')).toBeInTheDocument()
   })
 })

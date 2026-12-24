@@ -1,69 +1,86 @@
-import type { Member } from '@/features/group/queries'
-import { memberName, selfFirst } from '@/features/group/useGroupData'
-import { ACCENT_TEXT, accentOf } from '@/lib/accents'
+import { Fragment } from 'react'
 import type { MemberStats } from '@/lib/averages'
 import { formatDayShort, formatVolume } from '@/lib/format'
 import { STRINGS } from '@/lib/strings'
 
-type Props = { members: Member[]; userId: string; stats: ReadonlyMap<string, MemberStats> }
+export type StatsColumn = { id: string; name: string; stats: MemberStats }
 
-const EMPTY: MemberStats = {
-  totalMl: 0,
-  averageMl: 0,
-  bestDay: null,
-  daysRegistered: 0,
-  daysElapsed: 0,
-  registers: 0,
+type Row = {
+  label: string
+  value: (s: MemberStats) => number
+  text: (s: MemberStats) => string
+  /** The smaller words after the number. */
+  detail?: (s: MemberStats) => string | null
 }
 
-const ROWS: readonly [string, (s: MemberStats) => string][] = [
-  [STRINGS.ranking.mediaPorDia, (s) => formatVolume(s.averageMl)],
-  [
-    STRINGS.ranking.melhorDia,
-    (s) => (s.bestDay ? `${formatVolume(s.bestDay.ml)} (${formatDayShort(s.bestDay.day)})` : STRINGS.ranking.semDados),
-  ],
-  [STRINGS.ranking.diasRegistrados, (s) => STRINGS.ranking.de(s.daysRegistered, s.daysElapsed)],
-  [STRINGS.ranking.registros, (s) => String(s.registers)],
+const S = STRINGS.ranking
+const ROWS: readonly Row[] = [
+  { label: S.mediaPorDia, value: (s) => s.averageMl, text: (s) => formatVolume(s.averageMl) },
+  {
+    label: S.melhorDia,
+    value: (s) => s.bestDay?.ml ?? 0,
+    text: (s) => (s.bestDay ? formatVolume(s.bestDay.ml) : S.semDados),
+    detail: (s) => (s.bestDay ? formatDayShort(s.bestDay.day) : null),
+  },
+  {
+    label: S.diasRegistrados,
+    value: (s) => s.daysRegistered,
+    text: (s) => String(s.daysRegistered),
+    detail: (s) => S.de(s.daysElapsed),
+  },
+  { label: S.registros, value: (s) => s.registers, text: (s) => String(s.registers) },
 ]
 
-/** One column per member (spec §5.3, §18) — a third member is a column, not a rewrite. */
-export function StatsCompare({ members, userId, stats }: Props) {
-  const ordered = selfFirst(members, userId)
+function Value({ row, stats, best, right }: { row: Row; stats: MemberStats; best: number; right: boolean }) {
+  const better = best > 0 && row.value(stats) === best
+  const detail = row.detail?.(stats)
   return (
-    <section className="mt-3 rounded-card border border-line bg-surface p-4">
-      <h2 className="mb-2 text-[10px] font-extrabold uppercase tracking-[1px] text-ink-3">
-        {STRINGS.ranking.mediasERecordes}
-      </h2>
-      <table className="w-full text-[13px]">
-        <thead>
-          <tr>
-            <td />
-            {ordered.map((m) => (
-              <th
-                key={m.id}
-                scope="col"
-                className={`pb-2 pl-3 text-right text-[10px] font-extrabold uppercase tracking-[1px] ${ACCENT_TEXT[accentOf(m.accent)]}`}
-              >
-                {memberName(members, userId, m.id)}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {ROWS.map(([label, render]) => (
-            <tr key={label} className="border-t border-line">
-              <th scope="row" className="py-2 text-left font-bold text-ink-2">
-                {label}
-              </th>
-              {ordered.map((m) => (
-                <td key={m.id} className="whitespace-nowrap py-2 text-right font-extrabold">
-                  {render(stats.get(m.id) ?? EMPTY)}
-                </td>
+    <td className={`py-2 align-baseline whitespace-nowrap ${right ? 'text-right' : ''}`}>
+      <span
+        data-better={better || undefined}
+        className={`text-[19px] leading-7 tabular-nums ${better ? 'font-extrabold text-ink' : 'font-bold text-ink-2'}`}
+      >
+        {row.text(stats)}
+        {detail ? <span className="text-[14px] font-bold text-ink-2"> {detail}</span> : null}
+      </span>
+    </td>
+  )
+}
+
+/** You on the left like in the placar, what is compared in the middle; the better one of each row is white and heavier. */
+export function StatsCompare({ columns }: { columns: readonly StatsColumn[] }) {
+  const label = columns.length > 1 ? 'px-2 text-center' : 'pl-2 text-right'
+  return (
+    <table aria-label={S.mediasERecordes} className="mt-1 w-full">
+      <thead className="sr-only">
+        <tr>
+          {columns.map((c, i) => (
+            <Fragment key={c.id}>
+              <th scope="col">{c.name}</th>
+              {i === 0 ? <td /> : null}
+            </Fragment>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {ROWS.map((row) => {
+          const best = Math.max(...columns.map((c) => row.value(c.stats)))
+          return (
+            <tr key={row.label}>
+              {columns.map((c, i) => (
+                <Fragment key={c.id}>
+                  <Value row={row} stats={c.stats} best={best} right={i > 0} />
+                  {i === 0 ? (
+                    <th scope="row" className={`align-baseline text-[15px] leading-5 font-semibold text-ink-2 ${label}`}>
+                      {row.label}
+                    </th>
+                  ) : null}
+                </Fragment>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
+          )
+        })}
+      </tbody>
+    </table>
   )
 }

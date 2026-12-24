@@ -1,91 +1,123 @@
 import { useState } from 'react'
 import { useOutletContext } from 'react-router'
 import type { ShellContext } from '@/app/AppShell'
-import { memberName, selfFirst, useGroupData } from '@/features/group/useGroupData'
-import { statsFor } from '@/lib/averages'
-import { dayKey, type DayKey } from '@/lib/dates'
-import { formatMonthTitle, formatVolume } from '@/lib/format'
-import { containsDay, monthPeriod, stepPeriod, type Period } from '@/lib/periods'
-import { firstRegisterDay, totalsByDay } from '@/lib/rankings'
+import { useGroupData } from '@/features/group/useGroupData'
+import { GLASS_ML, landingDay } from '@/lib/calendar'
+import { addDays, dayKey, type DayKey } from '@/lib/dates'
+import { formatMonthTitle, formatPeriodLabel } from '@/lib/format'
+import { containsDay, dayPeriod, monthPeriod, stepPeriod } from '@/lib/periods'
+import { daysWon, firstRegisterDay, lastRegisterDay, totalsByDay, totalsForDay, totalsForPeriod } from '@/lib/rankings'
 import { STRINGS } from '@/lib/strings'
+import { inTheWater, resultLine } from '@/screens/group'
+import { DayLedger } from '@/screens/hoje/DayLedger'
 import { SyncPill } from '@/screens/hoje/SyncPill'
-import { ScreenHeader } from '@/ui/ScreenHeader'
-import { Segmented } from '@/ui/Segmented'
+import { Placar } from '@/ui/Placar'
 import { Stepper } from '@/ui/Stepper'
-import { CalendarGrid } from './CalendarGrid'
-import { DayDetail } from './DayDetail'
+import { Waterside } from '@/ui/Waterside'
+import { MonthCalendar } from './MonthCalendar'
+import { MonthLine } from './MonthLine'
+import { MonthPhotos } from './MonthPhotos'
 
-/** Answers "what happened before" (spec §5.4): one member's month at a glance, any day in detail. */
+/** Hoje for any day, with its month underneath (Mergulho §2): who won Tuesday is one tap away. */
 export function Historico() {
   const { userId, groupId, members, entries } = useGroupData()
-  const { openRegister } = useOutletContext<ShellContext>()
+  const { openRegister, covered = false } = useOutletContext<ShellContext>()
   const today = dayKey(new Date())
-  const [memberId, setMemberId] = useState<string | null>(null)
-  const [month, setMonth] = useState<Period>(() => monthPeriod(today))
-  const [selected, setSelected] = useState<DayKey | null>(null)
+  const [chosen, setChosen] = useState<DayKey | null>(null)
+  // Opens on the last day with a register. A newer one moves it on; losing that register does not move it back.
+  const last = lastRegisterDay(entries)
+  const [latest, setLatest] = useState<DayKey | undefined>(undefined)
+  if (last !== undefined && last <= today && (latest === undefined || last > latest)) setLatest(last)
   if (!userId || !groupId) return null
 
-  const shown = memberId ?? userId
+  const S = STRINGS.historico
   const firstDay = firstRegisterDay(entries)
-  const stats = statsFor(entries, month, today, shown)
-  const title = formatMonthTitle(month.start, today)
+  const day = chosen ?? latest ?? today
+  const month = monthPeriod(day)
+  const title = formatMonthTitle(day, today)
+  const { people, cast, biome } = inTheWater(members, userId, totalsForDay(entries, day))
+  const registers = entries.filter((e) => e.drank_on === day)
+  const isFirst = day <= (firstDay ?? today)
+  const isLast = day >= today
+  const line = registers.length > 0 ? resultLine(people, day < today) : firstDay ? S.nenhumRegistro : S.primeiraAgua
+  const monthTotals = totalsForPeriod(entries, month)
+  const ids = people.map((p) => p.id)
 
-  function goToMonth(delta: -1 | 1) {
-    setMonth(stepPeriod(month, delta))
-    setSelected(null)
+  function step(delta: -1 | 1) {
+    if (delta < 0 ? !isFirst : !isLast) setChosen(addDays(day, delta))
   }
+  const toMonth = (delta: -1 | 1) => setChosen(landingDay(entries, stepPeriod(month, delta), today))
 
   return (
-    <div className="px-3 pt-2">
-      <ScreenHeader title={STRINGS.historico.titulo} status={<SyncPill groupId={groupId} />} />
-      <section className="rounded-card border border-line bg-surface p-4">
-        <Segmented
-          label={STRINGS.historico.membro}
-          options={selfFirst(members, userId).map((m) => ({
-            value: m.id,
-            label: memberName(members, userId, m.id),
-          }))}
-          value={shown}
-          onChange={setMemberId}
-        />
-        <div className="mt-3">
-          <Stepper
-            label={title}
-            prevLabel={STRINGS.historico.mesAnterior}
-            nextLabel={STRINGS.historico.proximoMes}
-            prevDisabled={firstDay !== undefined && containsDay(month, firstDay)}
-            nextDisabled={containsDay(month, today)}
-            onPrev={() => goToMonth(-1)}
-            onNext={() => goToMonth(1)}
+    <Waterside
+      water={{ biome, cast, floorMl: Math.max(GLASS_ML, ...people.map((p) => p.ml)), ticks: [1000, 2000] }}
+      shorePx={370}
+      onSwipe={step}
+      head={
+        <>
+          <h1 className="sr-only">{S.titulo}</h1>
+          <Placar
+            people={people}
+            line={line}
+            still={covered}
+            status={<SyncPill groupId={groupId} />}
           />
-        </div>
-        <CalendarGrid
-          period={month}
-          totals={totalsByDay(entries, month, shown)}
-          today={today}
-          firstDay={firstDay}
-          selected={selected}
-          onSelect={setSelected}
-        />
-        <p className="mt-3 text-center text-[13px] font-bold text-ink-2">
-          {STRINGS.historico.rodape(
-            title,
-            formatVolume(stats.totalMl),
-            formatVolume(stats.averageMl),
-            STRINGS.ranking.de(stats.daysRegistered, stats.daysElapsed),
-          )}
-        </p>
-      </section>
-      {selected ? (
-        <DayDetail
-          day={selected}
-          userId={userId}
-          groupId={groupId}
-          members={members}
-          entries={entries}
-          openRegister={openRegister}
+          <div className="px-5">
+            <Stepper
+              label={formatPeriodLabel(dayPeriod(day), today)}
+              prevLabel={S.diaAnterior}
+              nextLabel={S.proximoDia}
+              prevDisabled={isFirst}
+              nextDisabled={isLast}
+              onPrev={() => step(-1)}
+              onNext={() => step(1)}
+            />
+          </div>
+        </>
+      }
+    >
+      <Stepper
+        title
+        label={title}
+        prevLabel={S.mesAnterior}
+        nextLabel={S.proximoMes}
+        prevDisabled={containsDay(month, firstDay ?? today)}
+        nextDisabled={containsDay(month, today)}
+        onPrev={() => toMonth(-1)}
+        onNext={() => toMonth(1)}
+      />
+      {firstDay ? (
+        <MonthLine
+          people={people.map((p) => ({ ...p, ml: monthTotals.get(p.id) ?? 0 }))}
+          won={daysWon(entries, month, ids, today)}
         />
       ) : null}
-    </div>
+      <MonthCalendar
+        month={month}
+        people={people.map((p) => ({ ...p, days: totalsByDay(entries, month, p.id) }))}
+        today={today}
+        firstDay={firstDay}
+        selected={day}
+        onSelect={setChosen}
+      />
+      {registers.length > 0 ? (
+        <div className="mt-5">
+          <DayLedger
+            userId={userId}
+            groupId={groupId}
+            members={members}
+            entries={registers}
+            openRegister={openRegister}
+            empty={S.nenhumRegistro}
+          />
+        </div>
+      ) : null}
+      <MonthPhotos
+        title={S.fotosDe(title.toLowerCase())}
+        entries={entries.filter((e) => e.photo_path && containsDay(month, e.drank_on))}
+        members={members}
+        userId={userId}
+      />
+    </Waterside>
   )
 }
