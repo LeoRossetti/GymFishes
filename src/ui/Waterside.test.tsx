@@ -22,7 +22,10 @@ function drag(el: Element, from: [number, number], to: [number, number]) {
 }
 
 describe('Waterside', () => {
-  afterEach(clearShot)
+  afterEach(() => {
+    clearShot()
+    vi.restoreAllMocks()
+  })
 
   it('keeps the head out of the shore, so it never scrolls away', () => {
     setup()
@@ -35,6 +38,21 @@ describe('Waterside', () => {
     setup()
     expect(currentShot()?.cast.map((s) => s.key)).toEqual(['u1'])
     expect(currentShot()?.floorMl).toBe(2000)
+  })
+
+  it('takes the fish up with it when the shore is pulled over the water, as long as there is water left', () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.getAttribute('aria-hidden') ? new DOMRect(0, 700, 393, 76) : new DOMRect(0, 59, 393, 141)
+    })
+    setup()
+    expect(currentShot()).toMatchObject({ top: 200, bottom: 700 })
+    const scroller = screen.getByText('Calendário').closest('[data-ashore]')!.parentElement!
+    fireEvent.scroll(scroller, { target: { scrollTop: 200 } })
+    expect(currentShot()).toMatchObject({ top: 200, bottom: 500 })
+    fireEvent.scroll(scroller, { target: { scrollTop: 900 } })
+    expect(currentShot()!.bottom - currentShot()!.top).toBeGreaterThanOrEqual(120)
+    fireEvent.scroll(scroller, { target: { scrollTop: 0 } })
+    expect(currentShot()).toMatchObject({ top: 200, bottom: 700 })
   })
 
   it('a sideways swipe on the water asks for the neighbour', () => {
