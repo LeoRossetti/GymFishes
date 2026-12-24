@@ -25,6 +25,8 @@ export const persistOptions: PersistQueryClientProviderProps['persistOptions'] =
   // A version bump discards the persisted mirror, so a changed Entry shape can never rehydrate old rows (roadmap M6).
   // The outbox and seen_unlocks live elsewhere and survive, so a changed Entry shape still needs a migration for queued ops.
   buster: APP_VERSION,
-  // what is known stays known when a refresh fails
-  dehydrateOptions: { shouldDehydrateQuery: (query) => query.state.data !== undefined },
+  // What is known stays known when a refresh fails. The links to the photos stay out: private, and dead within the hour.
+  dehydrateOptions: {
+    shouldDehydrateQuery: ({ state, queryKey }) => state.data !== undefined && queryKey[0] !== 'signed-url',
+  },
 }

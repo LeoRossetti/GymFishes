@@ -35,6 +35,12 @@ describe('the copy of the group kept on the phone', () => {
     expect(dehydrate(client, persistOptions.dehydrateOptions).queries).toEqual([])
   })
 
+  it('leaves out the links to the photos: they are private and die within the hour', () => {
+    const client = newQueryClient()
+    client.setQueryData(['signed-url', 'g1/u1/e1.jpg'], 'https://x.test/e1.jpg?token=t')
+    expect(dehydrate(client, persistOptions.dehydrateOptions).queries).toEqual([])
+  })
+
   it('opened without a connection, it waits for one instead of failing', async () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     const client = newQueryClient()
