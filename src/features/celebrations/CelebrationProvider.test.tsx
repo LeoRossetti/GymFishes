@@ -13,6 +13,7 @@ const updateProfile = vi.fn()
 vi.mock('@/features/profile/mutations', () => ({
   updateProfile: (...args: unknown[]) => updateProfile(...args),
 }))
+const group = vi.hoisted(() => ({ loaded: true }))
 vi.mock('@/features/group/useGroupData', () => ({
   useGroupData: () => ({
     userId: 'u1',
@@ -22,6 +23,7 @@ vi.mock('@/features/group/useGroupData', () => ({
       { id: 'u2', display_name: 'Ana', fish_variant: 'guppy', accent: 'pink', joined_at: '2' },
     ],
     entries: [],
+    loaded: group.loaded,
   }),
 }))
 
@@ -88,6 +90,16 @@ describe('CelebrationProvider', () => {
     expect(screen.getByTestId('inline')).toHaveTextContent('1 L hoje')
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('a register made before the history is there celebrates nothing and forgets no fish', async () => {
+    localStorage.setItem(SEEN_UNLOCKS_KEY, JSON.stringify(['guppy', 'clownfish']))
+    group.loaded = false
+    renderTrigger([], [row('e1', 'u1', 1000, today)])
+    await userEvent.click(screen.getByRole('button', { name: 'go' }))
+    group.loaded = true
+    expect(screen.getByTestId('inline')).toHaveTextContent('')
+    expect(stored()).toEqual(['guppy', 'clownfish'])
   })
 
   it('toasts the lead and drops the outranked litre', async () => {

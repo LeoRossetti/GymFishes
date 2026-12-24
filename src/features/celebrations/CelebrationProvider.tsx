@@ -39,7 +39,7 @@ const INLINE_MS = 2500
  * fresh device never re-celebrates fish you already have.
  */
 export function CelebrationProvider({ children }: { children: ReactNode }) {
-  const { userId, members } = useGroupData()
+  const { userId, members, loaded } = useGroupData()
   const client = useQueryClient()
   const toast = useToast()
   const [full, setFull] = useState<{ celebration: FullScreenCelebration; lead: boolean } | null>(null)
@@ -50,7 +50,8 @@ export function CelebrationProvider({ children }: { children: ReactNode }) {
 
   const celebrate = useCallback(
     (before: readonly Entry[], after: readonly Entry[]) => {
-      if (!userId) return false
+      // before the history is there every fish would look new, and the ones seen would be forgotten
+      if (!userId || !loaded) return false
       const today = dayKey(new Date())
       const ids = members.map((m) => m.id)
       const b = dayStateOf(before, ids, userId, today)
@@ -72,7 +73,7 @@ export function CelebrationProvider({ children }: { children: ReactNode }) {
       }
       return shown.fullScreen !== null
     },
-    [userId, members, toast],
+    [userId, members, loaded, toast],
   )
 
   const close = useCallback(() => setFull(null), [])

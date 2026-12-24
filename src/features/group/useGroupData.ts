@@ -13,6 +13,8 @@ export type GroupData = {
   groupId: string | null | undefined
   members: Member[]
   entries: Entry[]
+  /** Members and history are here: until then `entries` is empty, which is not the same as none. */
+  loaded: boolean
 }
 
 /** The chain every tab needs: who am I → which group → who's in it → what they drank. */
@@ -28,6 +30,7 @@ export function useGroupData(): GroupData {
     groupId,
     members: members.data ?? NO_MEMBERS,
     entries: entries.data ?? NO_ENTRIES,
+    loaded: members.data !== undefined && entries.data !== undefined,
   }
 }
 
