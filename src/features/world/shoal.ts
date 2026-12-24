@@ -20,6 +20,8 @@ export type Actor = Sided & {
   key: string
   swimmer: Swimmer
   build: Build
+  /** px a ghost is under its own fish. */
+  off: number
   /** 0 not there yet .. 1. */
   shown: number
   whole: Whole
@@ -75,6 +77,15 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
     contain(a, { x: a.mind.s.x, y: a.mind.s.y }, glassOf(a, cam, view), 0)
   }
 
+  /** A ghost is its own fish once more, as far over or under it as the register would take it. */
+  function follow(a: Actor, cam: Camera, dt: number): void {
+    const own = shoal.actors.find((o) => o.key === a.swimmer.ghost && !o.leaving)?.mind
+    if (!own || !shot) return
+    a.off = ease(a.off, (a.mind.band?.y ?? 0) - (own.band?.y ?? 0), dt, 0.2)
+    Object.assign(a.mind.s, own.s, { y: own.s.y + a.off, z: own.s.z - 0.01 })
+    whole(a, cam, shot)
+  }
+
   const fits = (a: Actor) => {
     const free = shot ? shot.bottom - shot.top : 400
     return Math.min(sizeOf(a.swimmer, free), room().wide - 2 * EDGE - 8, ((free - 12) / (a.build.above + a.build.below)) * a.build.span)
@@ -90,11 +101,11 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
     const own = random(seedOf(s.key) ^ seed)
     const sp = speciesOf(s.fish)
     const pond: Pond = { left: 0, right: 1, surface: 0, floor: 1, depth: 90, sights: [] }
-    const twin = was ?? (s.ghost ? shoal.actors.find((a) => a.swimmer.fish === s.fish && !a.leaving) : undefined)
+    const twin = was ?? (s.ghost ? shoal.actors.find((a) => a.key === s.ghost && !a.leaving) : undefined)
     const nth = shoal.actors.filter((a) => !a.leaving && !a.swimmer.ghost).length
     const lane = s.shadow ? -1 : s.ml === null ? own.between(-0.8, 0.9) : nth % 2 ? -0.35 : 0.35
-    const mind = newMind(sp, pond, { x: 0, y: 0, dir: nth % 2 ? -1 : 1, size: 160, length: build.span, tall: [build.above, build.below], lane, seed: own.next() * 1e9, hold: s.tank ? 1 : 0.8 }, blow, spots)
-    const actor: Actor = { key: s.key, swimmer: s, mind, build, shown: 0, whole: { x: false, y: false }, leaving: false, side: 0 }
+    const mind = newMind(sp, pond, { x: 0, y: 0, dir: nth % 2 ? -1 : 1, size: 160, length: build.span, tall: [build.above, build.below], lane, seed: own.next() * 1e9, hold: s.tank ? 1 : 0.8 }, blow, s.ghost ? [] : spots)
+    const actor: Actor = { key: s.key, swimmer: s, mind, build, off: 0, shown: 0, whole: { x: false, y: false }, leaving: false, side: 0 }
     grow(actor, fits(actor))
     water(actor, cam)
     const { s: body, tall } = mind
@@ -194,6 +205,7 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
       const { mind } = a
       const { s } = mind
       a.shown = a.leaving ? Math.max(0, a.shown - dt / GOING) : Math.min(1, a.shown + dt / COMING)
+      if (a.swimmer.ghost) continue
       // the camera takes along whom the screen holds; one that was out of sight comes in at the nearer side
       const near = visible(a, last.x) ? s.x + dx : s.x
       if (!tankOf(a)) s.x = clamp(near, cam.x - s.length * 0.7, cam.x + width + s.length * 0.7)
@@ -208,6 +220,7 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
     }
     mingle(shoal.actors.filter((a) => !a.swimmer.ghost && !a.leaving).map((a) => a.mind), dt)
     if (shot) for (const [a, was] of before) contain(a, was, glassOf(a, cam, shot), dt)
+    for (const a of shoal.actors) if (!a.leaving) follow(a, cam, dt)
     shoal.actors = shoal.actors.filter((a) => a.shown > 0 || !a.leaving)
     last = { x: cam.x, surface: cam.surface, floor: cam.floor }
   }
@@ -217,7 +230,7 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
     width = w
     x0 = cam.x
     shoal.actors = shoal.actors.filter((a) => !a.leaving)
-    shoal.actors.filter((a) => !tankOf(a)).forEach((a, i, all) => (a.mind.s.x = cam.x + (room().wide * (i + 1)) / (all.length + 1)))
+    shoal.actors.filter((a) => !tankOf(a) && !a.swimmer.ghost).forEach((a, i, all) => (a.mind.s.x = cam.x + (room().wide * (i + 1)) / (all.length + 1)))
     for (const a of shoal.actors) {
       a.shown = 1
       water(a, cam)
@@ -226,6 +239,7 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
       settle(a.mind)
       if (shot) whole(a, cam, shot)
     }
+    for (const a of shoal.actors) follow(a, cam, Infinity)
   }
 
   /** Who is under this point of the screen, the nearest to the glass first. */

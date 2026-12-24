@@ -4,7 +4,7 @@ import { goTo } from './swim/acts'
 import type { Mind } from './swim/brain'
 import type { Random } from './swim/random'
 
-export type Sided = { mind: Mind; swimmer: { ghost?: boolean; fish: string }; leaving: boolean; /** −1 left, 1 right, 0 everywhere */ side: -1 | 0 | 1; /** Seconds it has swum along with another. */ together?: number }
+export type Sided = { mind: Mind; key: string; swimmer: { ghost?: string }; leaving: boolean; /** −1 left, 1 right, 0 everywhere */ side: -1 | 0 | 1; /** Seconds it has swum along with another. */ together?: number }
 
 /** Would one lie over the other if they met? */
 function meet(a: Mind, b: Mind): boolean {
@@ -17,7 +17,7 @@ function meet(a: Mind, b: Mind): boolean {
 const LEAN = 20
 
 /** Those that never stop cannot keep to a half: where they pass each other, the one who drank more goes over the other. */
-export function leanApart(all: readonly { y: number; height: number; restless: boolean; ghost?: boolean }[]): number[] {
+export function leanApart(all: readonly { y: number; height: number; restless: boolean; ghost?: string }[]): number[] {
   const at = all.map((a) => a.y)
   for (const [i, a] of all.entries()) for (const [j, b] of all.entries()) {
     if (j <= i || a.ghost || b.ghost || !(a.restless || b.restless)) continue
@@ -32,14 +32,17 @@ export function leanApart(all: readonly { y: number; height: number; restless: b
 
 const other = (side: -1 | 1): -1 | 1 => (side < 0 ? 1 : -1)
 
+/** Who is there to stay: a ghost only goes along with its own fish. */
+const fishOf = <T extends Sided>(all: readonly T[]) => all.filter((a) => !a.leaving && !a.swimmer.ghost)
+
+/** A fish, and where it would land: it needs room there, too. */
+const levelsOf = (all: readonly Sided[], a: Sided) => [a, ...all.filter((g) => !g.leaving && g.swimmer.ghost === a.key)]
+
 /** Who keeps to which half: whoever is there already stays there. */
 export function shareOut(all: readonly Sided[], middle: number): void {
   const settled: Sided[] = []
-  for (const a of all) {
-    if (a.leaving) continue
-    // a ghost looks out for its own fish first
-    const near = settled.filter((b) => meet(a.mind, b.mind)).sort((b, c) => Number(c.swimmer.fish === a.swimmer.fish) - Number(b.swimmer.fish === a.swimmer.fish))
-    const first = near[0]
+  for (const a of fishOf(all)) {
+    const first = settled.find((b) => levelsOf(all, a).some((one) => levelsOf(all, b).some((two) => meet(one.mind, two.mind))))
     const old = a.side
     if (!first) a.side = 0
     else {
@@ -59,15 +62,16 @@ export function swapSides(all: readonly Sided[]): void {
   }
 }
 
-/** Nina, over the canvas: x and y of the screen, and how high the pair stands. */
-export type Cat = { x: number; y: number; tall: number }
+/** Nina, over the canvas: x and y of the screen, how high the pair stands, and the y where she would land. */
+export type Cat = { x: number; y: number; tall: number; to?: number }
 
 /** She swims where she likes, so the one fish with her keeps to the half she is not in. */
 export function giveWay(all: readonly Sided[], cat: Cat, width: number): void {
-  const [fish, second] = all.filter((a) => !a.leaving)
+  const [fish, second] = fishOf(all)
   if (!fish?.mind.band || second) return
   const [up, down] = fish.mind.tall
-  if (Math.abs(fish.mind.band.y - cat.y) > (up + down + cat.tall) / 2) return void (fish.side = 0)
+  const meets = levelsOf(all, fish).some(({ mind: { band } }) => [cat.y, cat.to ?? cat.y].some((y) => band && Math.abs(band.y - y) <= (up + down + cat.tall) / 2))
+  if (!meets) return void (fish.side = 0)
   const off = cat.x - width / 2
   const side = off < 0 ? 1 : -1
   if (Math.abs(off) < width * 0.06 || fish.side === side) return
@@ -90,9 +94,10 @@ const back = ({ mind: m }: Sided, right: boolean) => void (m.act = goTo(m, right
  * no room to be passed, and when they swim along together all the same, each goes its own way.
  */
 export function partWays(all: readonly Sided[], dt: number): void {
-  for (const [i, a] of all.entries()) {
-    const b = all.find((o, j) => j > i && !o.leaving && meet(a.mind, o.mind))
-    if (a.leaving || !b || (a.mind.sp.still > 0 && b.mind.sp.still > 0)) continue
+  const here = fishOf(all)
+  for (const [i, a] of here.entries()) {
+    const b = here.find((o, j) => j > i && meet(a.mind, o.mind))
+    if (!b || (a.mind.sp.still > 0 && b.mind.sp.still > 0)) continue
     const pace = ({ mind: { s, sp } }: Sided) => s.length * sp.speed
     const [quick, slow] = pace(a) >= pace(b) ? [a, b] : [b, a]
     const [q, o] = [quick.mind.s, slow.mind.s]

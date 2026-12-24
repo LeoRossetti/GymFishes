@@ -19,7 +19,7 @@ export function Thermometer({ shot, still }: { shot: Shot; still: boolean }) {
   return (
     <div className={`absolute inset-y-0 right-0 ${still ? '' : 'transition-opacity duration-300 starting:opacity-0'}`}>
       {people.map((p, i) => {
-        const landing = shot.cast.find((s): s is Swimmer & { ml: number } => s.ghost === true && s.name === p.name && s.ml !== null)
+        const landing = shot.cast.find((s): s is Swimmer & { ml: number } => s.ghost === p.key && s.ml !== null)
         return (
           // 3px past both ends, so that the round end of a bar has its middle on the mark
           <div

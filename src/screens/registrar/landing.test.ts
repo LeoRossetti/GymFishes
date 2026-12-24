@@ -36,7 +36,7 @@ describe('landing', () => {
     expect(cast.map(({ key, fish, ml, ghost }) => [key, fish, ml, ghost ?? false])).toEqual([
       ['u1', 'tambaqui', 1250, false],
       ['u2', 'betta', 1500, false],
-      ['pouso', 'tambaqui', 2250, true],
+      ['pouso', 'tambaqui', 2250, 'u1'],
     ])
   })
 

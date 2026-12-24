@@ -7,6 +7,7 @@ import { newShoal } from './shoal'
 import { extentOf } from './extent'
 import { sizeOf } from './size'
 import { boxed } from './testing'
+import type { Cat } from './sides'
 import type { Mind } from './swim/brain'
 
 const DT = 1 / 60
@@ -99,13 +100,34 @@ describe('the cast', () => {
     expect(w.shoal.actors).toHaveLength(2)
   })
 
-  it('shows where you would land as a second, see-through fish that starts from yours', () => {
-    const w = water(hoje())
+  it('shows where you would land as your own fish once more, see-through, right over or under it', () => {
+    // both have the same fish, and theirs is the first
+    const shot = hoje({ cast: [ana, me, { ...me, key: 'ghost', ml: 1900, ghost: 'me' }] })
+    const w = water(hoje({ cast: [ana, me] }))
     w.live(1)
-    w.show(hoje({ cast: [me, ana, { key: 'ghost', fish: 'tambaqui', ml: 1900, ghost: true }] }))
-    expect(Math.abs(w.of('ghost').mind.s.x - w.of('me').mind.s.x)).toBeLessThan(2)
-    w.live(2.5)
-    expect(w.of('ghost').mind.s.y).toBeLessThan(w.of('ana').mind.s.y)
+    w.show(shot)
+    const [own, ghost] = [w.of('me').mind.s, w.of('ghost').mind.s]
+    expect([ghost.x, ghost.y]).toEqual([own.x, own.y])
+    w.live(1.5)
+    w.live(20, () => {
+      expect(ghost.x).toBe(own.x)
+      expect(ghost.heading).toBe(own.heading)
+      expect(Math.abs(ghost.y - depthY(1900, shot))).toBeLessThan(20)
+      // behind it, where they touch
+      expect(ghost.z).toBeLessThan(own.z)
+    })
+    w.show(hoje({ cast: [ana, { ...me, ml: 1900 }] }))
+    w.live(0.5)
+    expect(w.shoal.actors).toHaveLength(2)
+  })
+
+  it('has it over or under your fish in a still picture, too', () => {
+    const shot = hoje({ cast: [me, ana, { ...me, key: 'ghost', ml: 1900, ghost: 'me' }] })
+    const w = water(shot)
+    w.shoal.rest(w.cam, W)
+    expect(w.of('ghost').mind.s.x).toBe(w.of('me').mind.s.x)
+    expect(w.of('ghost').mind.s.y).toBeCloseTo(w.of('ghost').mind.band!.y, 0)
+    expect(w.of('ana').mind.s.x - w.of('me').mind.s.x).toBeGreaterThan(W / 5)
   })
 
   it('grows and shrinks smoothly to the size a screen asks for', () => {
@@ -282,10 +304,11 @@ describe('two at nearly the same depth', () => {
     expect(sides).toBeGreaterThan(1)
   })
 
-  it('also in the little water over the add sheet, and the ghost keeps away from its own fish', () => {
+  it('also in the little water over the add sheet, and there is room where you would land', () => {
     const small = { top: 210, bottom: 440 }
     expect(crowd([{ ...me, ml: 1250, size: 110 }, { ...ana, ml: 1500, size: 110 }], 60, small).share).toBeLessThan(0.2)
-    expect(crowd([{ ...me, ml: 1250, size: 110 }, { ...ana, ml: 1500, size: 110 }, { key: 'ghost', fish: 'tambaqui', ml: 1350, size: 110, ghost: true }], 60, small).share).toBeLessThan(0.35)
+    // yours is far below theirs now, but would be level with it
+    expect(crowd([{ ...ana, ml: 1900, size: 90 }, { ...me, ml: 200, size: 90 }, { ...me, key: 'ghost', ml: 1800, size: 90, ghost: 'me' }], 60, small).share).toBeLessThan(0.2)
   })
 
   it('and the fish beside Nina, who swims where she likes, stays out from under her', () => {
@@ -305,6 +328,19 @@ describe('two at nearly the same depth', () => {
     expect(under(true)).toBeLessThan(under(false) * 0.7)
   })
 
+  it('and out from where she would land, and from where it would land itself', () => {
+    const side = (cast: Swimmer[], cat: Partial<Cat>) => {
+      const w = water(hoje({ cast }))
+      w.shoal.cat = { x: 90, y: depthY(0, hoje()), tall: 60, ...cat }
+      w.live(0.1)
+      return w.of('me').side
+    }
+    const high = { ...me, ml: 1900 }
+    expect(side([high], {})).toBe(0)
+    expect(side([high], { to: depthY(1900, hoje()) })).toBe(1)
+    expect(side([high, { ...high, key: 'ghost', ml: 0, ghost: 'me' }], {})).toBe(1)
+  })
+
   it('those that never stop lean apart, the one who drank more over the other, and never far from what they drank', () => {
     for (const [one, two] of [[1250, 1300], [1300, 1300], [1300, 1250], [0, 0], [2000, 2000]] as const) {
       const shot = hoje({ cast: [{ ...me, fish: 'shark', ml: one }, { ...ana, fish: 'tuna', ml: two }] })
@@ -317,7 +353,7 @@ describe('two at nearly the same depth', () => {
   })
 
   it('the see-through fish pushes nobody off a level', () => {
-    const shot = hoje({ cast: [{ ...me, fish: 'shark', ml: 1000 }, { key: 'ghost', fish: 'shark', ml: 1100, ghost: true }] })
+    const shot = hoje({ cast: [{ ...me, fish: 'shark', ml: 1000 }, { key: 'ghost', fish: 'shark', ml: 1100, ghost: 'me' }] })
     const w = water(shot)
     expect(w.of('me').mind.band!.y).toBeCloseTo(depthY(1000, shot), 5)
     expect(w.of('ghost').mind.band!.y).toBeCloseTo(depthY(1100, shot), 5)

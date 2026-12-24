@@ -339,7 +339,7 @@ describe('RegisterSheet', () => {
     expect(screen.getByRole('group', { name: 'Você: 500 ml' })).toBeInTheDocument()
     expect(screen.getByText('Você fica 500 ml na frente')).toBeInTheDocument()
     expect(currentShot()?.scale).toBe(true)
-    expect(currentShot()?.cast.at(-1)).toMatchObject({ key: 'pouso', fish: 'tambaqui', ml: 500, ghost: true })
+    expect(currentShot()?.cast.at(-1)).toMatchObject({ key: 'pouso', fish: 'tambaqui', ml: 500, ghost: currentShot()?.cast[0]?.key })
   })
 
   it('calls your fish up to eat what you registered', async () => {

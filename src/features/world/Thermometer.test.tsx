@@ -35,7 +35,7 @@ describe('the thermometer', () => {
   })
 
   it('shows see-through how far a register would take you, in your own bar', () => {
-    const { all, shares } = show(shot({ ...me, ml: 500 }, ana, { ...me, key: 'pouso', ml: 1000, ghost: true }))
+    const { all, shares } = show(shot({ ...me, ml: 500 }, ana, { ...me, key: 'pouso', ml: 1000, ghost: me.key }))
     expect(all('[data-bar]')).toHaveLength(2)
     expect(shares('[data-landing]')).toEqual([0.5])
     expect(all('[data-landing]')[0]!.closest<HTMLElement>('[data-bar]')!.dataset.bar).toBe('u1')
@@ -43,7 +43,7 @@ describe('the thermometer', () => {
   })
 
   it('shows see-through what a smaller register would take away', () => {
-    const { shares } = show(shot({ ...me, ml: 1000 }, ana, { ...me, key: 'pouso', ml: 500, ghost: true }))
+    const { shares } = show(shot({ ...me, ml: 1000 }, ana, { ...me, key: 'pouso', ml: 500, ghost: me.key }))
     expect(shares('[data-fill]')).toEqual([0.25, 0.75])
     expect(shares('[data-landing]')).toEqual([0.5])
   })

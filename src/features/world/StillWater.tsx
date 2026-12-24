@@ -43,10 +43,10 @@ export function StillWater({ shot }: { shot: Shot | null }) {
             ))}
       </div>
       {shot && depths
-        ? shot.cast.flatMap((s, i) =>
+        ? shot.cast.flatMap((s) =>
             (shot.scroll !== undefined && s.ml === null) || s.fish === 'nina'
               ? []
-              : [<Swims key={s.key} shot={shot} swimmer={s} across={0.1 + ((i * 0.7) % 0.9)} middle={s.ml === null ? (shot.top + shot.bottom) / 2 : depthY(s.ml, shot, depths)} />],
+              : [<Swims key={s.key} shot={shot} swimmer={s} across={0.1 + ((shot.cast.findIndex((o) => o.key === (s.ghost ?? s.key)) * 0.7) % 0.9)} middle={s.ml === null ? (shot.top + shot.bottom) / 2 : depthY(s.ml, shot, depths)} />],
           )
         : null}
     </>

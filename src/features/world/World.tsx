@@ -39,7 +39,7 @@ export function World() {
     if (!tags.current || !now?.scale) return
     const cats = [...pets.current].flatMap(([key, pet]) => {
       const cat = pet.at()
-      return cat ? [{ key, x: cat.x, y: cat.y, down: cat.tall / 2 }] : []
+      return cat ? [{ key, x: cat.x, y: cat.y, down: cat.tall * 0.34 }] : []
     })
     moveTags(tags.current, [...fish, ...cats], now, screenWidth())
   }, [])
@@ -124,7 +124,7 @@ export function World() {
       <canvas ref={canvas} className="absolute inset-0 block size-full transition-opacity duration-300" style={{ opacity: living ? 1 : 0 }} />
       <div ref={strip} className="absolute inset-0">
         {shot?.cast.map((s) =>
-          s.fish === 'nina' ? <Nina key={s.key} shot={shot} swimmer={s} width={width} still={reduced} pets={pets} x={cameraX} /> : null,
+          s.fish === 'nina' && !s.ghost ? <Nina key={s.key} shot={shot} swimmer={s} width={width} still={reduced} pets={pets} x={cameraX} /> : null,
         )}
       </div>
       {shot ? <NameTags ref={tags} shot={shot} /> : null}
@@ -138,7 +138,7 @@ const screenWidth = () => Math.min(430, window.innerWidth)
 /** Where the still fish are: the drawing's box has water over and under the body. */
 function stillPlaces(root: Element): Place[] {
   const { left, top } = root.getBoundingClientRect()
-  return [...root.querySelectorAll<HTMLElement>('[data-swimmer]:has([data-fish])')].map((el) => {
+  return [...root.querySelectorAll<HTMLElement>('[data-swimmer]:has([data-fish]:not([data-fish=nina]))')].map((el) => {
     const box = el.getBoundingClientRect()
     return { key: el.dataset.swimmer ?? '', x: box.left - left + box.width / 2, y: box.top - top + box.height / 2, down: box.width * 0.24 }
   })

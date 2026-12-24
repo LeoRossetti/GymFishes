@@ -1,7 +1,8 @@
-// Nina (with Fred) in the water: she is not a mesh but an SVG over the canvas, and swims by herself. This gives her the
+// Nina (with Fred) in the water: she is not a mesh but a canvas of her own over the big one, and swims by herself. This gives her the
 // water, the depth, the finger and the food that every other fish gets from the shoal.
-import { Suspense, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { LivingNina } from '@/features/cats/living'
+import { onFrame } from '@/features/cats/loop'
 import type { NinaHandle } from '@/features/cats/NinaEFred'
 import { isNatal } from '@/features/natal/natal'
 import { depthY } from './depth'
@@ -32,22 +33,24 @@ export type Pets = Map<string, { tap: (x: number, y: number) => boolean; /** Whe
 
 /** `pan` holds what moves with the panorama; `x` is where the camera is now. */
 export function Nina({ shot, swimmer, width, still, pets, x }: { shot: Shot; swimmer: Swimmer; width: number; still: boolean; pets: RefObject<Pets>; x: () => number }) {
-  const { key, ghost, shadow } = swimmer
+  const { key, shadow } = swimmer
+  const root = useRef<HTMLDivElement>(null)
   const nina = useRef<NinaHandle>(null)
   const { page, size, water, target } = waterOf(shot, swimmer, width)
+  const next = shot.cast.find((s) => s.ghost === key)
+  const to = next && waterOf(shot, next, width).target.y
   const roams = page !== null
   const [asleep, setAsleep] = useState(false)
   const { left, right } = water
 
   useEffect(() => {
     const all = pets.current
-    if (ghost) return
     all.set(key, {
       tap: (px, py) => nina.current?.tap(px + (page === null ? 0 : x() - page), py) ?? false,
-      at: () => (roams || !nina.current ? null : { ...nina.current.at(), tall: size * DOWN }),
+      at: () => (roams || !nina.current ? null : { ...nina.current.at(), tall: size * DOWN, to }),
     })
     return () => void all.delete(key)
-  }, [key, ghost, page, roams, size, pets, x])
+  }, [key, page, roams, size, to, pets, x])
 
   useEffect(() => onFeed((who) => who === key && nina.current?.eat()), [key])
 
@@ -66,13 +69,37 @@ export function Nina({ shot, swimmer, width, still, pets, x }: { shot: Shot; swi
   const goal = useMemo(() => ({ x: tx, y: ty }), [tx, ty])
   return (
     <div
+      ref={root}
       data-swimmer={key}
       className="absolute inset-y-0 transition-opacity duration-300 starting:opacity-0"
-      style={{ left: page ?? 0, width, opacity: ghost ? 0.45 : shadow ? 0.34 : undefined, filter: shadow ? 'brightness(0)' : undefined }}
+      style={{ left: page ?? 0, width, opacity: shadow ? 0.34 : undefined, filter: shadow ? 'brightness(0)' : undefined }}
     >
+      {to === undefined ? null : <Landing own={root} off={to - ty} still={still} />}
       <Suspense>
         <LivingNina ref={nina} water={area} size={size} target={goal} place={goal} still={still || asleep} hats={isNatal()} />
       </Suspense>
+    </div>
+  )
+}
+
+/** Where she would land: her own picture once more, see-through, `off` px under her. */
+function Landing({ own, off, still }: { own: RefObject<HTMLElement | null>; off: number; still: boolean }) {
+  const copy = useRef<HTMLCanvasElement>(null)
+  useEffect(() => onFrame(() => {
+    const from = own.current?.querySelector<HTMLCanvasElement>('[data-fish] canvas')
+    const to = copy.current
+    if (!from || !to) return
+    Object.assign(to, { width: from.width, height: from.height })
+    Object.assign(to.style, { width: from.style.width, height: from.style.height, transform: from.style.transform })
+    to.getContext('2d')?.drawImage(from, 0, 0)
+  }), [own])
+  return (
+    <div
+      data-copy
+      className={`absolute inset-0 translate-y-(--off) opacity-45 ${still ? '' : 'transition-transform duration-300 ease-out starting:translate-y-0'}`}
+      style={{ '--off': `${off}px` } as CSSProperties}
+    >
+      <canvas ref={copy} width={1} height={1} className="absolute top-0 left-0" />
     </div>
   )
 }

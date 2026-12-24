@@ -16,8 +16,8 @@ export type Swimmer = {
   /** Whose it is, on the thermometer and under the fish; without them it is nobody's. */
   name?: string
   accent?: Accent
-  /** See-through: where you would land. */
-  ghost?: boolean
+  /** See-through: where a fish would land, by the key of that fish. */
+  ghost?: string
   /** Far away and dark: a locked fish. */
   shadow?: boolean
   /** Its own water in a panorama: from where to where, px, and how far over the floor it ends. Without one the screen holds it. */

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, renderHook } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearShot, useShot, useWorldTap, type Shot } from './shot'
 import { World } from './World'
@@ -30,12 +30,25 @@ describe('World without WebGL', () => {
     expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true')
   })
 
+  it('shows where Nina would land as her own picture once more, over or under her', async () => {
+    const off = async (ml: number) => {
+      const { container, unmount } = render(<World />)
+      act(() => void renderHook(() => useShot({ ...hoje, scale: true, cast: [{ key: 'me', fish: 'nina', ml: 1000 }, { key: 'pouso', fish: 'nina', ml, ghost: 'me' }] })))
+      await waitFor(() => expect(container.querySelectorAll('[data-fish="nina"]')).toHaveLength(1))
+      const y = parseFloat(container.querySelector<HTMLElement>('[data-swimmer="me"] [data-copy]')!.style.getPropertyValue('--off'))
+      unmount()
+      return y
+    }
+    expect(await off(1500)).toBeLessThan(-60)
+    expect(await off(500)).toBeGreaterThan(60)
+  })
+
   it('says whose each fish is, beside a thermometer', () => {
     const named = { ...hoje, scale: true, cast: [
       { ...hoje.cast[0]!, name: 'Você', accent: 'blue' },
       { ...hoje.cast[1]!, name: 'Ana', accent: 'pink' },
       { key: 'neon', fish: 'neon', ml: 300 },
-      { key: 'pouso', fish: 'tambaqui', ml: 1900, name: 'Você', accent: 'blue', ghost: true },
+      { key: 'pouso', fish: 'tambaqui', ml: 1900, name: 'Você', accent: 'blue', ghost: 'me' },
     ] } satisfies Shot
     const { container } = render(<World />)
     const names = () => [...container.querySelectorAll('[data-tag]')].map((t) => t.textContent)

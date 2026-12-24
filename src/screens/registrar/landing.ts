@@ -31,7 +31,7 @@ export function landing({ members, userId, entries, at, now, ml, entry }: Input)
   const { people } = inTheWater(members, userId, new Map(totals).set(userId, after))
   const me = cast[0]
   const moves = ml > 0 && after !== mine && me !== undefined
-  const ghost: Swimmer[] = moves ? [{ ...me, key: 'pouso', ml: after, ghost: true }] : []
+  const ghost: Swimmer[] = moves ? [{ ...me, key: 'pouso', ml: after, ghost: me.key }] : []
   return { people, cast: [...cast, ...ghost], biome, line: moves ? futureLine(people) : resultLine(people, day !== dayKey(now)) }
 }
 
