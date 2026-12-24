@@ -21,6 +21,8 @@ export function World() {
   const strip = useRef<HTMLDivElement>(null)
   const tags = useRef<HTMLDivElement>(null)
   const places = useRef<readonly Place[]>([])
+  // asking the window on every frame makes the page lay everything out; a new width is a new shot anyway
+  const wide = useRef(0)
   const water = useRef<Water | null>(null)
   const pets = useRef<Pets>(new Map())
   const x = useRef(0)
@@ -43,7 +45,7 @@ export function World() {
       const cat = pet.at()
       return cat ? [{ key, x: cat.x, y: cat.y, down: cat.tall * 0.34 }] : []
     })
-    moveTags(tags.current, [...fish, ...cats], now, screenWidth())
+    moveTags(tags.current, [...fish, ...cats], now, wide.current)
   }, [])
 
   useEffect(() => {
@@ -120,6 +122,7 @@ export function World() {
   }, [])
 
   const width = screenWidth()
+  wide.current = width
   return (
     <div ref={root} aria-hidden="true" className="absolute inset-0 overflow-hidden">
       {living ? null : <StillWater shot={shot} />}

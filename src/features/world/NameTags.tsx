@@ -32,6 +32,16 @@ export function apart(spots: readonly Spot[], lowest: number): number[] {
   return off
 }
 
+/** Asking the page how wide a name is makes it lay everything out: once for each name. */
+const halves = new WeakMap<Element, { text: string | null; half: number }>()
+function halfOf(tag: HTMLElement): number {
+  const known = halves.get(tag)
+  if (known && known.text === tag.textContent) return known.half
+  const half = tag.offsetWidth / 2
+  halves.set(tag, { text: tag.textContent, half })
+  return half
+}
+
 /** Straight to the elements, as often as the fish move. One whose fish is not there has no name in the water. */
 export function moveTags(tags: HTMLElement, fish: readonly Place[], shot: Shot, width: number): void {
   const drank = (key: string | undefined) => shot.cast.find((s) => s.key === key)?.ml ?? 0
@@ -39,7 +49,7 @@ export function moveTags(tags: HTMLElement, fish: readonly Place[], shot: Shot, 
   const here = all.flatMap((tag) => {
     const place = fish.find((f) => f.key === tag.dataset.tag)
     if (!place || place.x <= 0 || place.x >= width) return []
-    const half = tag.offsetWidth / 2
+    const half = halfOf(tag)
     return [{ tag, half, ...tagAt(place, half, shot, width) }]
   })
   const off = apart(here, shot.bottom - SHORE)

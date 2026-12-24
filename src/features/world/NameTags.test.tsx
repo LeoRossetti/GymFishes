@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { depthY } from './depth'
 import { RAIL } from './marks'
-import { apart, tagAt } from './NameTags'
+import { apart, moveTags, tagAt } from './NameTags'
 import type { Shot } from './shot'
 
 const shot: Shot = { biome: 'rio', top: 200, bottom: 640, fullMl: 2000, scale: true, cast: [] }
@@ -34,6 +34,19 @@ describe('two names', () => {
   })
 
   it('leave the lower one over the shore', () => expect(pair(0, 0, 404)).toEqual({ a: 382, b: 404 }))
+})
+
+it('measures a name once, not on every frame', () => {
+  const tags = document.createElement('div')
+  tags.innerHTML = '<span data-tag="me">Você</span>'
+  const wide = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(44)
+  const shot: Shot = { biome: 'rio', top: 200, bottom: 700, fullMl: 2000, scale: true, cast: [{ key: 'me', fish: 'betta', ml: 500 }] }
+  for (const x of [100, 101, 102]) moveTags(tags, [{ key: 'me', x, y: 400, down: 20 }], shot, 393)
+  expect(wide).toHaveBeenCalledTimes(1)
+  tags.firstElementChild!.textContent = 'Leonardo'
+  moveTags(tags, [{ key: 'me', x: 100, y: 400, down: 20 }], shot, 393)
+  expect(wide).toHaveBeenCalledTimes(2)
+  wide.mockRestore()
 })
 
 describe('where a name goes', () => {
