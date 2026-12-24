@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useReducedMotion } from 'motion/react'
 import { homeOf } from '@/features/world/camera'
 import { setScroll, type Biome } from '@/features/world/shot'
+import { mouseScroll } from './mouse'
 import { biomeAt, clampScroll } from './panorama'
 
 /** ms without a scroll event: the finger and its glide are over. */
@@ -33,6 +34,7 @@ export function usePanorama(start: Biome) {
     return () => watch.disconnect()
   }, [opensAt])
   useEffect(() => () => clearTimeout(rest.current), [])
+  useEffect(() => (scroller.current ? mouseScroll(scroller.current) : undefined), [])
 
   const onScroll = useCallback(() => {
     const el = scroller.current

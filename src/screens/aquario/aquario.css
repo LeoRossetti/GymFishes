@@ -1,5 +1,6 @@
 /* The scroller is the glass itself: a bar on it would be a scratch. */
-.panorama { scrollbar-width: none; }
+.panorama { scrollbar-width: none; cursor: grab; }
+.panorama:active { cursor: grabbing; }
 .panorama::-webkit-scrollbar { display: none; }
 
 @keyframes chest-bubble {
