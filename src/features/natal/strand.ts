@@ -49,3 +49,6 @@ function strand(width: number, height: number, { edge, nail: [nx, ny], dip, bulb
 
 /** The tube's, in the scene's 156 × 216 box: the nails clear a full tube's fish and its hat (x 50 to 106). */
 export const TUBE_STRAND = strand(156, 216, { edge: 6, nail: [45, 3.4], dip: 29, bulbs: 4, size: 1 })
+
+/** The header's, across the whole screen. */
+export const HEADER_STRAND = strand(393, 44, { edge: 7, nail: [116, 5], dip: 35, bulbs: 6, size: 1.2 })
