@@ -67,6 +67,14 @@ describe('useRealtimeEntries', () => {
     expect(client.getQueryData<Entry[]>(entriesKey('g1'))?.map((e) => e.id)).toEqual(['e9'])
   })
 
+  it('waits for the history: one register alone would pass for all of it', () => {
+    const { client, wrapper } = harness()
+    client.removeQueries()
+    renderHook(() => useRealtimeEntries('g1'), { wrapper })
+    handlers[0]?.({ new: row })
+    expect(client.getQueryData(entriesKey('g1'))).toBeUndefined()
+  })
+
   it('removes an incoming soft delete', () => {
     const { client, wrapper } = harness()
     client.setQueryData(entriesKey('g1'), [row])

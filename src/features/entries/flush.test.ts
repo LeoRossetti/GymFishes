@@ -3,6 +3,7 @@ import { onlineManager, QueryClient } from '@tanstack/react-query'
 import type { TablesInsert } from '@/lib/database.types'
 import { MAX_ATTEMPTS, type NewOp, type OutboxOp } from './outbox'
 import { createOutboxStore } from './outboxStore'
+import { PostgrestClient } from '@supabase/postgrest-js'
 import { flushOutbox, isTransientError } from './flush'
 
 const api = vi.hoisted(() => ({
@@ -173,6 +174,26 @@ describe('flushOutbox', () => {
     expect(store.getStatus().queued.size).toBe(0)
   })
 
+  it('a new photo in the place of a removed one is not swept away with it', async () => {
+    const { store, client } = harness()
+    photos.uploadEntryPhoto.mockResolvedValue({ photoPath: 'g1/u1/e1.jpg', thumbPath: 'g1/u1/e1_thumb.jpg' })
+    const update = { type: 'update', id: 'e1', groupId: 'g1', profileId: 'u1' } as const
+    await store.enqueue({ ...update, patch: { photo_path: null, thumb_path: null }, removePaths: ['g1/u1/e1.jpg', 'g1/u1/e1_thumb.jpg'] })
+    await store.enqueue({ ...update, patch: {}, removePaths: [], photo: { photo: new Blob(['n']), thumb: new Blob(['n']) } })
+    await flushOutbox(client, store)
+    expect(api.updateEntry).toHaveBeenCalledWith('e1', { photo_path: 'g1/u1/e1.jpg', thumb_path: 'g1/u1/e1_thumb.jpg' })
+    expect(photos.removeEntryPhotos.mock.calls.flat(2)).toEqual([])
+  })
+
+  it('a photo sent again asks for a new link: the old one still shows the old photo', async () => {
+    const { store, client } = harness()
+    photos.uploadEntryPhoto.mockResolvedValue({ photoPath: 'p.jpg', thumbPath: 't.jpg' })
+    client.setQueryData(['signed-url', 't.jpg'], 'https://x.test/old')
+    await store.enqueue({ ...insertOp, photo: { photo: new Blob(['n']), thumb: new Blob(['n']) } } as NewOp)
+    await flushOutbox(client, store)
+    expect(client.getQueryState(['signed-url', 't.jpg'])?.isInvalidated).toBe(true)
+  })
+
   it('a flush arriving mid-pass coalesces into one extra pass', async () => {
     let release = () => {}
     api.upsertEntryRow
@@ -197,6 +218,16 @@ describe('flushOutbox', () => {
 })
 
 describe('isTransientError', () => {
+  it.each(['Load failed', 'The network connection was lost.', 'The Internet connection appears to be offline.', 'The request timed out.', 'cancelled'])(
+    'an iPhone that says "%s" has a weak signal, not a refused register',
+    async (message) => {
+      const api = new PostgrestClient('https://x.test', { fetch: () => Promise.reject(new TypeError(message)) })
+      const { error } = await api.from('entries').upsert({ id: 'e1' })
+      expect(isTransientError(error)).toBe(true)
+      expect(isTransientError(new Error(message))).toBe(true) // the photo's upload says it bare
+    },
+  )
+
   it('classifies network and auth errors as transient, server rejections as real', () => {
     onlineManager.setOnline(true)
     expect(isTransientError(new TypeError('Failed to fetch'))).toBe(true)

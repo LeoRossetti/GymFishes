@@ -52,6 +52,14 @@ describe('outboxStore', () => {
     expect(b.claim(new Set())?.id).toBe('e1')
   })
 
+  it('what had failed is tried again the next time the app opens', async () => {
+    const io = memoryIo([{ ...insertOp, createdAt: 1, attempts: MAX_ATTEMPTS, rev: 0 } as OutboxOp])
+    const store = createOutboxStore(io)
+    await store.ready()
+    expect(store.getStatus().failed.size).toBe(0)
+    expect(store.claim(new Set())?.id).toBe('e1')
+  })
+
   it('settle removes only the rev that was sent', async () => {
     const store = createOutboxStore(memoryIo())
     await store.enqueue(insertOp)

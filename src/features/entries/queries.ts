@@ -20,7 +20,7 @@ export function useEntries(groupId: string | null | undefined) {
       return runEntriesSync({
         groupId: groupId!,
         prev: client.getQueryData<Entry[]>(entriesKey(groupId!)) ?? [],
-        queued: outboxStore.getStatus().queued,
+        queue: outboxStore.list(),
         fetchSince: fetchEntriesSince,
       })
     },

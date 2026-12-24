@@ -1,9 +1,10 @@
 import { mergeEntries, watermarkOf, type Entry } from './cache'
+import type { OutboxOp } from './outbox'
 
 export type SyncDeps = {
   groupId: string
   prev: readonly Entry[]
-  queued: ReadonlySet<string>
+  queue: readonly OutboxOp[]
   fetchSince: (groupId: string, since: string | undefined) => Promise<Entry[]>
 }
 
@@ -12,9 +13,9 @@ export type SyncDeps = {
  * already in the mirror, merge by id, drop soft-deleted. The watermark is derived from
  * the mirror itself, so after a crash it can never run ahead of what was persisted.
  */
-export async function runEntriesSync({ groupId, prev, queued, fetchSince }: SyncDeps): Promise<Entry[]> {
+export async function runEntriesSync({ groupId, prev, queue, fetchSince }: SyncDeps): Promise<Entry[]> {
   const rows = await fetchSince(groupId, watermarkOf(prev))
-  return mergeEntries(prev, rows, queued)
+  return mergeEntries(prev, rows, queue.filter((op) => op.groupId === groupId))
 }
 
 /** PostgREST silently caps a response at 1000 rows. */

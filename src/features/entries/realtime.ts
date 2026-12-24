@@ -23,7 +23,9 @@ export function useRealtimeEntries(groupId: string | null | undefined) {
           // a queued local op owns this row's optimistic state; the post-flush sync will reconcile
           if (outboxStore.getStatus().queued.has(row.id)) return
           const key = entriesKey(groupId)
-          const list = client.getQueryData<Entry[]>(key) ?? []
+          const list = client.getQueryData<Entry[]>(key)
+          // Before the first load this row would pass for the whole history, and its date for the watermark.
+          if (!list) return
           client.setQueryData(key, upsertEntry(list, row as Entry))
         },
       )

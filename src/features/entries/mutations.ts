@@ -1,10 +1,9 @@
 import { useMemo } from 'react'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { CompositionItem } from '@/lib/composition'
-import { dayKey } from '@/lib/dates'
 import type { TablesInsert } from '@/lib/database.types'
 import type { EntryPatch } from './api'
-import { entriesKey, removeEntry, upsertEntry, type Entry } from './cache'
+import { entriesKey, optimisticRow, patchedRow, removeEntry, upsertEntry, type Entry } from './cache'
 import { flushOutbox } from './flush'
 import type { NewOp, OpPhoto } from './outbox'
 import { outboxStore } from './outboxStore'
@@ -35,21 +34,6 @@ function toRow(input: NewEntry, groupId: string): TablesInsert<'entries'> {
   }
 }
 
-/** updated_at '' marks the row optimistic: the sync watermark ignores it (cache.watermarkOf). */
-function optimisticRow(input: NewEntry, groupId: string): Entry {
-  return {
-    ...toRow(input, groupId),
-    composition: input.composition as Entry['composition'],
-    note: input.note,
-    photo_path: null,
-    thumb_path: null,
-    drank_on: dayKey(input.drankAt),
-    created_at: new Date().toISOString(),
-    updated_at: '',
-    deleted_at: null,
-  } as Entry
-}
-
 async function patchAndEnqueue(
   client: QueryClient,
   groupId: string,
@@ -57,9 +41,11 @@ async function patchAndEnqueue(
   op: NewOp,
 ): Promise<void> {
   await client.cancelQueries({ queryKey: entriesKey(groupId) })
-  const list = client.getQueryData<Entry[]>(entriesKey(groupId)) ?? []
-  client.setQueryData(entriesKey(groupId), apply(list))
+  const list = client.getQueryData<Entry[]>(entriesKey(groupId))
+  if (list) client.setQueryData(entriesKey(groupId), apply(list))
   await outboxStore.enqueue(op)
+  // Only a whole load may start the mirror: it is asked for again, and finds this op in the queue.
+  if (!list) void client.invalidateQueries({ queryKey: entriesKey(groupId) })
   void flushOutbox(client)
 }
 
@@ -76,13 +62,14 @@ export function useEntryOps(groupId: string, profileId: string) {
   return useMemo(
     () => ({
       insert(input: NewEntry): Entry {
-        const row = optimisticRow(input, groupId)
+        const sent = toRow(input, groupId)
+        const row = optimisticRow(sent)
         void patchAndEnqueue(client, groupId, (l) => upsertEntry(l, row), {
           type: 'insert',
           id: input.id,
           groupId,
           profileId,
-          row: toRow(input, groupId),
+          row: sent,
           ...(input.photo ? { photo: input.photo } : {}),
         })
         return row
@@ -94,13 +81,7 @@ export function useEntryOps(groupId: string, profileId: string) {
           groupId,
           (l) => {
             const row = l.find((e) => e.id === entry.id)
-            if (!row) return [...l]
-            return upsertEntry(l, {
-              ...row,
-              ...patch,
-              drank_on: patch.drank_at ? dayKey(new Date(patch.drank_at)) : row.drank_on,
-              updated_at: '',
-            })
+            return row ? upsertEntry(l, patchedRow(row, patch)) : [...l]
           },
           { type: 'update', id: entry.id, groupId, profileId, patch, removePaths, ...(photo ? { photo } : {}) },
         )

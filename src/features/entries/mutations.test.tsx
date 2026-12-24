@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { entriesKey, type Entry } from './cache'
 import type { NewOp } from './outbox'
@@ -79,6 +79,23 @@ describe('useEntryOps', () => {
         row: expect.objectContaining({ id: 'e2', total_ml: 300, group_id: 'g1' }),
       }),
     )
+  })
+
+  it('before the history is there, the register waits in the queue and the history is asked for again', async () => {
+    const { client, ops } = harness()
+    client.removeQueries()
+    const load = vi.fn(() => Promise.resolve([existing]))
+    const off = new QueryObserver(client, { queryKey: entriesKey('g1'), queryFn: load }).subscribe(() => {})
+    store.enqueue.mockImplementation(() => {
+      expect(client.getQueryData(entriesKey('g1'))).toBeUndefined()
+      return Promise.resolve()
+    })
+    ops.insert(novo)
+    await waitFor(() => expect(flush.flushOutbox).toHaveBeenCalled())
+    expect(store.enqueue).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(client.getQueryData<Entry[]>(entriesKey('g1'))).toEqual([existing]))
+    expect(load).toHaveBeenCalledTimes(2)
+    off()
   })
 
   it('update merges the patch, recomputes drank_on, and enqueues an update op', async () => {

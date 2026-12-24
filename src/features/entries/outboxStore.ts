@@ -33,7 +33,8 @@ export function createOutboxStore(io: OutboxIo) {
     readyPromise ??= io
       .load()
       .then((stored) => {
-        if (stored && stored.length > 0) commit(stored)
+        // opening the app gives what had failed its tries back
+        if (stored && stored.length > 0) commit(stored.map((op) => ({ ...op, attempts: 0 })))
       })
       // a broken IndexedDB degrades to an in-memory queue for this session
       .catch(() => {})
@@ -49,6 +50,7 @@ export function createOutboxStore(io: OutboxIo) {
       }
     },
     getStatus: (): OutboxStatus => status,
+    list: (): readonly OutboxOp[] => queue,
     async enqueue(op: NewOp): Promise<void> {
       await ready()
       commit(mergeOp(queue, op, Date.now()))

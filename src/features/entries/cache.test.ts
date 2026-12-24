@@ -75,11 +75,11 @@ describe('mergeEntries', () => {
       makeEntry({ id: 'b', drank_at: '2026-09-02T12:00:00+00:00' }),
       makeEntry({ id: 'a', deleted_at: '2026-09-02T13:00:00+00:00' }),
     ]
-    expect(mergeEntries(prev, rows, new Set()).map((e) => e.id)).toEqual(['b'])
+    expect(mergeEntries(prev, rows, []).map((e) => e.id)).toEqual(['b'])
   })
   it('rows with a queued op keep their optimistic state', () => {
     const prev = [makeEntry({ id: 'a', total_ml: 900, updated_at: '' })]
     const rows = [makeEntry({ id: 'a', total_ml: 500 })]
-    expect(mergeEntries(prev, rows, new Set(['a']))[0]?.total_ml).toBe(900)
+    expect(mergeEntries(prev, rows, [{ type: 'update', id: 'a', groupId: 'g1', profileId: 'u1', createdAt: 1, attempts: 0, rev: 0, patch: {}, removePaths: [] }])[0]?.total_ml).toBe(900)
   })
 })

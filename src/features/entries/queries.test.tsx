@@ -3,15 +3,16 @@ import { renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { entriesKey, type Entry } from './cache'
+import type { OutboxOp } from './outbox'
 import { useEntries, syncStatusOf } from './queries'
 
 const api = vi.hoisted(() => ({ fetchEntriesSince: vi.fn() }))
 vi.mock('./api', () => api)
-const queued = vi.hoisted(() => new Set<string>())
+const queue = vi.hoisted(() => [] as OutboxOp[])
 vi.mock('./outboxStore', () => ({
   outboxStore: {
     ready: () => Promise.resolve(),
-    getStatus: () => ({ pending: queued, failed: new Set<string>(), queued }),
+    list: () => queue,
   },
 }))
 
@@ -36,8 +37,7 @@ function makeEntry(overrides: Partial<Entry>): Entry {
 
 describe('useEntries', () => {
   it('refetches incrementally from the watermark and keeps optimistic rows', async () => {
-    queued.clear()
-    queued.add('pending')
+    queue.push({ type: 'update', id: 'pending', groupId: 'g1', profileId: 'u1', createdAt: 1, attempts: 0, rev: 0, patch: {}, removePaths: [] })
     const synced = makeEntry({ id: 'synced', drank_at: '2026-09-05T08:00:00+00:00', updated_at: '2026-09-05T10:00:00+00:00' })
     const optimistic = makeEntry({ id: 'pending', drank_at: '2026-09-06T09:00:00+00:00', updated_at: '' })
     api.fetchEntriesSince.mockResolvedValue([

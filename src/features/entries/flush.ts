@@ -19,33 +19,37 @@ function messageOf(e: unknown): string {
   return String(e)
 }
 
+/** What browsers say of a lost connection (Safari: "Load failed", "cancelled") and the server of a session to renew. */
+const WAITS = /typeerror|aborterror|load failed|fetch|network|offline|timed out|cancelled|jwt|401|refresh token/i
+
 /**
  * Being offline or logged out is a wait, not a failure (spec §14): transient errors never
  * count toward the 5-attempt cap — the op just waits for the next flush trigger.
  */
 export function isTransientError(e: unknown): boolean {
   if (!onlineManager.isOnline()) return true
-  return e instanceof TypeError || /fetch|network|jwt|401|refresh token/i.test(messageOf(e))
+  return e instanceof TypeError || WAITS.test(messageOf(e))
 }
 
 /** Photos upload first; the row write only ever goes out carrying their paths (spec §12). */
-async function send(op: OutboxOp): Promise<void> {
-  if (op.type === 'insert') {
-    let row = op.row
-    if (op.photo) {
-      const paths = await uploadEntryPhoto(op.groupId, op.profileId, op.id, op.photo.photo, op.photo.thumb)
-      row = { ...row, photo_path: paths.photoPath, thumb_path: paths.thumbPath }
-    }
-    await upsertEntryRow(row)
-    return
+async function send(op: OutboxOp, client: QueryClient): Promise<void> {
+  const photo = op.type !== 'delete' && op.photo
+  let sent = {}
+  let paths: string[] = []
+  if (photo) {
+    const { photoPath, thumbPath } = await uploadEntryPhoto(op.groupId, op.profileId, op.id, photo.photo, photo.thumb)
+    sent = { photo_path: photoPath, thumb_path: thumbPath }
+    paths = [photoPath, thumbPath]
   }
-  let patch = op.patch
-  if (op.type === 'update' && op.photo) {
-    const paths = await uploadEntryPhoto(op.groupId, op.profileId, op.id, op.photo.photo, op.photo.thumb)
-    patch = { ...patch, photo_path: paths.photoPath, thumb_path: paths.thumbPath }
+  if (op.type === 'insert') await upsertEntryRow({ ...op.row, ...sent })
+  else {
+    await updateEntry(op.id, { ...op.patch, ...sent })
+    // a register's photo always has the same path: what was just sent is not the one to remove
+    const old = op.removePaths.filter((path) => !paths.includes(path))
+    if (old.length > 0) await removeEntryPhotos(old)
   }
-  await updateEntry(op.id, patch)
-  removeEntryPhotos(op.removePaths)
+  // and the links they had still show the old one
+  for (const path of paths) void client.invalidateQueries({ queryKey: ['signed-url', path] })
 }
 
 /**
@@ -72,7 +76,7 @@ export async function flushOutbox(client: QueryClient, store: OutboxStore = outb
       const op = store.claim(skip)
       if (!op) break
       try {
-        await send(op)
+        await send(op, client)
         store.settle(op.id, op.rev)
         flushedGroups.add(op.groupId)
       } catch (e) {

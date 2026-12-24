@@ -20,10 +20,10 @@ export async function uploadEntryPhoto(
 }
 
 /** Best-effort: an orphaned object costs nothing (spec §13 step 7). Never throws. */
-export function removeEntryPhotos(paths: readonly (string | null)[]): void {
+export async function removeEntryPhotos(paths: readonly (string | null)[]): Promise<void> {
   const found = paths.filter((p): p is string => Boolean(p))
   if (found.length === 0) return
-  void supabase.storage
+  await supabase.storage
     .from('photos')
     .remove(found)
     .catch(() => {})
@@ -34,6 +34,8 @@ export function useSignedUrl(path: string | null) {
     queryKey: ['signed-url', path],
     enabled: Boolean(path),
     staleTime: 55 * 60 * 1000,
+    // it dies within the hour, and must not be shown after that
+    gcTime: 5 * 60 * 1000,
     queryFn: async () => {
       const { data, error } = await supabase.storage.from('photos').createSignedUrl(path!, 3600)
       if (error) throw error
