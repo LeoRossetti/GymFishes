@@ -174,7 +174,11 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
         continue
       }
       const build = buildOf(s)
-      if (!build) continue
+      if (!build) {
+        // Nina never has one: she swims over the canvas. Anybody else's drawing is on its way, and until then the last fish stays
+        if (now && s.fish === 'nina') leave(now)
+        continue
+      }
       const actor = place(s, build, cam, now)
       if (now) leave(now)
       shoal.actors.push(actor)

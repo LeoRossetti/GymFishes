@@ -122,6 +122,19 @@ describe('the cast', () => {
     expect(w.shoal.actors).toHaveLength(2)
   })
 
+  it('lets the fish go that was worn before Nina, and keeps one whose next drawing is only on its way', () => {
+    let drawn = false
+    const w = water(hoje(), (s) => (s.fish === 'nina' || (s.fish === 'shark' && !drawn) ? null : body))
+    const swims = () => w.shoal.actors.filter((a) => !a.leaving).map((a) => a.swimmer.fish)
+    w.show(hoje({ cast: [{ ...me, fish: 'shark' }, ana] }))
+    expect(swims()).toEqual(['tambaqui', 'betta'])
+    drawn = true
+    w.show(hoje({ cast: [{ ...me, fish: 'shark' }, ana] }))
+    expect(swims().sort()).toEqual(['betta', 'shark'])
+    w.show(hoje({ cast: [{ ...me, fish: 'nina' }, ana] }))
+    expect(swims()).toEqual(['betta'])
+  })
+
   it('stands beside Nina in a still picture, who is not one of these', () => {
     const w = water(hoje({ cast: [{ key: 'ana', fish: 'nina', ml: 1000 }, me] }), (s) => (s.fish === 'nina' ? null : body))
     w.shoal.rest(w.cam, W)
