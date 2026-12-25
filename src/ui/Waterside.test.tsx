@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { clearShot, currentShot } from '@/features/world/shot'
+import { clearShot, currentShot, subscribeShot } from '@/features/world/shot'
 import { Waterside } from './Waterside'
 
 const water = { biome: 'mar', cast: [{ key: 'u1', fish: 'guppy', ml: 500 }], fullMl: 2000 } as const
@@ -40,19 +40,18 @@ describe('Waterside', () => {
     expect(currentShot()?.fullMl).toBe(2000)
   })
 
-  it('takes the fish up with it when the shore is pulled over the water, as long as there is water left', () => {
+  it('slides over the river and leaves it alone: nothing in the water follows the finger', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       return this.getAttribute('aria-hidden') ? new DOMRect(0, 700, 393, 76) : new DOMRect(0, 59, 393, 141)
     })
     setup()
-    expect(currentShot()).toMatchObject({ top: 200, bottom: 700 })
+    const news = vi.fn()
+    const off = subscribeShot(news)
     const scroller = screen.getByText('Calendário').closest('[data-ashore]')!.parentElement!
-    fireEvent.scroll(scroller, { target: { scrollTop: 200 } })
-    expect(currentShot()).toMatchObject({ top: 200, bottom: 500 })
-    fireEvent.scroll(scroller, { target: { scrollTop: 900 } })
-    expect(currentShot()!.bottom - currentShot()!.top).toBeGreaterThanOrEqual(120)
-    fireEvent.scroll(scroller, { target: { scrollTop: 0 } })
+    for (const scrollTop of [40, 200, 900, 0]) fireEvent.scroll(scroller, { target: { scrollTop } })
+    expect(news).not.toHaveBeenCalled()
     expect(currentShot()).toMatchObject({ top: 200, bottom: 700 })
+    off()
   })
 
   it('a sideways swipe on the water asks for the neighbour', () => {
