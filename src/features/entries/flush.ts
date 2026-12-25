@@ -20,7 +20,7 @@ function messageOf(e: unknown): string {
 }
 
 /** What browsers say of a lost connection (Safari: "Load failed", "cancelled") and the server of a session to renew. */
-const WAITS = /typeerror|aborterror|load failed|fetch|network|offline|timed out|cancelled|jwt|401|refresh token/i
+const WAITS = /typeerror|aborterror|load failed|fetch|network|offline|timed out|timeout|cancelled|jwt|401|refresh token/i
 
 /**
  * Being offline or logged out is a wait, not a failure (spec §14): transient errors never
