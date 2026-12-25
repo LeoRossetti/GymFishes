@@ -29,7 +29,7 @@ vi.mock('@/features/entries/outboxStore', () => ({
   useOutboxStatus: () => ({ pending: new Set(), failed: new Set(), queued: new Set() }),
 }))
 const sync = vi.hoisted(() => ({ offline: false, stale: false }))
-const mirror = vi.hoisted(() => ({ entries: [] as unknown[] }))
+const mirror = vi.hoisted(() => ({ entries: [] as unknown[] | undefined }))
 vi.mock('@/features/entries/queries', () => ({
   useEntries: () => ({ data: mirror.entries }),
   useSyncStatus: () => sync,
@@ -154,6 +154,15 @@ describe('Hoje', () => {
   it('grows its river with what both drank together', () => {
     renderHoje()
     expect(currentShot()?.drunk).toBe(4100)
+  })
+
+  it('does not take a history that is still on its way for a day without water', () => {
+    mirror.entries = undefined
+    const { rerender } = renderWithProviders(tree())
+    expect(currentShot()?.drunk).toBeUndefined()
+    mirror.entries = [row('e1', 'u1', 1800, '14:00')]
+    rerender(tree())
+    expect(currentShot()?.drunk).toBe(1800)
   })
 
   it('waits with the whole day until the water has landed', async () => {

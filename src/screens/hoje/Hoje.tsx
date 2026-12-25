@@ -19,7 +19,7 @@ import { SyncPill } from './SyncPill'
 
 /** Today: who drank how much, both fish at their level, and the day's registers ashore (Mergulho §4.1). */
 export function Hoje() {
-  const { userId, groupId, members, ...group } = useGroupData()
+  const { userId, groupId, members, loaded, ...group } = useGroupData()
   // the day changes when the water that was poured lands
   const entries = useLanded(group.entries)
   const { openRegister, covered = false } = useOutletContext<ShellContext>()
@@ -29,13 +29,15 @@ export function Hoje() {
   const today = dayKey(now)
   const todays = entries.filter((e) => e.drank_on === today)
   const { people, cast, biome } = inTheWater(members, userId ?? '', totalsForDay(entries, today))
+  // before the history is here nobody knows, and a river that grew from nothing would come up all at once
+  const drunk = loaded ? people.reduce((sum, p) => sum + p.ml, 0) : undefined
   const streak = streakOf(registeredDays(entries, userId ?? ''), today)
   const line = inline ?? (todays.length === 0 ? STRINGS.hoje.convite : resultLine(people, false))
 
   return (
     <Waterside
       shorePx={LAST_PX}
-      water={{ biome, cast, fullMl: Math.max(GLASS_ML, ...people.map((p) => p.ml)), scale: true, drunk: people.reduce((sum, p) => sum + p.ml, 0) }}
+      water={{ biome, cast, fullMl: Math.max(GLASS_ML, ...people.map((p) => p.ml)), scale: true, drunk }}
       head={
         <>
           <h1 className="sr-only">{STRINGS.hoje.titulo}</h1>
