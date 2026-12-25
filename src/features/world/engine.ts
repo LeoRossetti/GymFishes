@@ -35,6 +35,8 @@ export type Host = {
 const SHORTEST = 11
 /** ms after which the picture shows even if a drawing is still on its way. */
 const PATIENCE = 1500
+/** ms of a frame that go to drawings that are still to be made, and as long as nothing moves on the screen yet. */
+const [SLICE, RUSH] = [4, 30]
 
 /** Null without WebGL2. `still`: no clock at all, one picture whenever something changes (reduced motion). */
 export async function startWater(canvas: HTMLCanvasElement, host: Host, still = false): Promise<Water | null> {
@@ -61,7 +63,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
   let stale = false
   /** The frame of the screen in which ours last came. */
   let turn: CSSNumberish | null = null
-  /** A fish was drawn in the last frame: that one took long whatever the screen can do. */
+  /** A drawing was worked on in the last frame: that one took longer whatever the screen can do. */
   let busy = false
 
   /** The shot with the panorama where the finger has it. */
@@ -72,7 +74,9 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
   }
 
   function measured(s: Swimmer): Build | null {
-    const a = animals.get(s.fish, s.colour, (sizeOf(s) / 140) * pace.ratio, time)
+    const [at, tank] = [scrollNow(), s.ml === null ? s.tank : undefined]
+    const away = tank && at !== undefined ? Math.max(0, tank.left - at - width, at - tank.right) : 0
+    const a = animals.get(s.fish, s.colour, (sizeOf(s) / 140) * pace.ratio, time, away)
     if (!a || s.fish === 'nina') return null
     const { rim } = a.body.sprite.outline
     return buildOf(a.frame, natal ? [...rim, ...hatRim(s.fish)] : rim)
@@ -128,7 +132,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
   }
 
   function paint(dt: number, shot: Shot, camera: Camera): void {
-    busy = animals.build(time)
+    busy = animals.build(time, shown && !still ? SLICE : RUSH)
     if (busy) again()
     const biome = camera.x + width / 2 < MOUTH ? 'rio' : 'mar'
     scene.draw(

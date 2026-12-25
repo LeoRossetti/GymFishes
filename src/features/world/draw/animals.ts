@@ -1,5 +1,5 @@
-// Every fish turned into pixels and a mesh once, at the size it is shown: loaded when first wanted, built one per frame,
-// built again if it grows much, given back when nobody has worn it for a while.
+// Every fish turned into pixels and a mesh once, at the size it is shown: loaded when first wanted, made a little in each
+// frame, made again if it grows much, given back when nobody has worn it for a while.
 import { variantOf } from '@/features/fish/colours'
 import type { FishId } from '@/features/fish/catalog'
 import { isDrawn, loadArt } from '@/features/fish/svg'
@@ -10,7 +10,9 @@ import type { Drawing, Stages } from './art'
 import { withEye } from './eyes'
 import type { Gl } from './gl'
 
-type Held = { drawing: Drawing | null; stages?: Stages; animal: Animal | null; /** Device px per art unit it was built for, and is wanted at. */ scale: number; wanted: number; seen: number; /** Its stages so far, for one of several. */ making: { scale: number; shapes: Shape[] } | null }
+type Held = { drawing: Drawing | null; stages?: Stages; animal: Animal | null; /** Device px per art unit it was built for, and is wanted at. */ scale: number; wanted: number; seen: number; /** px it is out of view. */ away: number }
+/** The one being made, and its stages so far, for one of several. */
+type Making = { held: Held; scale: number; steps: Generator<void>; shapes: Shape[] }
 export type Animals = ReturnType<typeof newAnimals>
 
 /** A little finer than the screen, so that a moving fish stays crisp; a big one has pixels enough. */
@@ -30,13 +32,14 @@ async function drawingOf(fish: FishId, colour?: string): Promise<{ drawing: Draw
 export function newAnimals(g: Gl, arrived: () => void) {
   const all = new Map<string, Held>()
   let closed = false
+  let making: Making | null = null
 
-  /** The animal, if it is ready. `scale`: device px per art unit. */
-  function get(fish: FishId, colour: string | undefined, scale: number, now: number): Animal | null {
+  /** The animal, if it is ready. `scale`: device px per art unit; `away`: px it is out of view. */
+  function get(fish: FishId, colour: string | undefined, scale: number, now: number, away = 0): Animal | null {
     const variant = variantOf(fish, colour)
     let held = all.get(variant)
     if (!held) {
-      const fresh: Held = { drawing: null, animal: null, scale: 0, wanted: 0, seen: now, making: null }
+      const fresh: Held = { drawing: null, animal: null, scale: 0, wanted: 0, seen: now, away }
       held = fresh
       all.set(variant, fresh)
       drawingOf(fish, colour)
@@ -50,36 +53,55 @@ export function newAnimals(g: Gl, arrived: () => void) {
     }
     held.seen = now
     held.wanted = finer(scale)
+    held.away = away
     return held.animal
   }
 
-  function drop({ animal, making }: Held): void {
-    if (animal) freeAnimal(g, animal)
-    if (making) freeShapes(g, making.shapes)
+  /** What there is to make next: whoever is in view, then whoever is nearest to it. */
+  function next(): Making | null {
+    let first: [string, Held] | null = null
+    for (const one of all) {
+      const h = one[1]
+      if (h.drawing && h.wanted > 0 && (!h.animal || h.wanted > h.scale * 1.3) && h.away < (first?.[1].away ?? Infinity)) first = one
+    }
+    if (!first?.[1].drawing) return null
+    const [variant, held] = first
+    const [art, species, scale, shapes] = [held.stages?.art ?? [first[1].drawing], speciesOf(variant.split(':')[0]!), held.wanted, [] as Shape[]]
+    function* steps(): Generator<void> {
+      for (const one of art) shapes.push(yield* makeShape(g, one, species, scale))
+    }
+    return { held, scale, shapes, steps: steps() }
   }
 
-  /** At most one shape a frame: seven sizes of a puffer at once stop the picture. Returns whether it made one: there may be more. */
-  function build(now: number): boolean {
-    if (closed) return false
-    for (const [variant, h] of all) {
-      if (h.animal && now - h.seen > FORGOTTEN) {
-        drop(h)
-        all.delete(variant)
-        return false
-      }
-    }
-    const next = [...all].find(([, h]) => h.making || (h.drawing && h.wanted > 0 && (!h.animal || h.wanted > h.scale * 1.3)))
-    if (!next?.[1].drawing) return false
-    const [variant, h] = next
-    const art = h.stages?.art ?? [next[1].drawing]
-    const { scale, shapes } = (h.making ??= { scale: h.wanted, shapes: [] })
-    const made = makeShape(g, art[shapes.length]!, speciesOf(variant.split(':')[0]!), scale)
-    if (shapes.push(made) < art.length) return true
-    const old = h.animal
-    Object.assign(h, { scale, making: null, animal: animalOf([shapes[0] ?? made, ...shapes.slice(1)], h.stages?.by) })
+  function finish({ held, scale, shapes: [first, ...rest] }: Making): void {
+    if (!first) return
+    const old = held.animal
+    Object.assign(held, { scale, animal: animalOf([first, ...rest], held.stages?.by) })
     if (old) freeAnimal(g, old)
     else arrived()
-    return true
+  }
+
+  /** Works on them for about `slice` ms: a whole one would hold up the picture, and all of them stop it. Returns whether it did anything: there may be more. */
+  function build(now: number, slice: number): boolean {
+    if (closed) return false
+    for (const [variant, h] of all) {
+      if (!h.animal || now - h.seen <= FORGOTTEN || making?.held === h) continue
+      freeAnimal(g, h.animal)
+      all.delete(variant)
+      return false
+    }
+    const until = performance.now() + slice
+    let did = false
+    do {
+      making ??= next()
+      if (!making) break
+      did = true
+      if (!making.steps.next().done) continue
+      const done = making
+      making = null
+      finish(done)
+    } while (performance.now() < until)
+    return did
   }
 
   return {
@@ -87,7 +109,8 @@ export function newAnimals(g: Gl, arrived: () => void) {
     build,
     close() {
       closed = true
-      all.forEach(drop)
+      if (making) freeShapes(g, making.shapes)
+      for (const { animal } of all.values()) if (animal) freeAnimal(g, animal)
       all.clear()
     },
   }

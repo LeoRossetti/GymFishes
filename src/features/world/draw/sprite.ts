@@ -188,12 +188,19 @@ type Measured = { boxes: readonly Box[]; outline: Outline }
 /** Reading pixels back is the dear part, and says the same at every size: once for each drawing. */
 const known = new WeakMap<Drawing, Measured>()
 
-function measured(rig: Drawing, body: Path2D, skin: readonly Layer[], hinged: readonly Piece[]): Measured {
-  // clear fins count too, down to the faintest film
-  const boxes = hinged.map((fin) => measure(pixelsOf((ctx) => paint(ctx, fin.layers, body), { within: reach(fin.layers) }), 6).box)
+function* measured(rig: Drawing, body: Path2D, skin: readonly Layer[], hinged: readonly Piece[]): Generator<void, Measured> {
+  const boxes: Box[] = []
+  for (const fin of hinged) {
+    // clear fins count too, down to the faintest film
+    boxes.push(measure(pixelsOf((ctx) => paint(ctx, fin.layers, body), { within: reach(fin.layers) }), 6).box)
+    yield
+  }
   const edges = measure(pixelsOf((ctx) => ctx.fill(body)))
+  yield
   const all = pixelsOf((ctx) => paint(ctx, skin, body))
+  yield
   const whole = pixelsOf((ctx) => paint(ctx, hinged.flatMap((f) => f.layers), body), { over: true })
+  yield
   const outline = {
     top: edges.top,
     bottom: edges.bottom,
@@ -210,8 +217,8 @@ function measured(rig: Drawing, body: Path2D, skin: readonly Layer[], hinged: re
   return { boxes, outline }
 }
 
-/** Rasterizes the art so that one art unit is `scale` pixels. `hinges`: which of the dorsal and anal fins turn on their pivot instead (`nth` of its name). */
-export function makeSprite(rig: Drawing, scale: number, hinges: (name: string, nth: number) => boolean = () => false): Sprite {
+/** Rasterizes the art so that one art unit is `scale` pixels, in small steps, and only one drawing at a time: they share the measuring sheet. `hinges`: which of the dorsal and anal fins turn on their pivot instead (`nth` of its name). */
+export function* makeSprite(rig: Drawing, scale: number, hinges: (name: string, nth: number) => boolean = () => false): Generator<void, Sprite> {
   const body = new Path2D(rig.body)
   const eye = rig.eyes[0]
   const at: Piece['pivot'] = eye ? [eye.cx, eye.cy] : [0, 0]
@@ -222,7 +229,7 @@ export function makeSprite(rig: Drawing, scale: number, hinges: (name: string, n
   const hinged = parts.filter((f) => !growsOnBack(f) || hinges(f.name, nth(f)))
   const rooted = parts.filter((f) => !hinged.includes(f))
   const skin = [...rig.tail, ...rooted.filter((f) => f.under).flatMap((f) => f.layers), ...rig.layers, ...rooted.filter((f) => !f.under).flatMap((f) => f.layers)]
-  const { boxes, outline } = known.get(rig) ?? measured(rig, body, skin, hinged)
+  const { boxes, outline } = known.get(rig) ?? (yield* measured(rig, body, skin, hinged))
   known.set(rig, { boxes, outline })
   // the skin's fin rows look a little past the drawing's edge: keep the shelves well clear of it
   let [x, y, shelf] = [GAP, ART_H + 3 * GAP, 0]
@@ -248,6 +255,7 @@ export function makeSprite(rig: Drawing, scale: number, hinges: (name: string, n
     ctx.translate(f.at[0] - f.box.x, f.at[1] - f.box.y)
     paint(ctx, f.fin.layers, body)
   }
+  yield
 
   const one = (name: Piece['name']) => fins.find((f) => f.fin.name === name) ?? null
   const [jaw, iris] = [one('jaw'), one('iris')]

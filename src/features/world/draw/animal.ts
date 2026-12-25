@@ -14,9 +14,9 @@ const STILL = 0.4
 export type Shape = { body: Body; frame: Frame }
 export type Animal = Shape & { stages: { by: Stages['by']; shapes: readonly Shape[] } | null }
 
-/** `scale`: device pixels per art unit. The texture is a little finer than the screen, so a moving fish stays crisp. */
-export function makeShape(g: Gl, rig: Drawing, species: Species, scale: number): Shape {
-  const sprite = makeSprite(rig, scale, (name, nth) => species.oars || (species.groove > 0 && name === 'dorsal' && nth === 0))
+/** In small steps. `scale`: device pixels per art unit. The texture is a little finer than the screen, so a moving fish stays crisp. */
+export function* makeShape(g: Gl, rig: Drawing, species: Species, scale: number): Generator<void, Shape> {
+  const sprite = yield* makeSprite(rig, scale, (name, nth) => species.oars || (species.groove > 0 && name === 'dorsal' && nth === 0))
   const { outline } = sprite
   const frame: Frame = {
     snout: outline.to,
