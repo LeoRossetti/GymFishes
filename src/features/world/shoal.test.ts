@@ -394,6 +394,17 @@ describe('two at nearly the same depth', () => {
     expect(under(true)).toBeLessThan(under(false) * 0.7)
   })
 
+  it('and keeps clear of the middle, where her nose is: another fish may come up to it', () => {
+    const edge = (cast: Swimmer[], cat: Cat | null) => {
+      const w = water(hoje({ scale: true, bottom: 540, cast }))
+      w.shoal.cat = cat
+      w.live(3)
+      return w.of('me').mind.pond.left - w.cam.x - (W - RAIL) / 2
+    }
+    expect(edge([me], { x: 97, y: depthY(1000, hoje({ bottom: 540 })), tall: 117 })).toBeGreaterThan(12)
+    expect(edge([{ ...ana, ml: 1000 }, me], null)).toBeLessThan(0)
+  })
+
   it('and out from where she would land, and from where it would land itself', () => {
     const side = (cast: Swimmer[], cat: Partial<Cat>) => {
       const w = water(hoje({ cast }))

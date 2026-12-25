@@ -33,6 +33,8 @@ const ease = (from: number, to: number, dt: number, tau: number) => to + (from -
 const [COMING, GOING] = [0.45, 0.3]
 /** px of water between a worn fish and the edge of the screen, and over and under it: the wave of the shore is 11 high. */
 const [EDGE, BRIM] = [12, 12]
+/** px it leaves between Nina's half and itself: her head comes up to the middle. */
+const CLEAR = 16
 /** px a fish may stray from the level of what it drank, one that never stops and climbs as it goes, and those they have for it at the ends of the scale. */
 const [SLACK, TIGHT, EASE] = [13, 3, 6]
 
@@ -64,7 +66,7 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
     const tank = tankOf(a)
     const { wide, right } = room()
     Object.assign(pond, { left: (tank?.left ?? cam.x) + EDGE, right: tank ? tank.right - EDGE : cam.x + right, surface: cam.surface, floor: cam.floor - (tank?.lift ?? 0) })
-    if (!tank && side && sp.still > 0) pond[side < 0 ? 'right' : 'left'] = cam.x + wide / 2 - side * s.length * 0.03
+    if (!tank && side && sp.still > 0) pond[side < 0 ? 'right' : 'left'] = cam.x + wide / 2 - side * (shoal.cat ? -CLEAR : s.length * 0.03)
   }
   function glassOf(a: Actor, { x }: Camera, { top, bottom }: Shot): Glass {
     const tank = tankOf(a)

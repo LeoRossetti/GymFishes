@@ -25,13 +25,15 @@ export type NinaProps = {
   /** No loop at all: she stops as she is, or poses on `target` if it is still from the start or moves. */
   still?: boolean
   hats?: boolean
+  /** Somebody else swims at her level: she keeps to a half of the water. */
+  shares?: boolean
 }
 
 /** Nina swimming in the world's water, with Fred. She lives by herself: React only gives her a canvas, a loop paints it. */
-export function NinaEFred({ ref, water, size, target, place, still = false, hats = false }: NinaProps) {
+export function NinaEFred({ ref, water, size, target, place, still = false, hats = false, shares = false }: NinaProps) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const brush = useRef<Brush>(null)
-  const [duo] = useState(() => new Duo({ water, size, target, place: still ? target : place }))
+  const [duo] = useState(() => new Duo({ water, size, target, place: still ? target : place, shares }))
   const { left, top, right, bottom } = water
   const { x, y } = target
 
@@ -52,12 +54,12 @@ export function NinaEFred({ ref, water, size, target, place, still = false, hats
     const moved = shown.current
     shown.current = true
     if (!moved) return
-    duo.set({ water: { left, top, right, bottom }, size, target: { x, y } })
+    duo.set({ water: { left, top, right, bottom }, size, target: { x, y }, shares })
     if (!still) return
     duo.rest()
     brush.current?.paint(duo)
     // `still` alone must not move her: it freezes her where she is
-  }, [duo, left, top, right, bottom, size, x, y])
+  }, [duo, left, top, right, bottom, size, x, y, shares])
 
   useEffect(() => (still ? undefined : onFrame((dt) => {
     duo.step(dt)

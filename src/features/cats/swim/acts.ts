@@ -1,7 +1,7 @@
-import { rnd } from '../math'
+import { clamp, rnd } from '../math'
 import type { NinaMode } from '../nina/modes'
 import { bump, forget, inspect, rest, rub } from './acts-fred'
-import { room, swimTo, type Scene, type Script } from './scene'
+import { ours, room, swimTo, type Scene, type Script } from './scene'
 import { both, wait, type Act } from './script'
 
 const mood = (mode: NinaMode, seconds: number): Script => function* (s) {
@@ -77,4 +77,4 @@ export function* arrive(s: Scene): Act {
   yield* wait(0.6)
 }
 /** A new amount: down she goes, or up. */
-export const go: Script = (s) => swimTo(s, s.cat.inside(s.home))
+export const go: Script = (s) => swimTo(s, s.cat.inside({ ...s.home, x: s.shares ? clamp(s.cat.pos.x, ...ours(s, s.cat.dir)) : s.home.x }))

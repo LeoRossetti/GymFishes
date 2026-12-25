@@ -53,6 +53,17 @@ describe('the water Nina gets', () => {
     expect(waterOf({ ...hoje, cast: [nina, betta] }, nina, 393).target.y).toBe(waterOf(hoje, nina, 393).target.y)
   })
 
+  it('shares the water with a fish at her level, unless that one never stops', () => {
+    const shares = (o: Partial<Swimmer>, shot: Partial<Shot> = {}) => waterOf({ ...hoje, scale: true, cast: [nina, { key: 'ana', fish: 'colisa', ml: 1000, ...o }], ...shot }, nina, 393).shares
+    expect(shares({})).toBe(true)
+    expect(shares({ ml: 1250 })).toBe(true)
+    expect(shares({ ml: 2000 })).toBe(false)
+    expect(shares({ fish: 'tuna' })).toBe(false)
+    expect(shares({ fish: 'nina' })).toBe(false)
+    expect(shares({ ml: null }, { scroll: 0 })).toBe(false)
+    expect(waterOf(hoje, nina, 393).shares).toBe(false)
+  })
+
   it('shows where she would land inside the water, wherever she is just now', () => {
     const area = { top: 210, bottom: 640 }
     expect(insideOf(400, -60, 50, area)).toBe(0)

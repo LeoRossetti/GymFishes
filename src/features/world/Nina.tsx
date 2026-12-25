@@ -32,6 +32,12 @@ function levelOf(shot: Shot, s: Swimmer & { ml: number }): number {
   return at[held.findIndex((o) => o.key === s.key)] ?? depthY(s.ml, shot)
 }
 
+/** Does somebody else swim at her level who can keep to a half? She leaves one to them. */
+function sharesOf(shot: Shot, s: Swimmer, y: number, size: number): boolean {
+  if (s.ml === null || s.ghost) return false
+  return shot.cast.some((o) => o.key !== s.key && !o.ghost && o.ml !== null && o.fish !== 'nina' && speciesOf(o.fish).still > 0 && Math.abs(depthY(o.ml, shot) - y) < sizeOf(o, shot.bottom - shot.top) * 0.4 + (size * PAIR) / 2)
+}
+
 /** Where she lives in this shot, px of the screen; in the Aquário that is her `page`, which begins there in the panorama. `left`: where that screen begins in what goes along with the panorama. */
 export function waterOf(shot: Shot, s: Swimmer, width: number) {
   const tank = shot.scroll !== undefined && s.ml === null ? s.tank : undefined
@@ -41,7 +47,7 @@ export function waterOf(shot: Shot, s: Swimmer, width: number) {
   const size = Math.max(LEAST, Math.min(sizeOf(s, bottom - top), (wide - 16) / ACROSS, (bottom - top - 8) / PAIR))
   const half = (size * PAIR) / 2 + 4
   const y = s.ml === null ? top + (bottom - top) * slotOf(shot.cast, s) : levelOf(shot, { ...s, ml: s.ml })
-  return { page: tank?.left ?? null, left: tank?.left ?? shot.scroll ?? 0, size, water: { left: EDGE, top, right, bottom }, target: { x: wide * (tank ? 0.5 : acrossOf(shot, s.ghost ?? s.key)), y: Math.min(bottom - half, Math.max(top + half, y)) } }
+  return { shares: sharesOf(shot, s, y, size), page: tank?.left ?? null, left: tank?.left ?? shot.scroll ?? 0, size, water: { left: EDGE, top, right, bottom }, target: { x: wide * (tank ? 0.5 : acrossOf(shot, s.ghost ?? s.key)), y: Math.min(bottom - half, Math.max(top + half, y)) } }
 }
 
 /** The two of them while the shore is pulled up: their middle and their size, 1 for as they were. */
@@ -61,7 +67,7 @@ export function Nina({ shot, swimmer, width, still, pets, x, onReady }: { shot: 
   const { key, shadow } = swimmer
   const root = useRef<HTMLDivElement>(null)
   const nina = useRef<NinaHandle>(null)
-  const { page, left: begins, size, water, target } = waterOf(shot, swimmer, width)
+  const { page, left: begins, size, water, target, shares } = waterOf(shot, swimmer, width)
   const next = shot.cast.find((s) => s.ghost === key)
   const to = next && waterOf(shot, next, width).target.y
   const roams = page !== null
@@ -126,7 +132,7 @@ export function Nina({ shot, swimmer, width, still, pets, x, onReady }: { shot: 
     >
       {to === undefined ? null : <Landing own={root} at={() => nina.current?.at().y ?? ty} off={to - ty} half={(size * PAIR) / 2} water={water} still={still} />}
       <Suspense>
-        <LivingNina ref={arrive} water={area} size={size} target={goal} place={goal} still={still || asleep} hats={isNatal()} />
+        <LivingNina ref={arrive} water={area} size={size} target={goal} place={goal} still={still || asleep} hats={isNatal()} shares={shares} />
       </Suspense>
     </div>
   )

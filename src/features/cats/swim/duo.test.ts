@@ -70,6 +70,34 @@ describe('left alone', () => {
     expect(duo.cat.pos.y).toBeGreaterThan(500)
   })
 
+  it.each([90, 110, 146])('at %i px keeps to a half when somebody swims at her level, and changes it now and then', (size) => {
+    const tight = { ...water, right: 301 }
+    const middle = 150
+    const duo = new Duo({ water: tight, size, target, place: { x: 100, y: 400 }, shares: true })
+    const { cat } = duo
+    let [over, calm, changes, side] = [0, 0, 0, -1]
+    run(duo, 240, () => {
+      // a zoomies is a zoomies
+      if (cat.mode === 'zoomies') return
+      calm++
+      const now = Math.sign(cat.pos.x - middle)
+      if (now !== side && Math.abs(cat.pos.x - middle) > 10) { side = now; changes++ }
+      const [nose, tail] = [cat.pos.x + cat.dir * 62 * cat.k, cat.pos.x - cat.dir * 85 * cat.k]
+      if ((side < 0 ? Math.max(nose, tail) - middle : middle - Math.min(nose, tail)) > size * 0.3) over++
+    })
+    expect(over / calm).toBeLessThan(0.2)
+    expect(changes).toBeGreaterThan(1)
+    expect(changes).toBeLessThan(14)
+  }, 20_000)
+
+  it('stays in her half when the amount changes', () => {
+    const duo = new Duo({ water: { ...water, right: 301 }, size: 110, target: { x: 100, y: 500 }, place: { x: 230, y: 500 }, shares: true })
+    run(duo, 0.5)
+    duo.set({ water: { ...water, right: 301 }, size: 110, target: { x: 100, y: 400 }, shares: true })
+    run(duo, 4, () => expect(duo.cat.pos.x).toBeGreaterThan(150))
+    expect(Math.abs(duo.cat.pos.y - 400)).toBeLessThan(25)
+  })
+
   it.each([400, 480])('a register takes her up to %i first, in a hurry, and there she eats', (y) => {
     const duo = make(90, { x: 200, y: 540 })
     const { cat } = duo

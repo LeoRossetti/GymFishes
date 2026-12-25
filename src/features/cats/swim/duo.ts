@@ -11,7 +11,7 @@ import { Pompom } from './pompom'
 import { settle, swim, type Scene } from './scene'
 import type { Act } from './script'
 
-export type Setting = { water: Water; size: number; target: P }
+export type Setting = { water: Water; size: number; target: P; /** Somebody else swims at her level. */ shares?: boolean }
 
 /** Nina and Fred and what they are up to: all of it but the drawing. */
 export class Duo {
@@ -28,8 +28,9 @@ export class Duo {
   private busy = false
 
   /** `place`: where she already is; without it she swims in from the left. */
-  constructor({ water, size, target, place }: Setting & { place?: P }) {
+  constructor({ water, size, target, place, shares = false }: Setting & { place?: P }) {
     const { cat } = this.scene = this.stage(water, size, target, place)
+    this.scene.shares = shares
     this.cat = cat
     this.fish = this.scene.fish
     this.act = this.follow(place ? undefined : arrive(this.scene))
@@ -43,18 +44,19 @@ export class Duo {
       fish.rest()
     } else fish.pos = { x: water.left - fish.size, y: target.y - 0.1 * size }
     return {
-      cat, fish, home: { ...target },
+      cat, fish, home: { ...target }, shares: false,
       bubble: (at, r = 3, rise = 46) => this.bubbles.add(at, { r: r * cat.k, rise: rise * cat.k, life: 5 }),
       crumb: (at, sink) => this.crumbs.add(at, { r: 4.5 * cat.k, rise: -sink * cat.k, life: 9 }),
     }
   }
 
-  set({ water, size, target }: Setting) {
+  set({ water, size, target, shares = false }: Setting) {
     const { scene, cat } = this
     cat.water = water
     cat.size = size
     const moved = Math.hypot(target.x - scene.home.x, target.y - scene.home.y) > 0.15 * size
     scene.home = { ...target }
+    scene.shares = shares
     if (moved && !this.busy) this.start(go(scene))
   }
   /** They are there at once, in their picture pose: for water that does not move. */
