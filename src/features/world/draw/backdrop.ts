@@ -138,7 +138,7 @@ export function newBackdrops(g: Gl, arrived: () => void, sprouted: Sprouted) {
       const { x, width, lift = 0, anchor, parallax, roam } = s.layer
       const begins = growth.piece(s.stage, s.layer, { pouring: at.pouring, dt: dt || Infinity })
       const middle = x + (s.biome === 'mar' ? MOUTH : 0) - at.cam.x + width / 2
-      if (begins && anchor === 'floor' && parallax === 1 && !roam && middle > 0 && middle < at.width) sprouted({ x: middle, y: at.bottom - lift })
+      if (begins && at.on > 0 && anchor === 'floor' && parallax === 1 && !roam && middle > 0 && middle < at.width) sprouted({ x: middle, y: at.bottom - lift })
       const plane = at.on > 0 ? stand(s, at) : null
       if (plane) (s.layer.parallax > 1 ? out.front : out.back).push(plane)
     }
