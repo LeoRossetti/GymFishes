@@ -34,10 +34,12 @@ test('entrar → registrar 500 ml → Hoje → Ranking → recarregar → limpar
   await page.goto('/entrar')
   await page.getByLabel('E-mail').fill(email!)
   await page.getByLabel('Senha').fill(password!)
+  const day = page.waitForResponse((r) => r.request().method() === 'GET' && r.url().includes('/rest/v1/entries'))
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible()
   // the day arrives after the screen does; counting earlier would miss registers already there
-  await page.waitForLoadState('networkidle')
+  await (await day).finished()
+  await page.waitForTimeout(1500) // nothing on the screen tells a day still on its way from an empty one
   const before = await rows500(page).count()
 
   // An iPhone makes its date field wider than it is told to. Unseen as it is, it must not take the taps of the button beside it.
