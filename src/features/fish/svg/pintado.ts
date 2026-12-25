@@ -1,4 +1,5 @@
 import { dots, part, shade, stroke } from './helpers'
+import { along, at, barbel as feeler, bend, mix, type Pt, type Ray } from './rayfin'
 import type { FishArt, Layer } from './types'
 
 const P = {
@@ -22,11 +23,6 @@ const P = {
   ring: '#CDB673',
   line: '#1E1F1A',
 }
-
-type Pt = readonly [number, number]
-const n = (v: number) => Math.round(v * 100) / 100
-const at = (p: Pt) => `${n(p[0])} ${n(p[1])}`
-const mix = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
 
 /**
  * The outline, traced from a side photo of the fresh fish (and one of it swimming, for the head): the back rises to
@@ -78,13 +74,6 @@ const SPOTS: readonly (readonly [number, number, number])[] = [
 ]
 
 /** A fin as living rays: each ray is [root, tip, bow]. The first `round` gaps between tips swell into a rounded corner, the last one a little, the rest dip like a membrane; small spots sit in rows between the rays. */
-type Ray = readonly [root: Pt, tip: Pt, bow: number]
-const bend = ([r, t, bow]: Ray): Pt => {
-  const m = mix(r, t, 0.42)
-  const len = Math.hypot(t[0] - r[0], t[1] - r[1]) || 1
-  return [m[0] - ((t[1] - r[1]) / len) * bow, m[1] + ((t[0] - r[0]) / len) * bow]
-}
-const along = (ray: Ray, t: number): Pt => mix(mix(ray[0], bend(ray), t), mix(bend(ray), ray[1], t), t)
 function web(rays: readonly Ray[], root: string, first: number, size: number, round = 1): Layer[] {
   const speck: [number, number, number][] = []
   const edge = rays.map((ray, i) => {
@@ -120,23 +109,7 @@ const ANAL: readonly Ray[] = [[[59.6, 61], [49.6, 71.8], -0.8], [[57, 61], [46.4
 const VENTRAL: readonly Ray[] = [[[82, 64], [70.6, 74.8], -1], [[79.6, 64], [66.8, 74.4], -0.5], [[77.4, 64], [64, 72], 0], [[75.4, 63.6], [62.8, 69], 0.4], [[73.6, 63], [63.4, 66.4], 0.4]]
 const PECTORAL: readonly Ray[] = [[[115.4, 62.6], [94.6, 75.4], 1.4], [[114.4, 62], [91.4, 73.4], 1], [[113, 61.4], [89.8, 70], 0.6], [[111.4, 60.8], [91, 66.4], 0.3]]
 
-/** A barbel: a slim feeler along a curve, from [root, control, control, tip], thinning to a soft pale tip. Its root has no outline, so it grows out of the lip. */
-function barbel([root, c1, c2, tip]: readonly [Pt, Pt, Pt, Pt], fill: string): Layer[] {
-  const off = (p: Pt, a: Pt, b: Pt, w: number): Pt => {
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
-    return [p[0] - ((b[1] - a[1]) / len) * w, p[1] + ((b[0] - a[0]) / len) * w]
-  }
-  const taper = (r: Pt, a: Pt, b: Pt) => {
-    const side = (s: number) => [off(r, r, a, s * 0.72), off(a, r, b, s * 0.64), off(b, a, tip, s * 0.38), off(tip, b, tip, s * 0.06)].map(at)
-    const [u, v] = [side(1), side(-1)]
-    return `M${u[0]} C${u[1]} ${u[2]} ${u[3]} L${v[3]} C${v[2]} ${v[1]} ${v[0]} Z`
-  }
-  // the outline is the same curve cut a little way down, so the pale root lies on the lip without one
-  const cut = 0.04
-  const [p, q, z] = [mix(root, c1, cut), mix(c1, c2, cut), mix(c2, tip, cut)]
-  const [pq, qz] = [mix(p, q, cut), mix(q, z, cut)]
-  return [part(taper(mix(pq, qz, cut), qz, z), P.line, P.line, 1.1), part(taper(root, c1, c2), fill, fill, 0.3), dots([[root[0], root[1], 0.86]], fill)]
-}
+const barbel = (d: Parameters<typeof feeler>[0], fill: string) => feeler(d, fill, P.line)
 
 const GILL = 'M114.6 41.6 C107.4 43 104.6 47.8 106.6 52 C108.8 56.2 115.6 58.6 119.6 62.8'
 const GAPE = 'M139.6 59.5 C143.6 59.5 147.6 58.4 151.4 57 C153.4 56.3 155 56 156.4 56'
