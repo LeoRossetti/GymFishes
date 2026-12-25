@@ -314,6 +314,15 @@ describe('RegisterSheet', () => {
     expect(screen.getByLabelText('Nome da garrafa')).toBeInTheDocument()
   })
 
+  it('taking the focus never scrolls the sheet: it starts under the screen, and the water would be measured up there', () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    renderWithProviders(sheet())
+    expect(screen.getByRole('button', { name: 'Fechar' })).toHaveFocus()
+    expect(focus.mock.calls.length).toBeGreaterThan(0)
+    for (const [how] of focus.mock.calls) expect(how).toEqual({ preventScroll: true })
+    focus.mockRestore()
+  })
+
   it('moves focus to the handle on open and closes on Escape', async () => {
     renderWithProviders(sheet())
     expect(screen.getByRole('button', { name: 'Fechar' })).toHaveFocus()

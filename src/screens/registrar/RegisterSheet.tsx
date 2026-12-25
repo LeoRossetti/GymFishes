@@ -1,4 +1,4 @@
-import { useRef, useState, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { motion, useDragControls, useReducedMotion } from 'motion/react'
 import { useLocation } from 'react-router'
 import { useBottles } from '@/features/bottles/queries'
@@ -49,6 +49,9 @@ export function RegisterSheet({ entry, kept, onClose }: Props) {
   const [developing, setDeveloping] = useState(false)
   const [zone, setZone] = useState<'garrafas' | 'teclado' | 'nota' | 'nova'>('garrafas')
   const { headRef, shoreRef, top, bottom } = useFreeWater()
+  const handle = useRef<HTMLButtonElement>(null)
+  // not `autoFocus`: the handle is still under the screen, and the browser would scroll the sheet, water and all, up to it
+  useLayoutEffect(() => handle.current?.focus({ preventScroll: true }), [])
   const submitted = useRef(false)
   const dragged = useRef(false)
   const drag = useDragControls()
@@ -119,7 +122,7 @@ export function RegisterSheet({ entry, kept, onClose }: Props) {
         >
           {/* The shadow is more ground, for a pull past the top. */}
           <Shore className="shadow-[0_60px_0_0_var(--color-bg)]">
-            <button type="button" aria-label={STRINGS.registrar.fechar} autoFocus onClick={onClose} {...pull} className="relative z-10 mx-auto -mb-5 flex h-11 w-24 items-start justify-center pt-2.5">
+            <button ref={handle} type="button" aria-label={STRINGS.registrar.fechar} onClick={onClose} {...pull} className="relative z-10 mx-auto -mb-5 flex h-11 w-24 items-start justify-center pt-2.5">
               <span className="h-1 w-9 rounded-full bg-line" />
             </button>
             {zone === 'nova' && userId ? (
