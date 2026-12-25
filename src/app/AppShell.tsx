@@ -13,10 +13,13 @@ import { useBootstrap } from '@/features/profile/useBootstrap'
 import { World } from '@/features/world/World'
 import { RegisterSheet } from '@/screens/registrar/RegisterSheet'
 import type { Kept } from '@/screens/registrar/useDraft'
-import { ToastProvider } from '@/ui/Toast'
+import { ToastProvider, useToast } from '@/ui/Toast'
 import { wayBack } from '@/ui/wayBack'
 import { ErrorBoundary } from './ErrorBoundary'
 import { TabBar } from './TabBar'
+
+/** ms the sheet takes to come: a second tap in that time was meant for what was there before. */
+const COMING = 500
 
 export type ShellContext = {
   openRegister: (entry?: Entry) => void
@@ -44,6 +47,8 @@ function Shell() {
   const [sheet, setSheet] = useState<{ entry?: Entry; id: number } | null>(null)
   const [covered, setCovered] = useState(false)
   const opened = useRef(0)
+  const openedAt = useRef(-COMING)
+  const toast = useToast()
   const kept = useRef<Kept>(null)
   const goBack = useRef<(() => void) | null>(null)
   const { celebrating } = useCelebrations()
@@ -64,6 +69,8 @@ function Shell() {
 
   function openRegister(entry?: Entry) {
     goBack.current = wayBack(document.activeElement)
+    openedAt.current = performance.now()
+    toast(null)
     setSheet({ entry, id: ++opened.current })
     setCovered(true)
   }
@@ -77,7 +84,14 @@ function Shell() {
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[calc(env(safe-area-inset-top)+200px)] bg-linear-to-b from-bg/55 from-45% to-transparent" />
       </div>
       <HeaderLights />
-      <div className="relative flex min-h-0 flex-1 flex-col">
+      <div
+        className="relative flex min-h-0 flex-1 flex-col"
+        onClickCapture={(e) => {
+          if (!sheet || performance.now() - openedAt.current > COMING) return
+          e.stopPropagation()
+          e.preventDefault()
+        }}
+      >
         <div inert={over} className={`flex min-h-0 flex-1 flex-col transition-opacity duration-200 ease-out ${celebrating ? 'opacity-0' : ''}`}>
           {/* Keyed by route: a tab opens at the top (M9). The remount also resets the error boundary. */}
           <main key={location.pathname} tabIndex={-1} className={`scroll-region flex flex-col outline-none transition-opacity duration-200 ease-out ${over ? 'opacity-0' : ''}`}>

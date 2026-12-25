@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { Route, Routes, useOutletContext } from 'react-router'
 import { pinToday } from '@/features/natal/natal.fixture'
 import { renderWithProviders } from '@/test/utils'
+import { useToast } from '@/ui/Toast'
 import { AppShell, type ShellContext } from './AppShell'
 
 vi.mock('@/features/auth/AuthProvider', () => ({
@@ -20,6 +21,12 @@ const update = vi.hoisted(() => ({ ready: false, apply: vi.fn(() => Promise.reso
 vi.mock('@/features/pwa/registerSW', () => ({
   useAppUpdate: () => ({ ready: update.ready, apply: update.apply }),
 }))
+
+/** Opens it and waits for it to be there: on its way up it takes no taps. */
+async function openSheet(name = 'Registrar água') {
+  await userEvent.click(screen.getByRole('button', { name }))
+  await new Promise((r) => setTimeout(r, 530))
+}
 
 function Boom(): never {
   throw new Error('boom')
@@ -122,7 +129,7 @@ describe('AppShell', () => {
     )
     const main = screen.getByRole('main')
     expect(main.closest('[inert]')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Registrar água' }))
+    await openSheet()
     expect(main.closest('[inert]')).not.toBeNull()
     expect(screen.getByRole('navigation', { name: 'Abas', hidden: true }).closest('[inert]')).not.toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Fechar' }))
@@ -150,7 +157,7 @@ describe('AppShell', () => {
     expect(shell().container.querySelector('[data-natal="luzes"]')).toBeNull()
   })
 
-  it('keeps what you had typed when the sheet closes by accident', async () => {
+  it('a second tap on + does nothing: it would land on whatever comes up under it, a bottle or even Registrar', async () => {
     renderWithProviders(
       <Routes>
         <Route element={<AppShell />}>
@@ -161,8 +168,59 @@ describe('AppShell', () => {
     )
     await userEvent.click(screen.getByRole('button', { name: 'Registrar água' }))
     await userEvent.click(screen.getByRole('button', { name: '+250' }))
+    expect(screen.getByRole('button', { name: 'Registrar' })).toBeDisabled()
+    await new Promise((r) => setTimeout(r, 530))
+    await userEvent.click(screen.getByRole('button', { name: '+250' }))
+    expect(screen.getByRole('button', { name: 'Registrar 250 ml' })).toBeEnabled()
+  })
+
+  it('lets taps through to the screen while the sheet still leaves', async () => {
+    renderWithProviders(
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route path="/hoje" element={<p>hoje ok</p>} />
+        </Route>
+      </Routes>,
+      { route: '/hoje' },
+    )
+    await openSheet()
+    expect(screen.getByRole('dialog')).not.toHaveClass('pointer-events-none')
     await userEvent.click(screen.getByRole('button', { name: 'Fechar' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Registrar água' }))
+    expect(screen.getByRole('dialog')).toHaveClass('pointer-events-none')
+  })
+
+  it('takes the last message away with the sheet, which it would cover', async () => {
+    const Say = () => {
+      const toast = useToast()
+      return <button onClick={() => toast('Você assumiu a liderança')}>Avisar</button>
+    }
+    renderWithProviders(
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route path="/hoje" element={<Say />} />
+        </Route>
+      </Routes>,
+      { route: '/hoje' },
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Avisar' }))
+    expect(screen.getByText('Você assumiu a liderança')).toBeInTheDocument()
+    await openSheet()
+    expect(screen.queryByText('Você assumiu a liderança')).toBeNull()
+  })
+
+  it('keeps what you had typed when the sheet closes by accident', async () => {
+    renderWithProviders(
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route path="/hoje" element={<p>hoje ok</p>} />
+        </Route>
+      </Routes>,
+      { route: '/hoje' },
+    )
+    await openSheet()
+    await userEvent.click(screen.getByRole('button', { name: '+250' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Fechar' }))
+    await openSheet()
     const dialogs = await screen.findAllByRole('dialog', { name: 'Registrar água' })
     expect(within(dialogs.at(-1)!).getByRole('button', { name: 'Registrar 250 ml' })).toBeEnabled()
   })
@@ -203,10 +261,10 @@ describe('AppShell', () => {
       </Routes>,
       { route: '/hoje' },
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Registrar água' }))
+    await openSheet()
     const first = await screen.findByRole('dialog', { name: 'Registrar água' })
     await userEvent.click(screen.getByRole('button', { name: 'Fechar' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Registrar água' }))
+    await openSheet()
     const dialogs = await screen.findAllByRole('dialog', { name: 'Registrar água' })
     expect(dialogs[dialogs.length - 1]).not.toBe(first)
   })

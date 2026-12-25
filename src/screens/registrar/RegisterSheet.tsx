@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { motion, useDragControls, useReducedMotion } from 'motion/react'
+import { motion, useDragControls, useIsPresent, useReducedMotion } from 'motion/react'
 import { useLocation } from 'react-router'
 import { useBottles } from '@/features/bottles/queries'
 import { useCelebrations } from '@/features/celebrations/CelebrationProvider'
@@ -71,6 +71,8 @@ export function RegisterSheet({ entry, kept, onClose }: Props) {
   // not `autoFocus`: the handle is still under the screen, and the browser would scroll the sheet, water and all, up to it
   useLayoutEffect(() => handle.current?.focus({ preventScroll: true }), [])
   const submitted = useRef(false)
+  const saved = useRef<string>(undefined)
+  const leaving = !useIsPresent()
   const dragged = useRef(false)
   const drag = useDragControls()
   // On Hoje the same placar is already there; elsewhere it fades in over what it replaces.
@@ -113,7 +115,8 @@ export function RegisterSheet({ entry, kept, onClose }: Props) {
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose()
       }}
-      className="absolute inset-0 z-40 flex flex-col overflow-hidden"
+      // on its way out it is only a picture: a tap is for the screen that is back
+      className={`absolute inset-0 z-40 flex flex-col overflow-hidden ${leaving ? 'pointer-events-none' : ''}`}
     >
       <Water biome={biome} top={top} bottom={bottom} cast={cast} fullMl={Math.max(GLASS_ML, ...cast.map((s) => s.ml ?? 0))} scale />
       <motion.div ref={headRef} initial={{ opacity: onHoje ? 1 : 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2, ease: 'easeOut' }}>
