@@ -91,6 +91,7 @@ export function clearShot(): void {
   written = ''
   panned = view = null
   lifted.shore = lifted.sheet = undefined
+  covered = false
 }
 
 /** The panorama under a finger: straight from the scroll event, without a render. The shot's own `scroll` only has to be right when it changes. */
@@ -128,6 +129,11 @@ export function liftNow(): number | null {
   const all = [lifted.shore, lifted.sheet].flatMap((l) => (l && l.bottom === shot?.bottom ? [l.px] : []))
   return all.length ? Math.max(...all) : null
 }
+
+/** A sheet covers all of the water but its rim: nothing in it has to move. */
+export const setCovered = (on: boolean) => void (covered = on)
+let covered = false
+export const isCovered = () => covered
 
 /** The screen's only way in. The last view stays when a screen leaves, so the next one glides from it. */
 export function useShot(next: Shot): void {

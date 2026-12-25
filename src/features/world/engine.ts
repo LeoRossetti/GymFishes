@@ -15,7 +15,7 @@ import { newPace, paced } from './pace'
 import { newPulled } from './pulled'
 import { newShoal } from './shoal'
 import type { Cat } from './sides'
-import { currentShot, onFeed, onLift, onScroll, scrollNow, subscribeShot, type Shot, type Swimmer } from './shot'
+import { currentShot, isCovered, onFeed, onLift, onScroll, scrollNow, subscribeShot, type Shot, type Swimmer } from './shot'
 import { sizeOf } from './size'
 import { newSpecks } from './specks'
 import type { Squeeze } from './squeeze'
@@ -171,6 +171,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
     const ms = now - last
     if (ms < SHORTEST) return
     last = now
+    if (isCovered() && !stale) return
     if (stale) resize()
     const shot = shotNow()
     if (!shot || !cam || !width) return

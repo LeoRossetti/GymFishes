@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
-import { motion, useReducedMotion } from 'motion/react'
+import { motion, useIsPresent, useReducedMotion } from 'motion/react'
+import { setCovered } from '@/features/world/shot'
 import { shouldCloseSheet } from '@/screens/registrar/sheetGesture'
 import { Shore } from '@/ui/Shore'
 import { useGrab } from '@/ui/useGrab'
@@ -31,6 +32,7 @@ type Props = {
 /** A piece of shore that rises over the water: dragged down, Escape or the water close it. */
 export function Sheet({ label, onClose, ref, away = false, delay = 0, scrim = false, head, crown, className = '', children }: Props) {
   const reduced = useReducedMotion() ?? false
+  const present = useIsPresent()
   const { controls, onDragStart, grab } = useGrab()
   const panel = useRef<HTMLDivElement>(null)
   /** A finger came down on the scrim: the click of a tap that lifted another sheet off it is not one of its own. */
@@ -51,6 +53,10 @@ export function Sheet({ label, onClose, ref, away = false, delay = 0, scrim = fa
       if (before instanceof HTMLElement) before.focus({ preventScroll: true })
     }
   }, [away])
+
+  // up and still, the one with a scrim leaves nothing of the water to see but its rim
+  const covers = (on: boolean) => scrim && setCovered(on)
+  useEffect(() => () => void (scrim && setCovered(false)), [scrim])
 
   const down = reduced ? { opacity: 0 } : { y: '100%' }
   const up = reduced ? { opacity: 1 } : { y: 0 }
@@ -86,7 +92,12 @@ export function Sheet({ label, onClose, ref, away = false, delay = 0, scrim = fa
         dragConstraints={{ top: 0, bottom: 0 }}
         dragElastic={{ top: 0, bottom: 0.9 }}
         dragMomentum={false}
-        onDragStart={onDragStart}
+        onAnimationStart={() => covers(false)}
+        onAnimationComplete={() => covers(present && !away)}
+        onDragStart={() => {
+          covers(false)
+          onDragStart()
+        }}
         onDragEnd={(_e, info) => {
           if (shouldCloseSheet(info.offset.y, info.velocity.y)) onClose()
         }}

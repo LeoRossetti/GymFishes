@@ -8,7 +8,7 @@ import { isNatal } from '@/features/natal/natal'
 import { depthY } from './depth'
 import { roomOf } from './marks'
 import { leanApart, type Cat } from './sides'
-import { onFeed, type Shot, type Swimmer } from './shot'
+import { isCovered, onFeed, type Shot, type Swimmer } from './shot'
 import { PAIR, sizeOf } from './size'
 import { acrossOf, slotOf } from './slot'
 import type { Squeeze } from './squeeze'
@@ -111,9 +111,9 @@ export function Nina({ shot, swimmer, width, still, pets, x, onReady }: { shot: 
 
   useEffect(() => onFeed((who) => who === key && nina.current?.eat()), [key])
 
-  // scrolled out of sight she stops where she is
+  // out of sight she stops where she is
   useEffect(() => {
-    const look = () => setAsleep(page !== null && Math.abs(x() - page) > width)
+    const look = () => setAsleep(page !== null && (isCovered() || Math.abs(x() - page) > width))
     look()
     if (page === null) return
     const every = window.setInterval(look, 300)

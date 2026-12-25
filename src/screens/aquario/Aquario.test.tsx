@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { SINCE } from '@/features/fish/catalog'
 import { artNow } from '@/features/fish/svg'
 import type { UnlockEntry } from '@/features/fish/unlocks'
-import { clearShot, currentShot, emitTap, scrollNow, setView } from '@/features/world/shot'
+import { clearShot, currentShot, emitTap, isCovered, scrollNow, setView } from '@/features/world/shot'
 import { addDays, dateAtNoon } from '@/lib/dates'
 import { renderWithProviders } from '@/test/utils'
 import { Aquario } from './Aquario'
@@ -332,6 +332,18 @@ describe('Conquistas', () => {
     expect(scrollNow()).toBe(stopOf(pageOf('shark'), innerWidth))
     await userEvent.click(within(sheet).getByRole('button', { name: 'Fechar' }))
     expect(await screen.findByRole('dialog', { name: 'Conquistas' })).toBeInTheDocument()
+  })
+
+  it('the water under it need not move, until something of it shows again', async () => {
+    const list = await open()
+    expect(isCovered()).toBe(false)
+    await waitFor(() => expect(isCovered()).toBe(true), { timeout: 3000 })
+    await userEvent.click(within(list).getByRole('button', { name: /^Tubarão/ }))
+    await waitFor(() => expect(isCovered()).toBe(false))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Tubarão' })).getByRole('button', { name: 'Fechar' }))
+    await waitFor(() => expect(isCovered()).toBe(true), { timeout: 3000 })
+    await userEvent.click(within(list).getByRole('button', { name: 'Fechar' }))
+    await waitFor(() => expect(isCovered()).toBe(false))
   })
 
   it('from the list, too, another fish touched takes its place and the water closes it', async () => {
