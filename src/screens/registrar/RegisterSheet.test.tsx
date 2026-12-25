@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
+import { useState } from 'react'
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@/test/utils'
+import { dayKey } from '@/lib/dates'
 import { ToastProvider } from '@/ui/Toast'
 import { RegisterSheet } from './RegisterSheet'
 import type { Kept } from './useDraft'
@@ -48,7 +50,8 @@ vi.mock('@/features/group/queries', () => ({
     ],
   }),
 }))
-vi.mock('@/features/entries/queries', () => ({ useEntries: () => ({ data: [] }) }))
+const mirror = vi.hoisted(() => ({ entries: [] as unknown[] }))
+vi.mock('@/features/entries/queries', () => ({ useEntries: () => ({ data: mirror.entries }) }))
 const celebrate = vi.fn()
 vi.mock('@/features/celebrations/CelebrationProvider', () => ({
   useCelebrations: () => ({ celebrate: (...args: unknown[]) => celebrate(...args), inline: null }),
@@ -382,6 +385,22 @@ describe('RegisterSheet', () => {
     expect(screen.getByText('Você fica 500 ml na frente')).toBeInTheDocument()
     expect(currentShot()?.scale).toBe(true)
     expect(currentShot()?.cast.at(-1)).toMatchObject({ key: 'pouso', fish: 'tambaqui', ml: 500, ghost: currentShot()?.cast[0]?.key })
+  })
+
+  it('counts the water once while it leaves: the register is already in the placar behind it', async () => {
+    const made = { ...stored, id: 'e9', total_ml: 500, drank_at: new Date().toISOString(), drank_on: dayKey(new Date()) }
+    insertMutate.mockReturnValue(made)
+    const Screen = () => {
+      const [, setAgain] = useState(0)
+      return <div onContextMenu={() => setAgain((n) => n + 1)}>{sheet()}</div>
+    }
+    renderWithProviders(<Screen />)
+    await userEvent.click(screen.getByRole('button', { name: '+500' }))
+    await userEvent.click(screen.getByRole('button', { name: /Registrar/ }))
+    mirror.entries = [made]
+    fireEvent.contextMenu(screen.getByRole('dialog'))
+    expect(screen.getByText('Você está 500 ml na frente')).toBeInTheDocument()
+    mirror.entries = []
   })
 
   it('calls your fish up to eat what you registered', async () => {

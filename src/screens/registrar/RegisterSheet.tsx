@@ -82,7 +82,7 @@ export function RegisterSheet({ entry, kept, onClose }: Props) {
   const items = draftItems(draft)
   const total = totalMl(items)
   const canSave = total >= 1 && total <= MAX_ML && Boolean(userId) && Boolean(groupId) && !developing
-  const { people, cast, biome, line } = landing({ members, userId: userId ?? '', entries, at: draft.drankAt, now, ml: total, entry })
+  const { people, cast, biome, line } = landing({ members, userId: userId ?? '', entries, at: draft.drankAt, now, ml: entries.some((e) => e.id === saved.current) ? 0 : total, entry })
   const hora = formatTime(draft.drankAt)
   const when = !draft.drankAtEdited
     ? STRINGS.registrar.agora(hora)
@@ -97,6 +97,7 @@ export function RegisterSheet({ entry, kept, onClose }: Props) {
     const inserted = submitDraft(ops, userId, draft, entry)
     finish()
     if (inserted) {
+      saved.current = inserted.id
       // no meal under a celebration: the fish is needed there
       if (!celebrate(entries, upsertEntry(entries, inserted))) feed(userId)
     }
