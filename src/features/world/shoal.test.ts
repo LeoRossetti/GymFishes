@@ -275,7 +275,7 @@ describe('worn fish stay whole in the picture', () => {
     })
     return out
   }
-  const PAIRS = [['tambaqui', 'betta'], ['shark', 'tuna'], ['pirarucu', 'guppy'], ['whale', 'sailfish'], ['goldfish', 'pintado'], ['mahimahi', 'barracuda'], ['corydora', 'colisa'], ['pleco', 'pufferfish'], ['neon', 'dourado'], ['tucunare', 'clownfish']] as const
+  const PAIRS = [['tambaqui', 'betta'], ['shark', 'tuna'], ['pirarucu', 'guppy'], ['whale', 'sailfish'], ['goldfish', 'pintado'], ['mahimahi', 'barracuda'], ['corydora', 'colisa'], ['pleco', 'pufferfish'], ['neon', 'dourado'], ['tucunare', 'clownfish'], ['pirarara', 'tambaqui']] as const
   it.each(PAIRS)('%s with nothing drunk and %s with everything: turning, startled, eating and coming to a finger', (one, two) => {
     const cast = [{ ...me, fish: one, ml: 0 }, { ...ana, fish: two, ml: 2000 }]
     const room = least(hoje({ cast }), 60, undefined, (w, t) => {
@@ -338,8 +338,8 @@ describe('worn fish stay whole in the picture', () => {
 })
 
 const PAGES = [
-  ['guppy', 'betta', 'goldfish', 'neon', 'corydora'],
-  ['colisa', 'tucunare', 'dourado', 'tambaqui'],
+  ['guppy', 'betta', 'goldfish', 'neon', 'corydora', 'colisa'],
+  ['tucunare', 'dourado', 'tambaqui', 'pirarara'],
   ['pleco', 'pintado', 'pirarucu'],
   ['clownfish', 'pufferfish', 'mahimahi', 'grouper'],
   ['barracuda', 'tuna', 'sailfish'],

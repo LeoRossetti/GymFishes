@@ -189,6 +189,7 @@ export const STRINGS = {
       corydora: 'Coridora',
       colisa: 'Colisa',
       pleco: 'Cascudo',
+      pirarara: 'Pirarara',
       nina: 'Nina (Big Bilba) e Fred',
     },
     misterio: '?',

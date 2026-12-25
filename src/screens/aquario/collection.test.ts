@@ -62,7 +62,7 @@ describe('collectionOf', () => {
   })
 
   it('nothing is close once everything is earned', () => {
-    const c = collectionOf(daily(260, 2500).flatMap((e) => [e, e, e]), 'me', 'nina', addDays(TODAY, 0))
+    const c = collectionOf(daily(260, 2500).flatMap((e) => [e, e, e, e]), 'me', 'nina', addDays(TODAY, 0))
     // the morning fish needs hours, which these registers do not have
     expect(c.closest.map((f) => f.id)).toEqual(['pufferfish'])
   })

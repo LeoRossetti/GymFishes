@@ -18,6 +18,7 @@ export const FISH_IDS = [
   'clownfish',
   'tucunare',
   'pufferfish',
+  'pirarara',
   'dourado',
   'tambaqui',
   'mahimahi',
@@ -70,6 +71,7 @@ export const UNLOCKS: Record<FishId, Unlock> = {
   clownfish: { kind: 'streak', days: 3 },
   tucunare: { kind: 'streak', days: 5 },
   pufferfish: { kind: 'mornings', before: 10, days: 5 },
+  pirarara: { kind: 'volume', ml: 20_000, recent: true },
   dourado: { kind: 'count', registers: 75 },
   tambaqui: { kind: 'goalDays', ml: 2000, days: 5 },
   mahimahi: { kind: 'days', days: 30 },
@@ -85,7 +87,7 @@ export const UNLOCKS: Record<FishId, Unlock> = {
 }
 
 /** Shown as a "?" until earned: neither the shape nor the name may appear anywhere before that. */
-const MYSTERIES: ReadonlySet<FishId> = new Set<FishId>(['corydora', 'colisa', 'pleco', 'nina'])
+const MYSTERIES: ReadonlySet<FishId> = new Set<FishId>(['corydora', 'colisa', 'pleco', 'pirarara', 'nina'])
 
 export function isMystery(id: FishId): boolean {
   return MYSTERIES.has(id)
@@ -116,6 +118,7 @@ export const HABITAT: Record<FishId, Habitat> = {
   corydora: 'fresh',
   colisa: 'fresh',
   pleco: 'fresh',
+  pirarara: 'fresh',
   nina: 'fresh',
 }
 

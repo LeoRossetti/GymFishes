@@ -89,7 +89,7 @@ describe('unlockedFish', () => {
     expect(unlockedFish(days(75), 'a').has('whale')).toBe(true)
   })
 
-  it('unlocks the coridora at 2 days with a register, the colisa at 6 registers and the cascudo at 4 L', () => {
+  it('unlocks the coridora at 2 days with a register, the colisa at 6 registers, the cascudo at 4 L and the pirarara at 20 L', () => {
     const nextDay = addDays(SINCE, 1)
     expect(unlockedFish(run(1, SINCE), 'a').has('corydora')).toBe(false)
     expect(unlockedFish(run(2, SINCE), 'a').has('corydora')).toBe(true)
@@ -98,9 +98,12 @@ describe('unlockedFish', () => {
     expect(unlockedFish(glasses(6), 'a').has('colisa')).toBe(true)
     expect(unlockedFish([e('a', 2000, SINCE), e('a', 1999, nextDay)], 'a').has('pleco')).toBe(false)
     expect(unlockedFish([e('a', 2000, SINCE), e('a', 2000, nextDay)], 'a').has('pleco')).toBe(true)
+    const litres = (n: number) => Array.from({ length: n }, (_, i) => e('a', 1000, addDays(SINCE, i)))
+    expect(unlockedFish(litres(19), 'a').has('pirarara')).toBe(false)
+    expect(unlockedFish(litres(20), 'a').has('pirarara')).toBe(true)
   })
 
-  it('counts nothing from before the release toward those three, so nobody finds them already earned', () => {
+  it('counts nothing from before the release toward those four, so nobody finds them already earned', () => {
     const before = Array.from({ length: 90 }, (_, i) => e('a', 2000, addDays(SINCE, -(i + 1))))
     const mysteries = (entries: UnlockEntry[]) => [...unlockedFish(entries, 'a')].filter(isMystery)
     expect(mysteries(before)).toEqual([])
@@ -281,7 +284,7 @@ describe('nextFish', () => {
     // two days of 100 ml long ago: the mahi-mahi is 2 of 30, and nobody else is level with it but the untouched ones
     const next = nextFish(unlockFacts([e('a', 100, '2026-06-01'), e('a', 100, '2026-06-20')], 'a', '2026-07-31'))
     expect(next[0]).toBe('mahimahi')
-    const untouched = ['corydora', 'colisa', 'pleco', 'clownfish', 'tucunare', 'pufferfish', 'tambaqui', 'barracuda', 'pirarucu', 'tuna']
+    const untouched = ['corydora', 'colisa', 'pleco', 'clownfish', 'tucunare', 'pufferfish', 'pirarara', 'tambaqui', 'barracuda', 'pirarucu', 'tuna']
     expect(next.slice(-untouched.length)).toEqual(untouched)
   })
 })

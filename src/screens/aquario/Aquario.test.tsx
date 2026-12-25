@@ -23,7 +23,7 @@ vi.mock('@/features/profile/mutations', () => ({ updateProfile: (...args: unknow
 vi.mock('@/features/group/queries', () => ({ useMembers: () => ({ data: [] }) }))
 vi.mock('@/features/entries/queries', () => ({ useEntries: () => ({ data: me.entries }), useSyncStatus: () => ({ ...sync }) }))
 
-const SECRETS = /Coridora|Colisa|Cascudo|Nina|Fred|corydora|colisa|pleco|nina/
+const SECRETS = /Coridora|Colisa|Cascudo|Pirarara|Nina|Fred|corydora|colisa|pleco|pirarara|nina/
 const today = addDays(SINCE, 30)
 /** One register a day for the last `days` days, all of them since version 2. */
 const run = (days: number): UnlockEntry[] =>
@@ -53,14 +53,14 @@ describe('Aquário', () => {
   it('says how many fish are yours and offers the settings', () => {
     renderWithProviders(<Aquario />)
     expect(screen.getByRole('heading', { level: 1, name: 'Aquário' })).toBeInTheDocument()
-    expect(screen.getByText('4 de 22 peixes')).toBeInTheDocument()
+    expect(screen.getByText('4 de 23 peixes')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('href', '/aquario/ajustes')
   })
 
   it('says nothing about them before the registers are here: they would be locked, and then not', () => {
     me.entries = undefined
     renderWithProviders(<Aquario />)
-    expect(screen.queryByText(/de 22 peixes/)).toBeNull()
+    expect(screen.queryByText(/de 23 peixes/)).toBeNull()
     expect(currentShot()).toBeNull()
   })
 
@@ -69,7 +69,7 @@ describe('Aquário', () => {
     expect(swimmer('betta')).toMatchObject({ key: 'betta', ml: null })
     expect(swimmer('betta')?.shadow).toBeFalsy()
     expect(swimmer('shark')).toMatchObject({ shadow: true, ml: null })
-    for (const fish of ['corydora', 'colisa', 'pleco', 'nina']) expect(swimmer(fish)).toBeUndefined()
+    for (const fish of ['corydora', 'colisa', 'pleco', 'pirarara', 'nina']) expect(swimmer(fish)).toBeUndefined()
   })
 
   it('the fish you wear keeps your key from the other tabs, and its colour', () => {
@@ -262,7 +262,7 @@ describe('the secrets', () => {
     me.entries = run(1)
     renderWithProviders(<Aquario />)
     const stones = screen.getAllByRole('button', { name: /Peixe secreto/ })
-    expect(stones).toHaveLength(4)
+    expect(stones).toHaveLength(5)
     await userEvent.click(stones[0]!)
     const sheet = screen.getByRole('dialog', { name: 'Peixe secreto' })
     expect(sheet).toHaveTextContent('2 dias com registro')
@@ -278,7 +278,7 @@ describe('the secrets', () => {
   it('one that is earned leaves its stone and swims', () => {
     me.entries = run(2)
     renderWithProviders(<Aquario />)
-    expect(screen.getAllByRole('button', { name: /Peixe secreto/ })).toHaveLength(3)
+    expect(screen.getAllByRole('button', { name: /Peixe secreto/ })).toHaveLength(4)
     expect(swimmer('corydora')).toMatchObject({ ml: null })
   })
 })
@@ -293,12 +293,12 @@ describe('Conquistas', () => {
   it('the chest opens the whole collection: the closest first, then the river and the sea', async () => {
     me.entries = run(4)
     const list = await open()
-    expect(list).toHaveTextContent('6 de 22')
+    expect(list).toHaveTextContent('6 de 23')
     const close = within(list).getByRole('region', { name: 'Quase lá' })
     expect(within(close).getAllByRole('listitem')).toHaveLength(3)
     const rio = within(within(list).getByRole('region', { name: 'Rio' })).getAllByRole('listitem')
     const mar = within(within(list).getByRole('region', { name: 'Mar' })).getAllByRole('listitem')
-    expect(rio.length + mar.length).toBe(22)
+    expect(rio.length + mar.length).toBe(23)
   })
 
   it('says of each one whether it is earned, and how far it is', async () => {

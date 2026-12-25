@@ -49,7 +49,7 @@ describe('the art', () => {
   it('is there for every fish in every colour, no two alike', async () => {
     await Promise.all(DRAWN.flatMap((fish) => coloursOf(fish).map((c) => loadArt(fish, c.id))))
     const all = drawn()
-    expect(all).toHaveLength(21 + 7 * 3)
+    expect(all).toHaveLength(22 + 7 * 3)
     expect(new Set(all.map(([, art]) => JSON.stringify(art))).size).toBe(all.length)
     for (const [name, art] of all) {
       expect(art.body, name).toMatch(/^M/)

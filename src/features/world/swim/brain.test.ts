@@ -6,7 +6,7 @@ import { speciesOf } from './species'
 import type { Pond } from './pond'
 import { calmed, quick, waveAngle } from './spine'
 
-const ALL = ['guppy', 'betta', 'goldfish', 'neon', 'clownfish', 'pufferfish', 'tucunare', 'tambaqui', 'dourado', 'barracuda', 'mahimahi', 'grouper', 'pintado', 'pirarucu', 'tuna', 'sailfish', 'shark', 'whale', 'corydora', 'colisa', 'pleco', 'fred']
+const ALL = ['guppy', 'betta', 'goldfish', 'neon', 'clownfish', 'pufferfish', 'tucunare', 'tambaqui', 'dourado', 'barracuda', 'mahimahi', 'grouper', 'pintado', 'pirarucu', 'tuna', 'sailfish', 'shark', 'whale', 'corydora', 'colisa', 'pleco', 'pirarara', 'fred']
 const DT = 1 / 60
 const tube = (): Pond => ({ left: 0, right: 156, surface: 60, floor: 206, depth: 60, sights: [{ x: 40, y: 178 }] })
 const birth = (o: Partial<Birth> = {}): Birth => ({ x: 78, y: 130, dir: 1, size: 60, length: 56, tall: [14, 14], lane: 0, seed: 7, ...o })

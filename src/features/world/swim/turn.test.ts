@@ -6,7 +6,7 @@ import { bendSpine, COLS, colX, JOINTS, newSpine, project, type Frame } from './
 import { halfWidth } from '../draw/mesh'
 import type { Outline } from '../draw/measure'
 
-const ALL = ['guppy', 'betta', 'goldfish', 'neon', 'clownfish', 'pufferfish', 'tucunare', 'tambaqui', 'dourado', 'barracuda', 'mahimahi', 'grouper', 'pintado', 'pirarucu', 'tuna', 'sailfish', 'shark', 'whale', 'corydora', 'colisa', 'pleco', 'fred']
+const ALL = ['guppy', 'betta', 'goldfish', 'neon', 'clownfish', 'pufferfish', 'tucunare', 'tambaqui', 'dourado', 'barracuda', 'mahimahi', 'grouper', 'pintado', 'pirarucu', 'tuna', 'sailfish', 'shark', 'whale', 'corydora', 'colisa', 'pleco', 'pirarara', 'fred']
 const DT = 1 / 60
 const TAIL = JOINTS - 1
 

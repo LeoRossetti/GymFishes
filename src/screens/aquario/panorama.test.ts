@@ -52,7 +52,7 @@ describe('the pages', () => {
 })
 
 describe('stonesFor', () => {
-  const ids = ['corydora', 'colisa', 'pleco', 'nina'] as const
+  const ids = ['corydora', 'colisa', 'pleco', 'pirarara', 'nina'] as const
 
   it.each([375, 393, 430])('on a %d px screen each lies whole on the page of its fish, apart from the others, clear of the plus and the chest', (screen) => {
     const stones = stonesFor(ids, screen)
@@ -69,6 +69,6 @@ describe('stonesFor', () => {
 
   it('a stone keeps its place when another is earned', () => {
     const all = stonesFor(ids, SCREEN)
-    expect(stonesFor(['pleco', 'nina'], SCREEN)).toEqual(all.slice(2))
+    expect(stonesFor(['pleco', 'nina'], SCREEN)).toEqual(all.filter((s) => s.id === 'pleco' || s.id === 'nina'))
   })
 })

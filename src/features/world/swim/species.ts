@@ -131,6 +131,11 @@ const SPECIES: Record<string, Partial<Species>> = {
     girth: { width: 1.05, full: 0.6, widest: 0.22 }, row: { hz: 0.6, swing: 0.2, open: 0.6 }, flow: 0.1, roam: [0.85, 1], climb: 0.2, still: 0.6,
     startle: 'shrug', bold: 0.3, habits: ['settle', 'forage'],
   },
+  pirarara: {
+    size: 150, gait: { amp: 0.14, wave: 0.85, from: 0.38 }, speed: 0.4, glide: 0.4, burst: 4, turn: { seconds: 2.1, carry: 0.3, bend: 0.55, bank: 0.2 }, follow: 0.55,
+    girth: { width: 1, full: 0.6, widest: 0.24 }, row: { hz: 0.6, swing: 0.25, open: 0.7 }, flow: 0.15, roam: [0.7, 1], climb: 0.25, still: 0.8,
+    startle: 'shrug', bold: 0.55, habits: ['yawn', 'forage', 'settle'],
+  },
   pirarucu: {
     lid: '#6C7450', size: 220, gait: { amp: 0.15, wave: 0.75, from: 0.35 }, speed: 0.35, glide: 0.25, burst: 3, turn: { seconds: 2.7, carry: 0.35, bend: 0.62, bank: 0.3 }, follow: 0.8,
     girth: { width: 0.85, full: 0.6, widest: 0.3 }, row: { hz: 0.5, swing: 0.3, open: 0.5 }, flow: 0.3, lay: 0.1, roam: [0.05, 0.7], climb: 0.5, still: 0.3,

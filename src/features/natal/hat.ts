@@ -59,6 +59,7 @@ export const HAT_FIT: Record<DrawnFish, HatFit> = {
   corydora: { x: 119, y: 32.8, rotate: 14, scale: 0.95 },
   colisa: { x: 128, y: 20.6, rotate: 23, scale: 1 },
   pleco: { x: 121, y: 32.6, rotate: 11, scale: 0.95 },
+  pirarara: { x: 125.5, y: 40.4, rotate: 21, scale: 1 },
 }
 
 /** What the hat adds to a fish seen from the side, in the fish's units: from its brow to where the pompom hangs. */

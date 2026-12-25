@@ -14,8 +14,8 @@ import {
 } from './catalog'
 
 describe('catalog', () => {
-  it('has twenty-one fish and a cat, four of them starters, and the gate is on', () => {
-    expect(FISH_IDS).toHaveLength(22)
+  it('has twenty-two fish and a cat, four of them starters, and the gate is on', () => {
+    expect(FISH_IDS).toHaveLength(23)
     expect(STARTERS).toEqual(['guppy', 'betta', 'goldfish', 'neon'])
     expect(ALL_FISH_AVAILABLE).toBe(false)
   })
@@ -29,6 +29,7 @@ describe('catalog', () => {
       corydora: { kind: 'days', days: 2, recent: true },
       colisa: { kind: 'count', registers: 6, recent: true },
       pleco: { kind: 'volume', ml: 4000, recent: true },
+      pirarara: { kind: 'volume', ml: 20_000, recent: true },
       clownfish: { kind: 'streak', days: 3 },
       pufferfish: { kind: 'mornings', before: 10, days: 5 },
       tucunare: { kind: 'streak', days: 5 },
@@ -47,8 +48,8 @@ describe('catalog', () => {
     })
   })
 
-  it('keeps the four new ones a mystery until they are earned', () => {
-    expect(FISH_IDS.filter(isMystery)).toEqual(['corydora', 'colisa', 'pleco', 'nina'])
+  it('keeps the five new ones a mystery until they are earned', () => {
+    expect(FISH_IDS.filter(isMystery)).toEqual(['corydora', 'colisa', 'pleco', 'pirarara', 'nina'])
     for (const id of FISH_IDS) {
       expect(shownName(id, false), id).toBe(isMystery(id) ? '?' : fishName(id))
       expect(shownName(id, true), id).toBe(fishName(id))
@@ -59,8 +60,8 @@ describe('catalog', () => {
     expect(STREAK_MILESTONES).toEqual([3, 5, 10, 14])
   })
 
-  it('gives every one a habitat: thirteen in the river, nine in the sea', () => {
-    const river = ['tucunare', 'tambaqui', 'dourado', 'pintado', 'pirarucu', 'corydora', 'colisa', 'pleco', 'nina']
+  it('gives every one a habitat: fourteen in the river, nine in the sea', () => {
+    const river = ['tucunare', 'tambaqui', 'dourado', 'pintado', 'pirarucu', 'corydora', 'colisa', 'pleco', 'pirarara', 'nina']
     const fresh = [...STARTERS, ...river]
     for (const id of FISH_IDS) expect(habitatOf(id), id).toBe(fresh.includes(id) ? 'fresh' : 'salt')
   })
@@ -103,6 +104,7 @@ describe('catalog', () => {
     expect(fishName('corydora')).toBe('Coridora')
     expect(fishName('colisa')).toBe('Colisa')
     expect(fishName('pleco')).toBe('Cascudo')
+    expect(fishName('pirarara')).toBe('Pirarara')
     expect(fishName('nina')).toBe('Nina (Big Bilba) e Fred')
   })
 
@@ -125,6 +127,7 @@ describe('catalog', () => {
     expect(unlockLabel(UNLOCKS.corydora)).toBe('2 dias com registro')
     expect(unlockLabel(UNLOCKS.colisa)).toBe('6 registros')
     expect(unlockLabel(UNLOCKS.pleco)).toBe('4 L acumulados')
+    expect(unlockLabel(UNLOCKS.pirarara)).toBe('20 L acumulados')
     expect(unlockLabel(UNLOCKS.nina)).toBe('100 dias com registro')
   })
 })

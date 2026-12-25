@@ -28,6 +28,7 @@ export const DRAWINGS: Record<DrawnFish, () => Promise<Drawing>> = {
   clownfish: () => import('./clownfish').then((m) => ({ art: m.clownfish, colours: m.clownfishColours })),
   tucunare: () => import('./tucunare').then((m) => ({ art: m.tucunare })),
   pufferfish: () => import('./pufferfish').then((m) => ({ art: m.pufferfish })),
+  pirarara: () => import('./pirarara').then((m) => ({ art: m.pirarara })),
   dourado: () => import('./dourado').then((m) => ({ art: m.dourado })),
   tambaqui: () => import('./tambaqui').then((m) => ({ art: m.tambaqui })),
   mahimahi: () => import('./mahimahi').then((m) => ({ art: m.mahimahi })),

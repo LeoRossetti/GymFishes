@@ -9,8 +9,8 @@ export const clampScroll = (scroll: number, screen: number) => Math.min(PANORAMA
 
 /** The panorama comes to rest on pages of one screen. A fish always lives on the same one, whole: three of the river, three of the sea. */
 export const PAGES: readonly (readonly FishId[])[] = [
-  ['guppy', 'betta', 'goldfish', 'neon', 'corydora'],
-  ['colisa', 'tucunare', 'dourado', 'tambaqui'],
+  ['guppy', 'betta', 'goldfish', 'neon', 'corydora', 'colisa'],
+  ['tucunare', 'dourado', 'tambaqui', 'pirarara'],
   ['pleco', 'pintado', 'pirarucu', 'nina'],
   ['clownfish', 'pufferfish', 'mahimahi', 'grouper'],
   ['barracuda', 'tuna', 'sailfish'],
@@ -45,10 +45,10 @@ export type Place = { id: FishId; /** Its middle, in panorama px. */ x: number; 
 /** The easiest one first. */
 export const SECRETS = FISH_IDS.filter(isMystery)
 
-/** Each on the page where its fish will swim, left of the plus; the last one behind it. It keeps its place while the others are earned. */
+/** Each on the page where its fish will swim, left of the plus; the second of a page behind it. It keeps its place while the others are earned. */
 export function stonesFor(ids: readonly FishId[], screen: number): Place[] {
   return SECRETS.filter((id) => ids.includes(id)).map((id) => {
-    const back = id === 'nina'
+    const back = SECRETS.find((o) => pageOf(o) === pageOf(id)) !== id
     return { id, x: Math.round(stopOf(pageOf(id), screen) + screen * (back ? 0.5 : 0.24)), up: back ? 48 : 0 }
   })
 }
