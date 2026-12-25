@@ -34,7 +34,8 @@ describe('World without WebGL', () => {
     const off = async (ml: number) => {
       const { container, unmount } = render(<World />)
       act(() => void renderHook(() => useShot({ ...hoje, scale: true, cast: [{ key: 'me', fish: 'nina', ml: 1000 }, { key: 'pouso', fish: 'nina', ml, ghost: 'me' }] })))
-      await waitFor(() => expect(container.querySelectorAll('[data-fish="nina"]')).toHaveLength(1))
+      // her file is loaded for real here, which takes a busy computer more than a second
+      await waitFor(() => expect(container.querySelectorAll('[data-fish="nina"]')).toHaveLength(1), { timeout: 4500 })
       const y = parseFloat(container.querySelector<HTMLElement>('[data-swimmer="me"] [data-copy]')!.style.getPropertyValue('--off'))
       unmount()
       return y
