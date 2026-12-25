@@ -40,9 +40,11 @@ test('entrar → registrar 500 ml → Hoje → Ranking → recarregar → limpar
   await page.waitForLoadState('networkidle')
   const before = await rows500(page).count()
 
+  // An iPhone makes its date field wider than it is told to. Unseen as it is, it must not take the taps of the button beside it.
+  await page.addStyleTag({ content: 'input[type=datetime-local] { min-width: 240px }' })
   await page.getByRole('button', { name: 'Registrar água' }).click()
   await page.getByRole('button', { name: '+500' }).click()
-  await page.getByRole('button', { name: 'Registrar 500 ml' }).click()
+  await page.getByRole('button', { name: 'Registrar 500 ml' }).click({ position: { x: 8, y: 24 }, timeout: 5000 })
   await dismissCelebration(page)
   await expect(rows500(page)).toHaveCount(before + 1)
 

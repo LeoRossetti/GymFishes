@@ -28,8 +28,9 @@ export function Extras({ draft, dispatch, entry, onDeveloping, noting, onNote }:
       <button type="button" aria-label={STRINGS.registrar.nota} aria-expanded={noting} onClick={onNote} className={`${ICON} ${tone(noting || draft.note !== '')} ${noting ? 'bg-surface' : ''}`}>
         <Note />
       </button>
-      {/* The phone's own date picker: the field lies unseen over the clock. */}
-      <span className={`${ICON} w-auto min-w-11 ${tone(draft.drankAtEdited)} has-focus-visible:outline-2 has-focus-visible:outline-water`}>
+      {/* The phone's own date picker: the field lies unseen over the clock, and is cut to it. An iPhone makes the field
+          wider than told, and it would take the taps of the button beside it. */}
+      <span className={`${ICON} w-auto min-w-11 overflow-hidden ${tone(draft.drankAtEdited)} has-focus-visible:outline-2 has-focus-visible:outline-water`}>
         {draft.drankAtEdited ? <span className="px-1 text-[15px] font-extrabold tabular-nums">{formatTime(draft.drankAt)}</span> : <Clock />}
         <input
           type="datetime-local"
@@ -37,7 +38,7 @@ export function Extras({ draft, dispatch, entry, onDeveloping, noting, onNote }:
           value={toDatetimeLocal(draft.drankAt)}
           onClick={(e) => e.currentTarget.showPicker?.()}
           onChange={(e) => e.target.value && dispatch({ type: 'setDrankAt', at: fromDatetimeLocal(e.target.value) })}
-          className="absolute inset-0 size-full cursor-pointer text-[16px] opacity-0"
+          className="absolute inset-0 size-full cursor-pointer appearance-none text-[16px] opacity-0"
         />
       </span>
     </>
