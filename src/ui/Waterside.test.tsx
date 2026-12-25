@@ -63,6 +63,29 @@ describe('Waterside', () => {
     off()
   })
 
+  it('stays where it was pulled to when less lies on it, until it is let down', () => {
+    let tall = 1000
+    const { rerender } = setup()
+    const scroller = screen.getByText('Calendário').closest('[data-ashore]')!.parentElement!
+    const more = () => Number.parseFloat(scroller.querySelector<HTMLElement>('[data-hold]')!.style.height || '0')
+    vi.spyOn(scroller, 'clientHeight', 'get').mockReturnValue(400)
+    vi.spyOn(scroller, 'scrollHeight', 'get').mockImplementation(() => tall + more())
+    const at = (scrollTop: number) => fireEvent.scroll(scroller, { target: { scrollTop } })
+    at(600)
+    expect(more()).toBe(0)
+    tall = 850
+    rerender(<Waterside head={<p>Placar</p>} water={water} shorePx={300}><p>Calendário</p></Waterside>)
+    expect(more()).toBe(150)
+    // iOS bounces at the end, which is not letting it down
+    at(630)
+    at(600)
+    expect(more()).toBe(150)
+    at(540)
+    expect(more()).toBe(90)
+    at(400)
+    expect(more()).toBe(0)
+  })
+
   it('a sideways swipe on the water asks for the neighbour', () => {
     const onSwipe = vi.fn()
     setup(onSwipe)

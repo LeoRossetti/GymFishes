@@ -31,7 +31,28 @@ export function Waterside({ head, water, shorePx, onSwipe, children }: Props) {
   const { x, on } = useSwipe(onSwipe)
   useShot({ ...water, top, bottom })
   const scroller = useRef<HTMLDivElement>(null)
-  const pull = useCallback(() => setLift('shore', roomFor(scroller.current?.scrollTop ?? 0, { top, bottom }), bottom), [top, bottom])
+  /** Air at the end of the shore, and how far it could be pulled without. */
+  const air = useRef<HTMLDivElement>(null)
+  const held = useRef({ at: 0, end: 0, px: 0 })
+  const pull = useCallback(() => {
+    const at = scroller.current?.scrollTop ?? 0
+    setLift('shore', roomFor(at, { top, bottom }), bottom)
+    const h = held.current
+    h.at = at
+    const px = Math.max(0, Math.min(h.px, at - h.end))
+    if (px !== h.px && air.current) air.current.style.height = `${(h.px = px)}px`
+  }, [top, bottom])
+  // Less on the shore than before (a day without registers): it stays where it was pulled to, and nothing jumps from under the finger.
+  useLayoutEffect(() => {
+    const [el, end, h] = [scroller.current, air.current, held.current]
+    if (!el || !end || h.at <= 0) return
+    const { at } = h
+    end.style.height = '0px'
+    h.end = el.scrollHeight - el.clientHeight
+    h.px = Math.max(0, at - h.end)
+    end.style.height = `${h.px}px`
+    if (h.px) el.scrollTop = at
+  })
   useLayoutEffect(() => {
     pull()
     return () => setLift('shore', null)
@@ -54,7 +75,7 @@ export function Waterside({ head, water, shorePx, onSwipe, children }: Props) {
         >
           <div aria-hidden="true" className="shrink-0" style={{ height: depth(LEAST), touchAction: 'pan-y' }} />
           {/* The shadow is more ground, for when iOS bounces past the end. */}
-          <Shore className="shrink-0 grow pb-7 shadow-[0_50vh_0_0_var(--color-bg)]">{children}</Shore>
+          <Shore className="shrink-0 grow pb-7 shadow-[0_50vh_0_0_var(--color-bg)]">{children}<div ref={air} data-hold aria-hidden="true" /></Shore>
         </div>
       </div>
     </div>
