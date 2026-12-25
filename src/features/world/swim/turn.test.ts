@@ -4,7 +4,7 @@ import { newMind, think, type Mind } from './brain'
 import { speciesOf } from './species'
 import { bendSpine, COLS, colX, JOINTS, newSpine, project, type Frame } from './spine'
 import { halfWidth } from '../draw/mesh'
-import type { Outline } from '../draw/sprite'
+import type { Outline } from '../draw/measure'
 
 const ALL = ['guppy', 'betta', 'goldfish', 'neon', 'clownfish', 'pufferfish', 'tucunare', 'tambaqui', 'dourado', 'barracuda', 'mahimahi', 'grouper', 'pintado', 'pirarucu', 'tuna', 'sailfish', 'shark', 'whale', 'corydora', 'colisa', 'pleco', 'fred']
 const DT = 1 / 60

@@ -3,7 +3,7 @@
 // flat sheets. Pure numbers; gl.ts uploads them.
 import { ART_H, ART_W, COLS, colX } from '../swim/spine'
 import type { Girth } from '../swim/species'
-import type { Box, Outline } from './sprite'
+import type { Box, Outline } from './measure'
 
 const FIN_ROWS = 4
 const BODY_ROWS = 12

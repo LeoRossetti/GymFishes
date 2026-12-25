@@ -5,7 +5,8 @@ import { buildMesh, buildPatch, halfWidth } from './mesh'
 import type { Body, Patch } from './paint'
 import { ART_W, COLS, colX, type Frame } from '../swim/spine'
 import type { Drawing, Stages } from './art'
-import { makeSprite, mouthOf, type FinSprite } from './sprite'
+import { mouthOf } from './measure'
+import { makeSprite, type FinSprite } from './sprite'
 import type { Species } from '../swim/species'
 
 /** A turning fish pivots about here, in lengths from the snout: its centre of mass. */

@@ -79,7 +79,7 @@ const SPECIES: Record<string, Partial<Species>> = {
     waddle: 0.09, bold: 0.9, habits: ['forage', 'beg'],
   },
   neon: {
-    size: 46, gait: { amp: 0.14, wave: 0.95, from: 0.4 }, speed: 1.1, glide: 0.55, burst: 7, turn: { seconds: 1.15, carry: 0.3, bend: 0.55, bank: 0.3 }, follow: 0.17,
+    lid: '#D2E6E2', size: 46, gait: { amp: 0.14, wave: 0.95, from: 0.4 }, speed: 1.1, glide: 0.55, burst: 7, turn: { seconds: 1.15, carry: 0.3, bend: 0.55, bank: 0.3 }, follow: 0.17,
     girth: { width: 0.45, full: 0.8, widest: 0.32 }, row: { hz: 3, swing: 0.3, open: 0.6 }, flow: 0.12, roam: [0.35, 0.7], climb: 0.35, still: 0.4, bold: 0.35,
     habits: ['flit'],
   },
@@ -132,7 +132,7 @@ const SPECIES: Record<string, Partial<Species>> = {
     startle: 'shrug', bold: 0.3, habits: ['settle', 'forage'],
   },
   pirarucu: {
-    size: 220, gait: { amp: 0.15, wave: 0.75, from: 0.35 }, speed: 0.35, glide: 0.25, burst: 3, turn: { seconds: 2.7, carry: 0.35, bend: 0.62, bank: 0.3 }, follow: 0.8,
+    lid: '#6C7450', size: 220, gait: { amp: 0.15, wave: 0.75, from: 0.35 }, speed: 0.35, glide: 0.25, burst: 3, turn: { seconds: 2.7, carry: 0.35, bend: 0.62, bank: 0.3 }, follow: 0.8,
     girth: { width: 0.85, full: 0.6, widest: 0.3 }, row: { hz: 0.5, swing: 0.3, open: 0.5 }, flow: 0.3, lay: 0.1, roam: [0.05, 0.7], climb: 0.5, still: 0.3,
     startle: 'shrug', bold: 0.5, habits: ['gulp'],
   },
