@@ -1,7 +1,7 @@
 // The three little programs: the inflated skin (and its dark hull, the outline that appears as the fish turns), a fin
 // sheet hinged on the body, and an eye. Each takes its numbers in one array, `u_b`, so a part costs one upload.
 // Everywhere u_b[0] = still point on the canvas (px), px per art unit, the spine's height; u_b[1].xy = canvas size.
-import { ART_W, COLS } from '../swim/spine'
+import { ART_W, CAMERA, COLS } from '../swim/spine'
 
 const HEAD = `#version 300 es
 precision highp float;`
@@ -71,8 +71,9 @@ void main() {
   v_uv = (from + u_patch * step(.001, u_jaw.w)) / u_sheet;
   // the few columns of a flat face become most of a front view: there the skin is calm, but for the mouth
   float face = step(.001, u_blunt.x) * smoothstep(.25, .6, abs(dir.y)) * smoothstep(u_head.y - max(.01, u_blunt.x), u_head.y - u_blunt.x * .6, drawn.x);
-  // the outline ahead of the snout would run down the middle of the face: it goes (below 0), the hull draws the rim there
-  v_calm = fin == 0. ? face * smoothstep(2.6, 5., u_blunt.y - drawn.y) : -smoothstep(.25, .5, dir.y) * smoothstep(u_head.y - 9., u_head.y - 5., drawn.x);
+  // the outline ahead of the snout would run down the middle of the face, or from behind stand on the head like a thorn:
+  // it goes (below 0), the hull draws the rim there
+  v_calm = fin == 0. ? face * smoothstep(2.6, 5., u_blunt.y - drawn.y) : -smoothstep(.25, .5, abs(dir.y)) * smoothstep(u_head.y - 9., u_head.y - 5., drawn.x);
   // under the mouth, where chin, belly and spots all crowd into those columns, it is the belly's one colour
   v_plain = fin == 0. && u_jaw.w == 0. ? min(1., face * 2.5) * smoothstep(.6, 3., drawn.y - u_blunt.y) : 0.;
   // the jaw has no skin beside it to borrow
@@ -113,7 +114,7 @@ void main() {
     float q = u_tail.w + lag;
     float curl = u_tail.z * t * t;
     sheet -= curl * sin(q) * 11.;
-    du += curl * abs(lobe) * cos(q) * 3.5;
+    du += curl * abs(lobe) * cos(q) * 7.;
     v -= (v - axis) * u_tail.z * t * .09 * (1. - cos(2. * q)) * .5;
     float r = u_fin.y - lag * 1.5;
     float soft = u_fin.x * t * t;
@@ -129,6 +130,8 @@ void main() {
     v_show = smoothstep(.88, .98, abs(turned));
   }
 
+  // what cloth swings sideways is seen from as high up as the wave of the body, or from the side it would not show
+  v += ${CAMERA.wave.toFixed(2)} * sheet * dir.x;
   v += (u_jaw.w < 0. ? a_on.x : a_on.y) * u_hull * turn * step(.001, a_on.z);
   off += side * hull;
   vec3 T = vec3(dir.x * dir.z, dir.w, dir.y * dir.z);

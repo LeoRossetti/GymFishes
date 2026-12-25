@@ -63,7 +63,7 @@ export function lookOf(s: Swimmer, sp: Species, scale: number, has: { jaw: boole
     y: s.y,
     size: s.size * scale * (1 + 0.03 * s.pop),
     pose: s.pose,
-    flow: 0.12 + sp.flow * (0.3 + 0.7 * s.stir),
+    flow: 0.18 + sp.flow * (0.5 + 0.5 * s.stir),
     flowPhase: s.flowPhase,
     trail: 0.12 * min(1, max(0, s.speed)),
     lean: leanOf(s, sp),
@@ -72,7 +72,8 @@ export function lookOf(s: Swimmer, sp: Species, scale: number, has: { jaw: boole
     drag: s.drag * sp.flow,
     sweep: s.sweep * max(0.6, sp.flow),
     close: 0.3 * sp.flow * s.close,
-    curl: 0.25 * s.pose.beat + min(0.5, sp.flow * 0.5) * s.pose.beat + 0.12 * min(1, Math.abs(s.spin) * 0.3),
+    // the edge of the tail never quite stops, also where the tail itself hardly moves
+    curl: (0.6 + min(0.4, sp.flow * 0.5)) * (0.25 + 0.75 * s.pose.beat) + 0.12 * min(1, Math.abs(s.spin) * 0.3),
     tailPhase: tailPhase(s, sp),
     breath: 0.45 * breath(s.breathPhase - 0.5) + (has.jaw ? 0.3 : 1.9) * s.mouth,
     // art with stages changes shape by itself; without, the mesh swells

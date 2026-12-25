@@ -196,13 +196,15 @@ export function swim(s: Swimmer, sp: Species, d: Drive, dt: number, depth: numbe
   s.pose.phase += 2 * Math.PI * hz * s.pulse * dt
   // about its business the tail still sways, slowly: nothing alive is ever a board
   const idle = 0.3 + 0.12 * drift(s.clock * 0.4, s.seed + 6)
-  const work = beats ? clamp(idle + (1 - idle) * Math.max(pace, bend * 0.6) + over * 0.15 + kick * 0.5, 0, 1.3) : pace > 0.3 ? 0.08 : idle * 0.6
+  // setting off, the strokes are there before the speed is
+  const heave = gaining ? clamp((top - s.speed) / Math.max(0.3, sp.speed), 0, 0.9) : 0
+  const work = beats ? clamp(idle + (1 - idle) * Math.max(pace, bend * 0.6, heave) + over * 0.15 + kick * 0.5, 0, 1.3) : pace > 0.3 ? 0.08 : idle * 0.6
   // wider than this and the tail would fold away at every stroke
   s.pose.beat = ease(s.pose.beat, Math.min(1.35, work * d.effort), dt, beats ? 0.14 : 0.26 + 0.1 / Math.max(0.4, hz))
 
   // posture
   const wish = clamp(d.climb + s.kink * pace, -1.2, 1.2)
-  s.climb = ease(s.climb, wish + drift(s.clock * 0.7, s.seed) * 0.035, dt, 0.22 + sp.turn.seconds * 0.12)
+  s.climb = ease(s.climb, wish + drift(s.clock * 0.7, s.seed) * (0.035 + 0.03 * s.scull), dt, 0.22 + sp.turn.seconds * 0.12)
   s.lean = ease(s.lean, d.roll + s.turn.bank * clamp(s.spin * 0.3, -1, 1), dt, 0.12 + 0.12 * seconds)
   s.pose.rise = ease(s.pose.rise, s.turn.rise, dt, 0.15)
   s.pose.roll = s.lean + sp.waddle * Math.sin(s.pose.phase - 0.6) * s.pose.beat
@@ -252,7 +254,7 @@ export function swim(s: Swimmer, sp: Species, d: Drive, dt: number, depth: numbe
   s.scull = ease(s.scull, Math.max(slow, d.speed < 0 ? 1 : 0), dt, 0.3)
   s.row += 2 * Math.PI * sp.row.hz * (0.75 + 0.5 * s.scull + (Math.abs(d.lift) + (d.speed < 0 ? 0.4 : 0)) * 0.6) * dt
   s.stir = ease(s.stir, clamp(Math.abs(s.spin) * 0.25 + s.speed * 0.35 + Math.abs(d.lift) * 0.5, 0, 1), dt, 0.5)
-  s.flowPhase += (1.5 + 3.2 * s.stir + 1.2 * d.effort * (d.tempo - 1)) * dt
+  s.flowPhase += (2.3 + 2.4 * s.stir + 1.2 * d.effort * (d.tempo - 1)) * dt
   s.breathPhase += (2.4 + 1.6 * clamp(s.speed / sp.speed - 1, 0, 1.5)) * dt * clamp(110 / s.size, 0.55, 1.5)
   // folding takes its time; showing off, the fins snap open
   const spread = clamp(d.fold + (bend > 0.3 ? -0.6 : sp.lay * pace + (1 - sp.lay) * Math.max(over, sp.flow * 0.8 * s.close)), -1, 1)

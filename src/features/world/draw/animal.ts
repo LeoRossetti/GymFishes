@@ -1,7 +1,7 @@
 // One animal ready to be painted: its pixels, its mesh, the frame of its spine; and, for those that change shape (a
 // pufferfish filling up, a cat closing its eyes), one of each per stage of the change.
 import { rgb, type Gl } from './gl'
-import { buildMesh, buildPatch } from './mesh'
+import { buildMesh, buildPatch, halfWidth } from './mesh'
 import type { Body, Patch } from './paint'
 import { ART_W, COLS, colX, type Frame } from '../swim/spine'
 import type { Drawing, Stages } from './art'
@@ -33,6 +33,7 @@ export function makeShape(g: Gl, rig: Drawing, species: Species, scale: number):
       model: g.model(buildPatch(outline, species.girth, f.box) as Float32Array<ArrayBuffer>, model.texture),
       pivot: f.fin.pivot,
       at: [f.at[0] - f.box.x, f.at[1] - f.box.y],
+      hidden: Math.cos(Math.atan2(halfWidth(outline, species.girth, f.fin.pivot[0]), outline.to - f.fin.pivot[0])),
     }
   const body: Body = {
     sprite,

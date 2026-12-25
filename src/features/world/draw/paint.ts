@@ -45,8 +45,11 @@ export type Look = {
   shade: number
 }
 
-/** A piece of the head's own skin that moves, the jaw: it turns with the head because it hangs on the same columns. */
-export type Patch = { model: Model; pivot: readonly [number, number]; at: readonly [number, number] }
+/**
+ * A piece of the head's own skin that moves, the jaw: it turns with the head because it hangs on the same columns.
+ * `hidden`: how far the head points away from us (the sine) when its own cheeks cover the mouth.
+ */
+export type Patch = { model: Model; pivot: readonly [number, number]; at: readonly [number, number]; hidden: number }
 
 export type Body = {
   sprite: Sprite
@@ -110,6 +113,7 @@ export function drawBody(scene: Scene, b: Body, spine: Spine, look: Look, worn?:
     gl.uniform4fv(p.at('u_b'), skinB)
   }
   const headAt = Math.round(((b.jaw?.pivot[0] ?? b.headEnd) / 160) * COLS)
+  const mouth = b.jaw && -Math.sin(spine.yaw[headAt]!) < b.jaw.hidden ? b.jaw : null
   const order = runs(spine)
   /** The columns of a stretch: from fold to fold. */
   const stretch = (fold: number) => {
@@ -128,7 +132,7 @@ export function drawBody(scene: Scene, b: Body, spine: Spine, look: Look, worn?:
       hull(dark)
       gl.bindVertexArray(b.model.vao)
       g.columns(r.from, r.to, COLS, r.headNear)
-      if (b.jaw && headAt >= r.from && headAt < r.to) jaw(b.jaw)
+      if (mouth && headAt >= r.from && headAt < r.to) jaw(mouth)
     }
     gl.disable(gl.CULL_FACE)
     for (const e of b.eyes) {
