@@ -7,10 +7,11 @@ import type { Build } from './extent'
 import { answer, curious, drawn, knock, noKnocks, type Finger } from './glass'
 import type { Shot, Swimmer } from './shot'
 import { roomOf } from './marks'
-import { giveWay, leanApart, nextSwap, partWays, shareOut, swapSides, type Cat, type Sided } from './sides'
-import { PAIR, sizeOf } from './size'
+import { giveWay, type Cat, type Sided } from './sides'
+import { sizeOf } from './size'
 import { acrossOf, slotOf } from './slot'
 import { goTo } from './swim/acts'
+import { atEase } from './swim/calm'
 import { heed, mingle, newMind, notice, settle, startled, think, type Mind, type Stage } from './swim/brain'
 import type { Bubble, Pond, Spot } from './swim/pond'
 import { random } from './swim/random'
@@ -35,11 +36,14 @@ const [COMING, GOING] = [0.45, 0.3]
 const [EDGE, BRIM] = [12, 12]
 /** px it leaves between Nina's half and itself: her head comes up to the middle. */
 const CLEAR = 16
-/** px a fish may stray from the level of what it drank, one that never stops and climbs as it goes, and those they have for it at the ends of the scale. */
-const [SLACK, TIGHT, EASE] = [13, 3, 6]
+/** px a fish may stray from the level of what it drank, and those it has for it at the ends of the scale. */
+const [SLACK, EASE] = [13, 6]
 
 /** Seconds from one little show to the next, whoever puts it on. */
 const GAP = [2, 5] as const
+
+/** How it swims: at its ease wherever its level counts. */
+const kindOf = ({ fish, ml }: Swimmer) => (ml === null ? speciesOf(fish) : atEase(speciesOf(fish)))
 
 const seedOf = (key: string) => [...key].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7)
 
@@ -56,7 +60,6 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
   let [shot, depths, width, x0]: [Shot | null, Depths | null, number, number] = [null, null, 1, 0]
   /** What the thermometer leaves of the screen. */
   const room = () => roomOf(shot, width, EDGE)
-  let swap = nextSwap(rnd)
   let last = { x: 0, surface: 0, floor: 1 }
   let finger: Finger | null = null
 
@@ -65,11 +68,11 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
 
   /** The water it may swim in: its tank's, or the screen's. */
   function water(a: Actor, cam: Camera): void {
-    const { mind: { pond, s, sp }, side } = a
+    const { mind: { pond }, side } = a
     const tank = tankOf(a)
     const { wide, right } = room()
     Object.assign(pond, { left: (tank?.left ?? cam.x) + EDGE, right: tank ? tank.right - EDGE : cam.x + right, surface: cam.surface, floor: cam.floor - (tank?.lift ?? 0) })
-    if (!tank && side && sp.still > 0) pond[side < 0 ? 'right' : 'left'] = cam.x + wide / 2 - side * (shoal.cat ? -CLEAR : s.length * 0.03)
+    if (!tank && side) pond[side < 0 ? 'right' : 'left'] = cam.x + wide / 2 + side * CLEAR
   }
   function glassOf(a: Actor, { x }: Camera, { top, bottom }: Shot): Glass {
     const tank = tankOf(a)
@@ -89,6 +92,7 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
     a.off = ease(a.off, (a.mind.band?.y ?? 0) - (own.band?.y ?? 0), dt, 0.2)
     Object.assign(a.mind.s, own.s, { y: own.s.y + a.off, z: own.s.z - 0.01 })
     whole(a, cam, shot)
+    Object.assign(a.mind.spot, { x: own.s.x, y: a.mind.band?.y ?? own.s.y, of: own.spot })
   }
 
   const fits = (a: Actor) => {
@@ -102,14 +106,22 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
     mind.spot.r = length * 0.5
   }
 
+  /** Left or right, where nobody is yet: the side a newcomer with a level comes in on. */
+  function freeSide({ x }: Camera, nth: number): -1 | 1 {
+    const there = shoal.actors.find((a) => !a.leaving && !a.swimmer.ghost && a.swimmer.ml !== null)?.mind.s.x
+    const at = there === undefined ? shoal.cat?.x : there - x
+    return (at === undefined ? nth % 2 : at < room().wide / 2) ? 1 : -1
+  }
+
   function place(s: Swimmer, build: Build, cam: Camera, was?: Actor): Actor {
     const own = random(seedOf(s.key) ^ seed)
-    const sp = speciesOf(s.fish)
+    const sp = kindOf(s)
     const pond: Pond = { left: 0, right: 1, surface: 0, floor: 1, depth: 90, sights: [] }
     const twin = was ?? (s.ghost ? shoal.actors.find((a) => a.key === s.ghost && !a.leaving) : undefined)
     const nth = shoal.actors.filter((a) => !a.leaving && !a.swimmer.ghost).length
+    const side = freeSide(cam, nth)
     const lane = s.shadow ? -1 : s.ml === null ? own.between(-0.8, 0.9) : nth % 2 ? -0.35 : 0.35
-    const mind = newMind(sp, pond, { x: 0, y: 0, dir: nth % 2 ? -1 : 1, size: 160, length: build.span, tall: [build.above, build.below], lane, seed: own.next() * 1e9, hold: s.tank ? 1 : 0.8 }, blow, s.ghost ? [] : spots)
+    const mind = newMind(sp, pond, { x: 0, y: 0, dir: s.ml === null ? (nth % 2 ? -1 : 1) : side < 0 ? 1 : -1, size: 160, length: build.span, tall: [build.above, build.below], lane, seed: own.next() * 1e9, hold: s.tank ? 1 : 0.8 }, blow, spots)
     const actor: Actor = { key: s.key, swimmer: s, mind, build, off: 0, shown: 0, whole: { x: false, y: false }, leaving: false, side: 0 }
     grow(actor, fits(actor))
     // the camera may still be on its way from less water
@@ -119,7 +131,7 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
     else {
       const free = (x: number, y: number) => spots.reduce((least, o) => (o === mind.spot ? least : Math.min(least, Math.hypot(x - o.x, (y - o.y) * 1.6) - o.r)), 900)
       const at = Array.from({ length: s.ml === null ? 24 : 1 }, () => {
-        const x = s.ml === null ? own.between(pond.left + body.length * 0.62, pond.right - body.length * 0.62) : pond.left + room().wide * (nth % 2 ? 0.68 : 0.32)
+        const x = s.ml === null ? own.between(pond.left + body.length * 0.62, pond.right - body.length * 0.62) : cam.x + room().wide * (0.5 + side * 0.26)
         const y = pond.surface + tall[0] + (pond.floor - pond.surface - tall[0] - tall[1]) * (s.tank && shot ? clamp(slotOf(shot.cast, s) + own.between(-0.05, 0.05), 0, 1) : own.between(...sp.roam))
         return { x, y }
       }).reduce((best, p) => (free(p.x, p.y) > free(best.x, best.y) ? p : best))
@@ -133,28 +145,19 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
   }
 
   /** Everybody to the level of what they drank. */
-  function level(fresh: ReadonlySet<Actor>): void {
+  function level(): void {
     const [view, scale] = [shot, depths]
     if (!view || !scale) return
-    const nth = (s: Swimmer) => view.cast.findIndex((o) => o.key === s.key)
-    // Nina swims over the canvas, but at a level as well
-    const ninas = view.cast.flatMap((s) => (s.fish === 'nina' && s.ml !== null && !s.ghost ? [{ s, y: depthY(s.ml, view, scale), height: sizeOf(s, view.bottom - view.top) * PAIR, nina: true }] : []))
-    const actors = shoal.actors.flatMap((a) => {
-      if (a.leaving || a.swimmer.ml === null) return []
-      const [up, down] = a.mind.tall.map((h) => (h * fits(a)) / a.mind.s.length) as [number, number]
-      return [{ a, s: a.swimmer, up, down, y: depthY(a.swimmer.ml, view, scale), height: up + down, restless: a.mind.sp.still === 0, ghost: a.swimmer.ghost }]
-    })
-    const held = [...actors, ...ninas].sort((one, two) => nth(one.s) - nth(two.s))
-    leanApart(held).forEach((at, i) => {
-      const it = held[i]!
-      if (!('a' in it)) return
-      const { a: { mind }, a, up, down } = it
+    for (const a of shoal.actors) {
+      const { mind, swimmer: { ml } } = a
+      if (a.leaving || ml === null) continue
+      const [up, down] = mind.tall.map((h) => (h * fits(a)) / mind.s.length) as [number, number]
       // where all of it fits: against the glass it would never be content
-      const y = clamp(at, view.top + up + BRIM + EASE, view.bottom - down - BRIM - EASE)
+      const y = clamp(depthY(ml, view, scale), view.top + up + BRIM + EASE, view.bottom - down - BRIM - EASE)
       const moved = !mind.band || Math.abs(mind.band.y - y) > 6 || Math.abs(mind.s.y - y) > 60
-      mind.band = { y, slack: mind.sp.still === 0 ? TIGHT : SLACK }
-      if (moved && !(fresh.has(a) && Math.abs(mind.s.y - y) < 6)) heed(mind)
-    })
+      mind.band = { y, slack: SLACK }
+      if (moved) heed(mind)
+    }
   }
 
   function leave(a: Actor): void {
@@ -184,6 +187,7 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
       const same = now && now.swimmer.fish === s.fish && now.swimmer.colour === s.colour && !now.swimmer.shadow === !s.shadow
       if (same) {
         now.swimmer = s
+        now.mind.sp = kindOf(s)
         if (s.ml === null) now.mind.band = undefined
         continue
       }
@@ -198,10 +202,8 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
       shoal.actors.push(actor)
       if (!now && !s.ghost) fresh.add(actor)
     }
-    level(fresh)
+    level()
     for (const a of fresh) whole(a, cam, next)
-    if (shot.scroll === undefined) shareOut(shoal.actors, cam.x + room().wide / 2)
-    else for (const a of shoal.actors) a.side = 0
     stage.quiet = clamp((shoal.actors.length - 2) / 10, 0, 1)
   }
 
@@ -222,12 +224,7 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
     for (const l of later.splice(0)) if (l.at <= stage.now) l.run(); else later.push(l)
     const cat = shot?.scroll === undefined ? shoal.cat : null
     if (cat) giveWay(shoal.actors, cat, room().wide)
-    swap -= dt
-    if (swap < 0 && !cat) {
-      swap = nextSwap(rnd)
-      swapSides(shoal.actors)
-    }
-    partWays(shoal.actors, dt)
+    else for (const a of shoal.actors) a.side = 0
     const [dx, dy, tall] = [cam.x - last.x, cam.surface - last.surface, (cam.floor - cam.surface) / Math.max(1, last.floor - last.surface)]
     const before = new Map<Actor, { x: number; y: number }>()
     const away = new Set(shoal.actors.filter((a) => resting(a, cam)))

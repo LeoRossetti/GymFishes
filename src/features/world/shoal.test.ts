@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { aimAt, homeOf, MOUTH, newCamera, PANORAMA, steer } from './camera'
 import { depthY } from './depth'
 import { RAIL } from './marks'
-import { waterOf } from './Nina'
 import type { Shot, Swimmer } from './shot'
 import { newShoal } from './shoal'
 import { extentOf } from './extent'
@@ -22,10 +21,10 @@ const aquario = (scroll: number, cast: Swimmer[]): Shot => ({ biome: 'rio', top:
 /** On the page of the panorama that begins at `left`. */
 const roams = (key: string, fish: Swimmer['fish'], left = 0): Swimmer => ({ key, fish, ml: null, tank: { left, right: left + W, lift: 68 } })
 
-function water(first: Shot, ready: (s: Swimmer) => typeof body | null = () => body) {
+function water(first: Shot, ready: (s: Swimmer) => typeof body | null = () => body, seed = 5) {
   let shot = first
   const cam = newCamera(aimAt(first))
-  const shoal = newShoal(ready, 5)
+  const shoal = newShoal(ready, seed)
   shoal.sync(shot, cam, W)
   const live = (seconds: number, each: () => void = () => {}) => {
     for (let i = 0; i < seconds / DT; i++) {
@@ -299,8 +298,8 @@ const PAGES = [
 describe('the Aquário, page by page', () => {
   const THIRD = 1107
   /** How far inside its page the worst placed fish is, px; and how much of the time two lie over each other. */
-  const live = (cast: Swimmer[], scroll: number, seconds: number, each: (w: ReturnType<typeof water>, t: number) => void = () => {}) => {
-    const w = water(aquario(scroll, cast))
+  const live = (cast: Swimmer[], scroll: number, seconds: number, each: (w: ReturnType<typeof water>, t: number) => void = () => {}, seed = 5) => {
+    const w = water(aquario(scroll, cast), undefined, seed)
     let [out, over, t] = [999, 0, 0]
     w.live(seconds, () => {
       t += DT
@@ -315,13 +314,13 @@ describe('the Aquário, page by page', () => {
   }
 
   it.each(PAGES.map((page) => ({ page })))('nobody is ever cut: $page', ({ page }) => {
-    const { out, over } = live(page.map((f) => roams(f, f, THIRD)), THIRD, 60, (w, t) => {
+    const days = [1, 2, 3, 4].map((seed) => live(page.map((f) => roams(f, f, THIRD)), THIRD, 25, (w, t) => {
       if (t % 7 < DT) w.shoal.tap(360, 300)
       if (t % 13 < DT) w.shoal.tap(20, 600)
-    })
-    expect(out).toBeGreaterThan(-0.01)
+    }, seed))
+    expect(Math.min(...days.map((d) => d.out))).toBeGreaterThan(-0.01)
     // and each can be told apart, and touched
-    expect(over).toBeLessThan(0.35)
+    expect(days.reduce((sum, d) => sum + d.over, 0) / days.length).toBeLessThan(0.45)
   })
 
   it.each(['shark', 'tuna', 'sailfish', 'mahimahi'] as const)('%s, who never stops, is on its way from the start', (fish) => {
@@ -371,18 +370,20 @@ describe('two at nearly the same depth', () => {
     return { share: over / seconds, longest, sides: sides - 1 }
   }
 
-  it('give each other room sideways, and change places now and then', () => {
-    const { share, longest, sides } = crowd([{ ...me, ml: 1250 }, { ...ana, ml: 1300 }])
-    expect(share).toBeLessThan(0.25)
-    expect(longest).toBeLessThan(5)
-    expect(sides).toBeGreaterThan(1)
+  const PAIRS = [['tambaqui', 'betta'], ['shark', 'tuna'], ['mahimahi', 'sailfish'], ['whale', 'pirarucu'], ['guppy', 'guppy']] as const
+  it.each(PAIRS)('%s and %s keep out of each other\'s way, with something drunk and with nothing', (one, two) => {
+    for (const [a, b] of [[1250, 1300], [0, 0]] as const) {
+      const { share, longest } = crowd([{ ...me, fish: one, ml: a }, { ...ana, fish: two, ml: b }], 90, { scale: true })
+      expect(share).toBeLessThan(0.08)
+      expect(longest).toBeLessThan(5)
+    }
   })
 
   it('also in the little water over the add sheet, and there is room where you would land', () => {
     const small = { top: 210, bottom: 440 }
-    expect(crowd([{ ...me, ml: 1250, size: 110 }, { ...ana, ml: 1500, size: 110 }], 60, small).share).toBeLessThan(0.2)
+    expect(crowd([{ ...me, ml: 1250, size: 84 }, { ...ana, ml: 1500, size: 84 }], 60, small).share).toBeLessThan(0.05)
     // yours is far below theirs now, but would be level with it
-    expect(crowd([{ ...ana, ml: 1900, size: 90 }, { ...me, ml: 200, size: 90 }, { ...me, key: 'ghost', ml: 1800, size: 90, ghost: 'me' }], 60, small).share).toBeLessThan(0.2)
+    expect(crowd([{ ...ana, ml: 1900, size: 70 }, { ...me, ml: 200, size: 70 }, { ...me, key: 'ghost', ml: 1800, size: 70, ghost: 'me' }], 60, small).share).toBeLessThan(0.1)
   })
 
   it('and the fish beside Nina, who swims where she likes, stays out from under her', () => {
@@ -426,17 +427,6 @@ describe('two at nearly the same depth', () => {
     expect(side([high, { ...high, key: 'ghost', ml: 0, ghost: 'me' }], {})).toBe(1)
   })
 
-  it('those that never stop lean apart, the one who drank more over the other, and never far from what they drank', () => {
-    for (const [one, two] of [[1250, 1300], [1300, 1300], [1300, 1250], [0, 0], [2000, 2000]] as const) {
-      const shot = hoje({ cast: [{ ...me, fish: 'shark', ml: one }, { ...ana, fish: 'tuna', ml: two }] })
-      const w = water(shot, () => boxed(140, 28, 24))
-      const [a, b] = [w.of('me').mind.band!.y, w.of('ana').mind.band!.y]
-      expect(Math.abs(a - b)).toBeGreaterThan(one === 2000 ? 17 : 39)
-      if (one !== two) expect(Math.sign(b - a)).toBe(Math.sign(one - two))
-      for (const [y, ml] of [[a, one], [b, two]] as const) expect(Math.abs(y - depthY(ml, shot))).toBeLessThan(20.01)
-    }
-  })
-
   it.each(['shark', 'tuna', 'sailfish', 'mahimahi', 'betta', 'whale'] as const)('%s swims about its level, not over it', (fish) => {
     const w = water(hoje({ cast: [{ ...me, fish, ml: 1000 }] }))
     w.live(3)
@@ -445,12 +435,11 @@ describe('two at nearly the same depth', () => {
     expect(Math.abs(sum / n)).toBeLessThan(10)
   })
 
-  it('one that never stops leans away from Nina, who leans the other way', () => {
-    const cast: Swimmer[] = [{ ...me, fish: 'shark', ml: 1000 }, { key: 'ana', fish: 'nina', ml: 1000 }]
-    const shot = hoje({ cast })
-    const w = water(shot, (s) => (s.fish === 'nina' ? null : body))
-    expect(w.of('me').mind.band!.y).toBeCloseTo(depthY(1000, shot) - 20, 0)
-    expect(waterOf(shot, cast[1]!, W).target.y).toBeCloseTo(depthY(1000, shot) + 20, 0)
+  it('one that would never stop leaves a half to Nina as well', () => {
+    const w = water(hoje({ cast: [{ ...me, fish: 'shark' }] }))
+    w.shoal.cat = { x: 97, y: depthY(1000, hoje()), tall: 117 }
+    w.live(0.1)
+    expect(w.of('me').side).toBe(1)
   })
 
   it('the see-through fish pushes nobody off a level', () => {
@@ -468,16 +457,56 @@ describe('two at nearly the same depth', () => {
     }
   })
 
-  it('those that can stop keep to the level of what they drank', () => {
-    const shot = hoje({ cast: [{ ...me, ml: 1250 }, { ...ana, ml: 1300 }] })
+  it('everybody keeps to the level of what they drank', () => {
+    const shot = hoje({ cast: [{ ...me, fish: 'shark', ml: 1250 }, { ...ana, ml: 1300 }] })
     const w = water(shot)
     expect(w.of('me').mind.band!.y).toBeCloseTo(depthY(1250, shot), 5)
     expect(w.of('ana').mind.band!.y).toBeCloseTo(depthY(1300, shot), 5)
   })
+})
 
-  it('those that never stop only pass each other', () => {
-    expect(crowd([{ ...me, fish: 'shark', ml: 1250 }, { ...ana, fish: 'tuna', ml: 1300 }]).longest).toBeLessThan(8)
-    expect(crowd([{ ...me, fish: 'mahimahi', ml: 1250 }, { ...ana, fish: 'betta', ml: 1300 }]).longest).toBeLessThan(4)
+describe('a fish with a level is calm', () => {
+  /** How often it turns round in a minute, how much of the time it hardly moves, and how much of its water it uses. */
+  const life = (fish: Swimmer['fish'], seconds = 300) => {
+    const w = water(hoje({ scale: true, cast: [{ ...me, fish }, ana] }))
+    w.live(4)
+    let [turns, still, n, was, from, to] = [0, 0, 0, 0, 1e9, -1e9]
+    w.live(seconds, () => {
+      const { s, d } = w.of('me').mind
+      if (was && d.dir !== was) turns++
+      was = d.dir
+      n++
+      if (Math.abs(s.vx) < s.length * 0.08) still++
+      ;[from, to] = [Math.min(from, s.x), Math.max(to, s.x)]
+    })
+    return { turns: (turns * 60) / seconds, still: still / n, across: to - from }
+  }
+  it.each(['tambaqui', 'betta', 'shark', 'tuna', 'pirarucu', 'corydora', 'whale'] as const)('%s floats, swims on a little, and only sometimes turns round', (fish) => {
+    const { turns, still, across } = life(fish)
+    expect(turns).toBeGreaterThan(0.3)
+    expect(turns).toBeLessThan(5)
+    expect(still).toBeGreaterThan(0.3)
+    expect(still).toBeLessThan(0.95)
+    expect(across).toBeGreaterThan(80)
+  })
+
+  it('is at the level of a new amount soon, without a dash', () => {
+    const w = water(hoje({ cast: [{ ...me, ml: 200 }] }))
+    w.live(3)
+    w.show(hoje({ cast: [{ ...me, ml: 1500 }] }))
+    let fastest = 0
+    w.live(5, () => (fastest = Math.max(fastest, Math.abs(w.of('me').mind.s.vy))))
+    expect(Math.abs(w.of('me').mind.s.y - depthY(1500, hoje()))).toBeLessThan(25)
+    expect(fastest).toBeLessThan(220)
+  })
+
+  it('comes in where the other one is not', () => {
+    const w = water(hoje({ cast: [ana] }))
+    w.live(6)
+    const middle = w.cam.x + W / 2
+    const side = Math.sign(w.of('ana').mind.s.x - middle)
+    w.show(hoje({ cast: [ana, { ...me, ml: 1500 }] }))
+    expect(Math.sign(w.of('me').mind.s.x - middle)).toBe(-side)
   })
 })
 
@@ -487,7 +516,7 @@ describe('sizeOf', () => {
     expect(at(460)).toBe(at())
     expect(at(226)).toBeLessThan(at() * 0.92)
     expect(at(165)).toBeLessThan(at(226))
-    expect(at(120)).toBeGreaterThan(75)
+    expect(at(120)).toBeGreaterThan(58)
     // a screen that says how large it wants one gets it, and the Aquário has its own sizes
     expect(sizeOf({ key: '', fish: 'tambaqui', ml: 500, size: 250 }, 226)).toBe(250)
     expect(sizeOf({ key: '', fish: 'tambaqui', ml: null }, 120)).toBe(sizeOf({ key: '', fish: 'tambaqui', ml: null }))

@@ -1,14 +1,15 @@
 // Which act comes next. A fish draws from its own temperament with its own random, avoids what it has just done, and
 // drops everything for a tap or for new water. Nothing here is a loop: every length, place and pause is drawn again.
 import { calm, cruise, dart, depthAt, goTo, hover, room, roomiest, sequence, space, timed, turnRound, type Act, type Self } from './acts'
-import { ahead, inflate } from './feats'
-import { HABITS, type Habit } from './habits'
+import { linger, roam } from './calm'
+import { inflate } from './feats'
+import { HABITS } from './habits'
 import { random, type Random } from './random'
 import type { Species } from './species'
 import { facing, newSwimmer, restDrive, swim, type Swimmer } from './swimmer'
 import type { Bubble, Ripple, Spot, Pond } from './pond'
 
-export type Mind = Self & { act: Act; recent: string[]; until: number }
+export type Mind = Self & { act: Act; recent: string[]; until: number; /** Its own clock when it last went back the way it came. */ turned: number }
 
 export type Birth = { x: number; y: number; dir: 1 | -1; size: number; length: number; tall: readonly [number, number]; lane: number; seed: number; /** 0 alone .. 1 a full tank */ hold?: number; band?: Self['band'] }
 
@@ -18,7 +19,7 @@ export function newMind(sp: Species, pond: Pond, b: Birth, blow: (b: Bubble) => 
   const s: Swimmer = newSwimmer(b.x, b.y, b.lane, b.dir, b.size, b.length, rnd)
   const spot = { x: b.x, y: b.y, r: b.length * 0.5 }
   others.push(spot)
-  const me: Mind = { s, sp, d: restDrive(b.dir, b.lane), pond, rnd, tall: b.tall, lane: b.lane, spot, others, home: { t: 0, hold: b.hold ?? 0 }, blow, act: { name: '', step: () => true }, recent: [], until: 0 }
+  const me: Mind = { s, sp, d: restDrive(b.dir, b.lane), pond, rnd, tall: b.tall, lane: b.lane, spot, others, home: { t: 0, hold: b.hold ?? 0 }, blow, act: { name: '', step: () => true }, recent: [], until: 0, turned: -99 }
   if (b.band) me.band = b.band
   s.puff = sp.puffed
   const { y0, y1 } = room(me, b.dir)
@@ -84,25 +85,9 @@ const skewed = (rnd: Random, from: number, to: number) => from + (to - from) * r
 /** Whoever performs has the stage; in a full tank the rest keep calm until it is free again. */
 export type Stage = { freeAt: number; now: number; gap: readonly [number, number]; /** 0 alone .. 1 a full house, where most of them just hang about */ quiet: number }
 
-/** What needs the surface or the sand waits until it is there. */
-const AT: Partial<Record<Habit, 'surface' | 'floor'>> = { gulp: 'surface', fruit: 'surface', peck: 'surface', sip: 'surface', forage: 'floor', settle: 'floor', graze: 'floor' }
-function fits({ band, pond, s }: Mind, habit: Habit): boolean {
-  const at = AT[habit]
-  return !band || !at || Math.abs(pond[at] - band.y) < s.length * 0.45
-}
-
-/** Back to the depth it belongs to: the further, the steeper and the faster. */
-function toBand(me: Mind): Act {
-  const { s, sp, rnd } = me
-  const y = me.band?.y ?? s.y
-  const far = Math.abs(y - s.y) / s.length
-  const dir = ahead(me)
-  return goTo(me, s.x + dir * s.length * Math.max(0.5, far * rnd.between(0.5, 0.8)), y, { speed: Math.max(sp.speed, Math.min(2.6, 0.5 + far * 1.5)), steep: Math.max(sp.climb, Math.min(1.1, 0.3 + far)), near: 0.08, patience: 2.6 })
-}
-
 /** Its depth changed: off it goes, unless it is eating. */
 export function heed(me: Mind): void {
-  if (me.act.name !== MEAL) me.act = toBand(me)
+  if (me.act.name !== MEAL) me.act = linger(me, 1.8)
 }
 const MEAL = 'hora de comer'
 /** What may take it from its depth. */
@@ -110,9 +95,8 @@ const AWAY: ReadonlySet<string> = new Set([MEAL, 'vem ver', 'atraído'])
 
 export function decide(me: Mind, stage: Stage): Act {
   const { s, sp, rnd, recent } = me
-  const { band } = me
-  if (band && Math.abs(s.y - band.y) > band.slack * 1.6) return toBand(me)
-  const habits = sp.habits.filter((h) => fits(me, h))
+  if (me.band) return roam(me)
+  const { habits } = sp
   const showtime = habits.length > 0 && stage.now > stage.freeAt && stage.now > me.until
   if (showtime) {
     const fresh = habits.filter((h) => h !== me.recent.at(-1))
@@ -152,7 +136,7 @@ export function think(me: Mind, dt: number, stage: Stage): void {
   // its own depth holds it gently, whatever it is doing
   if (me.band && !AWAY.has(me.act.name)) {
     const off = me.band.y - me.s.y
-    me.s.y += Math.sign(off) * Math.max(0, Math.abs(off) - me.band.slack) * (1 - Math.exp(-dt / (me.sp.still === 0 ? 0.6 : 0.9)))
+    me.s.y += Math.sign(off) * Math.max(0, Math.abs(off) - me.band.slack) * (1 - Math.exp(-dt / 1.1))
   }
   me.s.y += (Math.min(r.y1, Math.max(r.y0 - me.tall[0] * 0.6, me.s.y)) - me.s.y) * k
 }

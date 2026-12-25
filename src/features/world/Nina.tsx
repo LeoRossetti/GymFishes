@@ -12,7 +12,6 @@ import { isCovered, onFeed, type Shot, type Swimmer } from './shot'
 import { PAIR, sizeOf } from './size'
 import { acrossOf, slotOf } from './slot'
 import type { Squeeze } from './squeeze'
-import { speciesOf } from './swim/species'
 
 /** px of water between them and the side of the screen. */
 const EDGE = 6
@@ -21,21 +20,18 @@ const ACROSS = 1.4
 /** px she has at the least, also on a screen with hardly any water. */
 const LEAST = 40
 
-/** Her level, or a little off it where she would swim over another Nina or one that never stops. */
+/** Her level, or a little off it where she would swim over another Nina. */
 function levelOf(shot: Shot, s: Swimmer & { ml: number }): number {
   if (s.ghost) return depthY(s.ml, shot)
-  const held = shot.cast.flatMap((o) => (o.key === s.key ? [s] : o.ml === null || o.ghost ? [] : [{ ...o, ml: o.ml }]))
-  const at = leanApart(held.map((o) => {
-    const nina = o.fish === 'nina'
-    return { y: depthY(o.ml, shot), height: sizeOf(o, shot.bottom - shot.top) * (nina ? PAIR : 0.45), nina, restless: speciesOf(o.fish).still === 0 }
-  }))
-  return at[held.findIndex((o) => o.key === s.key)] ?? depthY(s.ml, shot)
+  const both = shot.cast.flatMap((o) => (o.key === s.key ? [s] : o.fish !== 'nina' || o.ml === null || o.ghost ? [] : [{ ...o, ml: o.ml }]))
+  const at = leanApart(both.map((o) => ({ y: depthY(o.ml, shot), height: sizeOf(o, shot.bottom - shot.top) * PAIR })))
+  return at[both.findIndex((o) => o.key === s.key)] ?? depthY(s.ml, shot)
 }
 
-/** Does somebody else swim at her level who can keep to a half? She leaves one to them. */
+/** Does a fish swim at her level? She leaves a half to it. */
 function sharesOf(shot: Shot, s: Swimmer, y: number, size: number): boolean {
   if (s.ml === null || s.ghost) return false
-  return shot.cast.some((o) => o.key !== s.key && !o.ghost && o.ml !== null && o.fish !== 'nina' && speciesOf(o.fish).still > 0 && Math.abs(depthY(o.ml, shot) - y) < sizeOf(o, shot.bottom - shot.top) * 0.4 + (size * PAIR) / 2)
+  return shot.cast.some((o) => o.key !== s.key && !o.ghost && o.ml !== null && o.fish !== 'nina' && Math.abs(depthY(o.ml, shot) - y) < sizeOf(o, shot.bottom - shot.top) * 0.4 + (size * PAIR) / 2)
 }
 
 /** Where she lives in this shot, px of the screen; in the Aquário that is her `page`, which begins there in the panorama. `left`: where that screen begins in what goes along with the panorama. */

@@ -1,6 +1,6 @@
 // What a fish knows about its water. All in canvas px; the surface moves while someone drinks.
 /** Where each of the others is heading, so that nobody chooses the same water. */
-export type Spot = { x: number; y: number; r: number }
+export type Spot = { x: number; y: number; r: number; /** Where the fish of this place would land. */ of?: Spot }
 
 export type Pond = {
   left: number
