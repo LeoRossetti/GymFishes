@@ -15,7 +15,8 @@ export function useFreeWater() {
     measure()
     if (typeof ResizeObserver === 'undefined') return
     const watch = new ResizeObserver(measure)
-    for (const el of [headRef.current, shoreRef.current, document.documentElement]) if (el) watch.observe(el)
+    // what the shore lies in as well: a bar under the screen moves a shore that stays as tall
+    for (const el of [headRef.current, shoreRef.current, shoreRef.current?.parentElement, document.documentElement]) if (el) watch.observe(el)
     return () => watch.disconnect()
   }, [])
 
