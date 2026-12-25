@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { startTransition, useEffect, useRef, useState } from 'react'
 
 /** True from the moment the element is about to be scrolled into view, and for good. */
 export function useNear<T extends HTMLElement>() {
@@ -9,7 +9,8 @@ export function useNear<T extends HTMLElement>() {
     if (!el || near) return
     const watch = new IntersectionObserver(
       ([seen]) => {
-        if (seen?.isIntersecting) setNear(true)
+        // a whole drawing: the scroll goes first
+        if (seen?.isIntersecting) startTransition(() => setNear(true))
       },
       { rootMargin: '400px 0px' },
     )

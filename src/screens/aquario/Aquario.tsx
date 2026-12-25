@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { AnimatePresence } from 'motion/react'
 import type { FishId } from '@/features/fish/catalog'
@@ -47,6 +47,8 @@ function Tank({ userId, groupId, variant, entries }: Props) {
   const { headRef, shoreRef, top, bottom } = useFreeWater()
   const [near, setNear] = useState<Near | null>(null)
   const [list, setList] = useState(false)
+  // all of its fish at once would hold up the chest that opens
+  const filled = useDeferredValue(list)
   const [sheetRef, sheetHeight] = useHeight()
   const item = near ? collection.all.find((f) => f.id === near.id) : undefined
   const t = STRINGS.aquario
@@ -148,7 +150,7 @@ function Tank({ userId, groupId, variant, entries }: Props) {
       </div>
 
       <AnimatePresence>
-        {list ? (
+        {list && filled ? (
           <Album
             key="lista"
             collection={collection}
