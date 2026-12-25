@@ -97,6 +97,13 @@ export class Duo {
     else this.start(glance(scene, at), true)
     return !!who
   }
+  /** The water takes them along, that many px. */
+  push(dx: number, dy: number) {
+    for (const { pos } of [this.cat, this.fish]) {
+      pos.x += dx
+      pos.y += dy
+    }
+  }
   eat() { this.start(this.meal(), true) }
   private *meal(): Act {
     yield* hurry(this.scene)

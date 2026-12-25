@@ -9,6 +9,8 @@ export type NinaHandle = {
   tap(x: number, y: number): boolean
   /** Feeding time: crumbs come down (she brings her own), and she goes up to meet them. */
   eat(): void
+  /** The water takes them along, that many px. */
+  push(dx: number, dy: number): void
   /** Her middle, in the px of `target`. */
   at(): P
 }
@@ -40,6 +42,7 @@ export function NinaEFred({ ref, water, size, target, place, still = false, hats
   useImperativeHandle(ref, () => ({
     tap: (tx, ty) => (still ? duo.under(tx, ty) !== null : duo.tap(tx, ty)),
     eat: () => { if (!still) duo.eat() },
+    push: (dx, dy) => { if (!still) duo.push(dx, dy) },
     at: () => ({ ...duo.cat.pos }),
   }), [duo, still])
 

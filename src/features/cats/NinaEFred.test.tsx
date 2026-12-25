@@ -45,6 +45,18 @@ const show = (more: Partial<NinaProps> = {}) => {
 describe('Nina and Fred in the water', () => {
   const near = ({ x, y }: { x: number; y: number }, to: [number, number]) => Math.hypot(x - to[0], y - to[1]) < 60
 
+  it('are rocked by the water, and never out of it', () => {
+    const { ref } = show()
+    run(1)
+    const was = ref.current!.at()
+    act(() => ref.current!.push(9, 12))
+    expect(ref.current!.at()).toEqual({ x: was.x + 9, y: was.y + 12 })
+    act(() => ref.current!.push(900, 900))
+    run(0.1)
+    expect(ref.current!.at().x).toBeLessThan(water.right)
+    expect(ref.current!.at().y).toBeLessThan(water.bottom)
+  })
+
   it('are there from the first paint, before any frame has run', () => {
     const { where } = show()
     expect(near(where(), [200, 400])).toBe(true)

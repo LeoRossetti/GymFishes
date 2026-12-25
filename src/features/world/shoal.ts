@@ -6,6 +6,7 @@ import { depthsOf, depthY, type Depths } from './depth'
 import type { Build } from './extent'
 import { answer, curious, drawn, knock, noKnocks, type Finger } from './glass'
 import type { Shot, Swimmer } from './shot'
+import type { Shove } from './liquid'
 import { roomOf } from './marks'
 import { giveWay, type Cat, type Sided } from './sides'
 import { sizeOf } from './size'
@@ -56,7 +57,7 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
   const stage: Stage = { now: 0, freeAt: 1.5, gap: GAP, quiet: 0 }
   const knocks = noKnocks()
   const later: { at: number; run: () => void }[] = []
-  const shoal = { actors: [] as Actor[], /** Where Nina is, for the screens that hold her. */ cat: null as Cat | null, sync, step, rest, under, tap, hold, feed, calm: () => stage.quiet }
+  const shoal = { actors: [] as Actor[], /** Where Nina is, for the screens that hold her. */ cat: null as Cat | null, sync, step, rock, rest, under, tap, hold, feed, calm: () => stage.quiet }
   let [shot, depths, width, x0]: [Shot | null, Depths | null, number, number] = [null, null, 1, 0]
   /** What the thermometer leaves of the screen. */
   const room = () => roomOf(shot, width, EDGE)
@@ -257,6 +258,16 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
     for (const a of shoal.actors) if (!a.leaving) follow(a, cam, dt)
     shoal.actors = shoal.actors.filter((a) => a.shown > 0 || !a.leaving)
     last = { x: cam.x, surface: cam.surface, floor: cam.floor }
+  }
+
+  /** The water that fell in takes them along. */
+  function rock(by: Shove, dt: number): void {
+    for (const { swimmer, mind: { s } } of shoal.actors) {
+      if (swimmer.ghost) continue
+      const { x, y } = by(s.x - x0, s.y)
+      s.x += x * dt
+      s.y += y * dt
+    }
   }
 
   /** For a still picture: everybody whole, side by side, at their depth. */

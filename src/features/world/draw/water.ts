@@ -1,7 +1,9 @@
 // The water itself, the scenery's planes and the motes in between: what lies behind the fish, painted at a lower ratio
 // into a picture of its own, and that picture put on the screen.
 import { link, type Program, type Rgb } from './gl'
+import type { Liquid } from '../liquid'
 import { WATER_AT } from '../water'
+import { POUR, pourPainter, SKIN } from './pour'
 
 /** Colours in one array: nine of the river, nine of the sea, air (top, and over each), the lit skin of each. */
 export const COLOURS = 23
@@ -20,7 +22,8 @@ float mouth(vec2 q, float soft) {
   float line = u_mouth + 130. - 260. * d + 24. * sin(q.y * .021 + u_view.w * .21) + 11. * sin(q.y * .047 - u_view.w * .33 + 1.7);
   return clamp(.5 + (q.x + u_view.z - line) / soft, 0., 1.);
 }
-float skin(float x) { return u_water.x + 2.4 * sin(x * .019 + u_view.w * .62) + 1.4 * sin(x * .043 - u_view.w * .9); }`
+${SKIN}
+float skin(float x) { return u_water.x - lift(x) + 2.4 * sin(x * .019 + u_view.w * .62) + 1.4 * sin(x * .043 - u_view.w * .9); }`
 
 const FULL_VS = `${HEAD}
 void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1., 0., 1.); }`
@@ -38,16 +41,19 @@ vec3 deep(int k, float ml) {
 }
 float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 float noise(float x) { float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(hash(i), hash(i + 1.), f); }
+${POUR}
 void main() {
   vec2 q = vec2(gl_FragCoord.x / u_view.x, u_view.y - gl_FragCoord.y / u_view.x);
   float m = smoothstep(0., 1., mouth(q, 150.)), t = u_view.w;
-  float line = skin(q.x), back = u_water.x - 3. + 2.8 * sin(q.x * .016 - t * .5 + 2.) + 1.2 * sin(q.x * .039 + t * .8);
+  vec2 boil = boiling(q.x, t), lit;
+  float line = skin(q.x) - boil.x, back = u_water.x - 3. - lift(q.x + 16.) * .6 + 2.8 * sin(q.x * .016 - t * .5 + 2.) + 1.2 * sin(q.x * .039 + t * .8);
   float aa = .75 / u_view.x;
   vec3 crest = mix(u_c[21], u_c[22], m), over = mix(u_c[19], u_c[20], m);
   vec3 air = mix(u_c[18], over, smoothstep(u_water.x - 230., u_water.x - 4., q.y));
   air = mix(air, mix(over, crest, .42), smoothstep(back - aa, back + aa, q.y));
   vec3 c = air;
-  if (q.y > line - 1.) {
+  float sd = liquid(q, line, aa, lit);
+  if (sd < 1.) {
     float ml = max(0., (q.y - u_water.x - u_water.z) / (u_water.y - u_water.x - 2. * u_water.z)) * u_water.w;
     vec3 w = m <= 0. ? deep(0, ml) : m >= 1. ? deep(9, ml) : mix(deep(0, ml), deep(9, ml), m);
     // shafts: two slow layers leaning the same way, strongest under the surface
@@ -57,10 +63,18 @@ void main() {
     // where the two waters meet they slide past each other in bright threads
     float seam = m * (1. - m) * 4.;
     w += crest * seam * (.05 + .07 * smoothstep(.55, .9, noise(q.y * .05 + q.x * .035 + t * .22)));
-    w += crest * exp(-max(0., q.y - line) / 24.) * .16;
-    w = mix(crest, w, smoothstep(line + 3.2 - aa, line + 3.2 + aa, q.y) * .75 + .25);
+    w = stirred(w + crest * exp(-max(0., -sd) / 24.) * .16, q, line, t, crest, boil.y);
+    // out of the river: the more of it falls the deeper its colour, so that the words in front of it stay readable
+    float dry = 1. - smoothstep(line - 10., line + 6., q.y);
+    if (dry > 0.) {
+      int k = m < .5 ? 0 : 9;
+      w = mix(w, deep(k, 520.) * vec3(.82, 1.04, 1.02), dry * u_boil.z * min(.7, u_pour.w * .0095));
+      w = mix(mix(w, crest, .22 * dry), deep(k, 420.), lit.y * dry * .5);
+    }
+    w = mix(crest, w, smoothstep(3.2 - aa, 3.2 + aa, -sd) * .75 + .25);
+    w = mix(w, vec3(.93, 1., .98), lit.x * .7 * dry);
     w = mix(w, u_c[18], smoothstep(u_water.y - 1., u_water.y + 60., q.y));
-    c = mix(air, w, smoothstep(line - aa, line + aa, q.y));
+    c = mix(air, w, 1. - smoothstep(-aa, aa, sd));
   }
   o = vec4(c + grain(gl_FragCoord.xy) / 255., 1.);
 }`
@@ -136,6 +150,7 @@ export type Sight = { width: number; height: number; x: number; surface: number;
 export type Plane = { texture: WebGLTexture; box: readonly [number, number, number, number]; /** The box in heights of the picture. */ tall: number; uv: readonly [number, number]; sway: readonly [number, number]; sea: boolean; through: boolean; soft: number; alpha: number; dry: boolean; tint: Rgb; /** The water's colour over it, at the top and the bottom of what shows (`span`, of its height). */ haze: number; water: readonly [Rgb, Rgb]; span: readonly [number, number] }
 
 export function waterPrograms(gl: WebGL2RenderingContext, gridVao: WebGLVertexArrayObject, gridCount: number) {
+  const pour = pourPainter(gl)
   const [water, plane, mote, show] = [link(gl, FULL_VS, WATER_FS), link(gl, PLANE_VS, PLANE_FS), link(gl, MOTE_VS, MOTE_FS), link(gl, FULL_VS, SHOW_FS)]
   const bare = gl.createVertexArray()
   const look = (p: Program, s: Sight, ratio: number) => {
@@ -144,10 +159,12 @@ export function waterPrograms(gl: WebGL2RenderingContext, gridVao: WebGLVertexAr
     gl.uniform4f(p.at('u_water'), s.surface, s.floor, s.pad, s.ink)
   }
   return {
-    programs: [water, plane, mote, show],
-    water(s: Sight, ratio: number, colours: Float32Array) {
+    programs: [water, plane, mote, show, pour.program],
+    water(s: Sight, ratio: number, colours: Float32Array, liquid: Liquid) {
       gl.disable(gl.BLEND)
       look(water, s, ratio)
+      pour.skin(water, liquid, s.width)
+      pour.falling(water, liquid)
       gl.uniform1fv(water.at('u_at'), WATER_AT)
       gl.uniform1f(water.at('u_mouth'), s.mouth)
       gl.uniform3fv(water.at('u_c'), colours)
@@ -155,9 +172,10 @@ export function waterPrograms(gl: WebGL2RenderingContext, gridVao: WebGLVertexAr
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       gl.enable(gl.BLEND)
     },
-    planes(s: Sight, ratio: number, all: readonly Plane[]) {
+    planes(s: Sight, ratio: number, all: readonly Plane[], liquid: Liquid) {
       if (!all.length) return
       look(plane, s, ratio)
+      pour.skin(plane, liquid, s.width)
       gl.uniform1f(plane.at('u_mouth'), s.mouth)
       gl.uniform2f(plane.at('u_size'), s.width, s.height)
       gl.bindVertexArray(gridVao)
@@ -180,6 +198,7 @@ export function waterPrograms(gl: WebGL2RenderingContext, gridVao: WebGLVertexAr
       gl.bindVertexArray(bare)
       gl.drawArrays(gl.POINTS, 0, MOTES)
     },
+    air: (s: Sight, ratio: number, light: Rgb, liquid: Liquid) => pour.air(liquid, bare, s, ratio, light),
     /** The picture behind the fish, over the whole canvas. */
     show(texture: WebGLTexture, width: number, height: number) {
       gl.disable(gl.BLEND)
@@ -191,7 +210,7 @@ export function waterPrograms(gl: WebGL2RenderingContext, gridVao: WebGLVertexAr
       gl.enable(gl.BLEND)
     },
     close() {
-      for (const p of [water, plane, mote, show]) gl.deleteProgram(p.id)
+      for (const p of [water, plane, mote, show, pour.program]) gl.deleteProgram(p.id)
       gl.deleteVertexArray(bare)
     },
   }

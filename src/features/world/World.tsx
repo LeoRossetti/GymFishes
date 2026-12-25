@@ -84,7 +84,7 @@ export function World() {
     const start = async () => {
       const { startWater } = await import('./engine')
       if (gone || water.current) return
-      const made = await startWater(el, { moved, living: () => setLiving(true), cat: () => pets.current.values().next().value?.at() ?? null }, reduced)
+      const made = await startWater(el, { moved, living: () => setLiving(true), cat: () => pets.current.values().next().value?.at() ?? null, rock: (by, dt) => pets.current.forEach((pet) => pet.rock(by, dt)) }, reduced)
       if (gone || water.current) made?.stop()
       else water.current = made
     }

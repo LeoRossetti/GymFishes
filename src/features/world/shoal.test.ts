@@ -40,6 +40,28 @@ function water(first: Shot, ready: (s: Swimmer) => typeof body | null = () => bo
   }
 }
 
+describe('water that falls in', () => {
+  it('rocks everybody, their ghosts with them, and none of them off the screen or for good', () => {
+    const swell = { x: 95, y: 120 }
+    const [calm, rocked] = [water(hoje()), water(hoje())]
+    for (const w of [calm, rocked]) w.live(3)
+    const off = () => Math.hypot(rocked.of('me').mind.s.x - calm.of('me').mind.s.x, rocked.of('me').mind.s.y - calm.of('me').mind.s.y)
+    expect(off()).toBe(0)
+    for (let i = 0; i < 0.3 / DT; i++) {
+      rocked.shoal.rock(() => swell, DT)
+      for (const w of [calm, rocked]) w.live(DT)
+    }
+    expect(off()).toBeGreaterThan(12)
+    for (let i = 0; i < 3 / DT; i++) {
+      rocked.shoal.rock(() => ({ x: 400, y: 0 }), DT)
+      rocked.live(DT)
+      for (const { mind: { s, sp } } of rocked.shoal.actors) expect(s.x - rocked.cam.x + extentOf(s, sp.gait, body).right).toBeLessThan(W)
+    }
+    rocked.live(4)
+    expect(Math.abs(rocked.of('me').mind.s.y - depthY(1000, hoje()))).toBeLessThan(30)
+  })
+})
+
 describe('the cast', () => {
   it('swims whole inside the free water, the one who drank more higher', () => {
     const w = water(hoje())

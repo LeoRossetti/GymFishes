@@ -6,6 +6,7 @@ import { useCelebrations } from '@/features/celebrations/CelebrationProvider'
 import { upsertEntry, type Entry } from '@/features/entries/cache'
 import { useEntryOps } from '@/features/entries/mutations'
 import { useGroupData } from '@/features/group/useGroupData'
+import { pour } from '@/features/world/pour'
 import { currentShot, feed, setLift } from '@/features/world/shot'
 import { roomFor } from '@/features/world/squeeze'
 import { GLASS_ML } from '@/lib/calendar'
@@ -98,8 +99,9 @@ export function RegisterSheet({ entry, kept, onClose }: Props) {
     finish()
     if (inserted) {
       saved.current = inserted.id
-      // no meal under a celebration: the fish is needed there
-      if (!celebrate(entries, upsertEntry(entries, inserted))) feed(userId)
+      // nothing under a celebration: that is the reward, and the fish is needed there
+      const today = inserted.drank_on === dayKey(now)
+      if (!celebrate(entries, upsertEntry(entries, inserted)) && !(today && pour(total))) feed(userId)
     }
     onClose()
   }

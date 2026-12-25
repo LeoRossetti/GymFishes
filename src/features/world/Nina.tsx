@@ -6,6 +6,7 @@ import { onFrame } from '@/features/cats/loop'
 import type { NinaHandle } from '@/features/cats/NinaEFred'
 import { isNatal } from '@/features/natal/natal'
 import { depthY } from './depth'
+import type { Shove } from './liquid'
 import { roomOf } from './marks'
 import { leanApart, type Cat } from './sides'
 import { isCovered, onFeed, type Shot, type Swimmer } from './shot'
@@ -53,6 +54,8 @@ export type Pets = Map<string, {
   tap: (x: number, y: number) => boolean
   /** Where the screen holds her; null while she is on her way or roams. */
   at: () => Cat | null
+  /** The water that fell in takes her along for `dt` seconds. */
+  rock: (by: Shove, dt: number) => void
   /** The same on a screen whose shore is pulled up, which `press` tells her. */
   seen: () => Cat | null
   press: (squeeze: Squeeze | null) => void
@@ -91,6 +94,11 @@ export function Nina({ shot, swimmer, width, still, pets, x, onReady }: { shot: 
         return nina.current?.tap(ax, ay) ?? false
       },
       at,
+      rock(by, dt) {
+        const her = at()
+        const { x: vx, y: vy } = her ? by(her.x, her.y) : { x: 0, y: 0 }
+        if (vx || vy) nina.current?.push(vx * dt, vy * dt)
+      },
       seen() {
         const p = pressed()
         return p ? { ...p.cat, x: p.to.x, y: p.to.y, tall: p.cat.tall * p.to.k } : at()

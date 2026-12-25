@@ -10,8 +10,10 @@ import { newScene } from './draw/scene'
 import { buildOf, type Build } from './extent'
 import type { Finger } from './glass'
 import { lightOf, skinOf } from './light'
+import { newLiquid, type Shove } from './liquid'
 import type { Place } from './NameTags'
 import { newPace, paced } from './pace'
+import { onPour } from './pour'
 import { newPulled } from './pulled'
 import { newShoal } from './shoal'
 import type { Cat } from './sides'
@@ -29,6 +31,8 @@ export type Host = {
   /** Everybody is in the picture: the still one can go. */
   living: () => void
   cat: () => Cat | null
+  /** For whoever swims over the canvas. */
+  rock: (by: Shove, dt: number) => void
 }
 
 /** Two frames of a 120 Hz screen make one of ours. */
@@ -46,6 +50,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
   const g = opened
   const rnd = random(Math.floor(performance.now() * 1000))
   const specks = newSpecks(rnd)
+  const liquid = newLiquid(rnd)
   const animals = newAnimals(g, () => syncShoal())
   const scene = newScene(g, animals, () => again())
   await compiled(g.gl, [g.skin, g.fin, g.eye, ...scene.programs])
@@ -104,6 +109,8 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
   function step(dt: number, shot: Shot, camera: Camera): void {
     time += dt
     steer(camera, aimAt(shot), dt)
+    liquid.step(dt, width, camera.surface)
+    if (!liquid.still) for (const all of [shoal, host]) all.rock(liquid.shove, dt)
     shoal.cat = host.cat()
     shoal.step(dt, camera, width)
     specks.step(dt, camera.surface)
@@ -136,7 +143,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
     if (busy) again()
     const biome = camera.x + width / 2 < MOUTH ? 'rio' : 'mar'
     scene.draw(
-      { cam: camera, width, height, bottom: shot.bottom, ratio: pace.ratio, time, dt, light, scenery, actors: shoal.actors, specks: specks.shown(camera.x, skinOf(light, biome)), now: time, natal, squeeze: pulled.now() },
+      { cam: camera, width, height, bottom: shot.bottom, ratio: pace.ratio, time, dt, light, scenery, actors: shoal.actors, specks: specks.shown(camera.x, skinOf(light, biome)), liquid, now: time, natal, squeeze: pulled.now() },
       canvas.width, canvas.height,
     )
     if (shown) return
@@ -175,7 +182,8 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
     if (stale) resize()
     const shot = shotNow()
     if (!shot || !cam || !width) return
-    if (shown && !busy && paced(pace, ms)) resize()
+    // a pour is over before a coarser picture would help
+    if (shown && !busy && liquid.still && paced(pace, ms)) resize()
     const dt = Math.min(ms, 60) / 1000
     // the body of a fish wants small steps
     const steps = Math.ceil(dt / 0.021)
@@ -192,6 +200,8 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
     if (!awake) {
       cancelAnimationFrame(raf)
       raf = 0
+      // nobody saw it land, and it would fall into a day that already has it
+      liquid.drain()
       return
     }
     last = performance.now()
@@ -221,7 +231,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
   const off = [subscribeShot(syncShoal), onScroll(again), onLift(lifts), subscribeScenery(again), onTheme(relight), onFeed((key) => {
     const at = still ? null : shoal.feed(key)
     if (at && cam) specks.crumbs(at.x + cam.x, at.y)
-  })]
+  }), onPour((ml) => (raf && shown && !still ? liquid.pour(ml) : null))]
   resize()
   started = performance.now()
   wake()

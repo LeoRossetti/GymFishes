@@ -8,6 +8,7 @@ import { ToastProvider } from '@/ui/Toast'
 import { RegisterSheet } from './RegisterSheet'
 import type { Kept } from './useDraft'
 import type { Entry } from '@/features/entries/cache'
+import { onPour } from '@/features/world/pour'
 import { clearShot, currentShot, liftNow, onFeed, onLift, useShot } from '@/features/world/shot'
 
 const insertMutate = vi.fn()
@@ -412,6 +413,54 @@ describe('RegisterSheet', () => {
     await userEvent.click(screen.getByRole('button', { name: /Registrar/ }))
     expect(eaten).toHaveBeenCalledWith('u1')
     off()
+  })
+
+  describe('the water you drank', () => {
+    const fell = vi.fn((_ml: number) => 500)
+    const eaten = vi.fn()
+    const day = (back: number) => new Date(Date.now() - back * 86_400_000)
+    const register = async (at: Date) => {
+      insertMutate.mockReturnValue({ id: 'e9', drank_at: at.toISOString(), drank_on: dayKey(at) })
+      renderWithProviders(sheet())
+      await userEvent.click(screen.getByRole('button', { name: '+250' }))
+      await userEvent.click(screen.getByRole('button', { name: '+500' }))
+      await userEvent.click(screen.getByRole('button', { name: /Registrar/ }))
+    }
+    let off: (() => void)[] = []
+    beforeEach(() => void (off = [onPour(fell), onFeed(eaten)]))
+    afterEach(() => {
+      off.forEach((f) => f())
+      fell.mockClear()
+      eaten.mockClear()
+    })
+
+    it('falls into the river, all of it, and nobody comes up to eat', async () => {
+      await register(day(0))
+      expect(fell.mock.calls).toEqual([[750]])
+      expect(eaten).not.toHaveBeenCalled()
+    })
+
+    it('does not fall for another day: the fish comes up to eat', async () => {
+      await register(day(1))
+      expect(fell).not.toHaveBeenCalled()
+      expect(eaten).toHaveBeenCalledWith('u1')
+    })
+
+    it('does not fall under a celebration', async () => {
+      celebrate.mockReturnValueOnce(true)
+      await register(day(0))
+      expect(fell).not.toHaveBeenCalled()
+      expect(eaten).not.toHaveBeenCalled()
+    })
+
+    it('does not fall for an edit', async () => {
+      renderWithProviders(sheet({ ...stored, drank_at: new Date().toISOString(), drank_on: dayKey(new Date()) }))
+      await userEvent.click(screen.getByRole('button', { name: '+500' }))
+      await userEvent.click(screen.getByRole('button', { name: /Salvar/ }))
+      expect(updateMutate).toHaveBeenCalled()
+      expect(fell).not.toHaveBeenCalled()
+      expect(eaten).not.toHaveBeenCalled()
+    })
   })
 
   it('leaves the meal out when the register earns the full screen', async () => {

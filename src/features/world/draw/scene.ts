@@ -3,6 +3,7 @@
 import { MOUTH, type Camera } from '../camera'
 import { skinOf } from '../light'
 import { isDrawn } from '@/features/fish/svg'
+import type { Liquid } from '../liquid'
 import type { Actor } from '../shoal'
 import type { Biome } from '../shot'
 import type { Squeeze } from '../squeeze'
@@ -23,7 +24,7 @@ const RISES = 0.68
 /** The water and what stands far off need no more than this. */
 const BEHIND = 2
 
-export type Frame = { cam: Camera; width: number; height: number; bottom: number; ratio: number; time: number; dt: number; light: Float32Array; scenery: number; actors: readonly Actor[]; specks: readonly Speck[]; now: number; /** Santa hats on. */ natal: boolean; /** The river while the shore is pulled up. */ squeeze: Squeeze | null }
+export type Frame = { cam: Camera; width: number; height: number; bottom: number; ratio: number; time: number; dt: number; light: Float32Array; scenery: number; actors: readonly Actor[]; specks: readonly Speck[]; liquid: Liquid; now: number; /** Santa hats on. */ natal: boolean; /** The river while the shore is pulled up. */ squeeze: Squeeze | null }
 
 /** `arrived`: one more piece of the scenery is ready. */
 export function newScene(g: Gl, animals: Animals, arrived: () => void) {
@@ -70,7 +71,7 @@ export function newScene(g: Gl, animals: Animals, arrived: () => void) {
 
   /** `w`, `h`: the canvas in device px. */
   function draw(f: Frame, w: number, h: number): void {
-    const { width, height, ratio, squeeze } = f
+    const { width, height, ratio, squeeze, liquid } = f
     const cam = squeeze ? { ...f.cam, floor: f.cam.floor - squeeze.lift * RISES, pad: f.cam.pad * squeeze.pad } : f.cam
     const sight: Sight = { width, height, x: cam.x, surface: cam.surface, floor: cam.floor, pad: cam.pad, ink: cam.ink, time: f.time, mouth: MOUTH }
     if (cam.x < MOUTH + 160) void backdrops.want('rio', f.now)
@@ -85,10 +86,10 @@ export function newScene(g: Gl, animals: Animals, arrived: () => void) {
     fitBehind(Math.round(width * far), Math.round(height * far))
     gl.bindFramebuffer(gl.FRAMEBUFFER, target)
     gl.viewport(0, 0, size[0]!, size[1]!)
-    water.water(sight, far, f.light)
-    water.planes(sight, far, back.filter((p) => p.soft > 200))
+    water.water(sight, far, f.light, liquid)
+    water.planes(sight, far, back.filter((p) => p.soft > 200), liquid)
     water.motes(sight, far, light)
-    water.planes(sight, far, back.filter((p) => p.soft <= 200))
+    water.planes(sight, far, back.filter((p) => p.soft <= 200), liquid)
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.viewport(0, 0, w, h)
@@ -101,7 +102,8 @@ export function newScene(g: Gl, animals: Animals, arrived: () => void) {
     // the ones somebody wears are never behind a plant
     const worn = ({ swimmer }: Actor) => swimmer.ml !== null
     for (const a of order) if (!worn(a)) drawFish(scene, f, a)
-    water.planes(sight, ratio, front)
+    water.planes(sight, ratio, front, liquid)
+    water.air(sight, ratio, light, liquid)
     for (const a of order) if (worn(a)) drawFish(scene, f, a)
     for (const speck of f.specks) if (speck.kind !== 'ring') drawSpeck(scene, inPx(squeeze ? { ...speck, y: squeeze.y(speck.y) } : speck, ratio))
     for (const speck of f.specks) if (speck.kind === 'ring') drawSpeck(scene, inPx(speck, ratio))
