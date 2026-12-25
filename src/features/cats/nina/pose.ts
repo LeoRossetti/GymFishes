@@ -35,7 +35,7 @@ export type Reaction = {
   tilt?: number
 }
 const ARM = ['bladeN', 'legFNu', 'legFNl', 'pawFN']
-const SHELF = legs({ ...REST, FN: [56, 4, 6] })
+const SHELF = legs({ ...REST, FN: [64, 20, 16] })
 
 /** Lays a reaction over a pose. `flick` is seconds since the touch. */
 export function react(pose: Pose, { look, wide = 0, flick, arm = 0, tilt = 0 }: Reaction): Pose {

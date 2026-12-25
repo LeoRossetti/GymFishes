@@ -11,7 +11,7 @@ const PACE = 62
 const DASH = 0.8
 /** What she takes of the water from her shoulders, her units: to the nose, up to the hat, down to the paws. */
 const [NOSE, UP, DOWN] = [72, 70, 62]
-const EYE: Pt = [127, 38]
+const EYE: Pt = [124.8, 46]
 /** In the middle when there is no room. */
 const within = (v: number, a: number, b: number) => (a > b ? (a + b) / 2 : clamp(v, a, b))
 

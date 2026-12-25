@@ -5,27 +5,27 @@ import type { Pt } from '../math'
 import { fur, limb, place, tube } from './path'
 import type { RigPart } from './rig'
 
-// Her build, from the photos: long and lean over a soft belly, a clear neck, a thick haunch, slim legs with an elbow and a
-// hock in them, a very thick blunt tail. One colour all over: light on her back, shade under her.
+// Her build: a round barrel of a body with a soft belly and no neck to speak of, a thick haunch, short legs with an elbow
+// and a hock in them, big paws, a very thick blunt tail. One colour all over: light on her back, shade under her.
 const SPINE: Pt = [80, 58]
 // Both halves of the trunk follow one circle round the spine joint where they overlap, so the back and the belly stay
 // smooth however far she bends.
-const CHEST = 'M80 43.8 C85.6 43.6 90 41.8 94 38.8 C98.6 35.2 100.8 30 105.6 26 C117 20 130 28 132.4 38 C134.2 46.6 133.2 54.4 129.4 61 C124.6 68.4 117 73.4 107.6 76 C99 78.4 90 79.4 80 79.4 C74.6 79.4 69.4 77.6 65.4 74 C61 67 63.4 53.8 70.6 47.2 C73.2 45 76.4 43.8 80 43.8 Z'
-const OVERLAP = 'C74.6 79.4 69.4 77.6 65.4 74 C61 67 63.4 53.8 70.6 47.2'
-const HIPS = 'M80 43.8 C73 44 65.6 43 57.6 45 C48 47.6 41.6 55 41.8 64 C42.2 72.4 49 77.4 58.6 78.4 C66 79.2 73 79.4 80 79.4 C85.4 79.4 90.6 77.6 94.6 74 C99 67 96.6 53.8 89.4 47.2 C86.8 45 83.6 43.8 80 43.8 Z'
+const CHEST = 'M80 42.6 C88 42 95 39.6 101 35.4 C105 32.4 107 29 111 26 C120 20 132 27 135 38 C137.4 48 136.6 57 132.4 64 C127.6 72 119 77.4 109 80.6 C100 83.4 90 84.8 80 84.8 C74.4 84.8 69 82 65 76.8 C61 68 63.4 53 70.6 46.2 C73.2 44 76.4 42.6 80 42.6 Z'
+const OVERLAP = 'C74.4 84.8 69 82 65 76.8 C61 68 63.4 53 70.6 46.2'
+const HIPS = 'M80 42.6 C75.6 42.9 71 43.4 66 43.6 C60.4 43.9 57.4 47.4 55.2 52 C50.6 60 50.4 70.6 56.4 77 C62 82.8 71 84.8 80 84.8 C85.6 84.8 91 82 95 76.8 C99 68 96.6 53 89.4 46.2 C86.8 44 83.6 42.6 80 42.6 Z'
 
 // ── the light and the shade, across both halves
 /** Light slides along her back, from the scruff to the root of the tail. */
-const BACK = `M36 30 L118 6 L112 34 ${fur([[112, 37], [103, 43.6], [93, 48], [82, 49], [71, 49.4], [60, 51.4], [50, 56], [42, 62.4]], 13, [-0.9, 0.44], 3.2, 5)} L30 62 Z`
+const BACK = `M36 30 L118 6 L112 34 ${fur([[112, 36], [103, 43], [93, 47.4], [82, 48.6], [72, 49.6], [65, 48.6], [61, 45.6], [58.6, 42]], 13, [-0.9, 0.44], 3.2, 5)} L50 30 Z`
 /** Her underside, from the throat to the groin. */
-const BELLY = `M126 100 L126 68 ${fur([[124, 68.6], [114, 70.4], [104, 71.8], [94, 73], [84, 73.4], [73, 73.4], [62, 73]], 11, [-0.86, 0.5], 3, 2)} L60 100 Z`
+const BELLY = `M128 100 L128 70 ${fur([[126, 71], [116, 73], [106, 74.8], [95, 76.6], [84, 77.4], [74, 77], [66, 76]], 11, [-0.86, 0.5], 3.4, 2)} L64 100 Z`
 /** The shadow her head throws on her neck. */
-const CHIN = `M92 20 L144 20 L144 58 ${fur([[140, 61], [131, 61.6], [122, 60], [114, 55], [107, 48.6], [103, 41], [103, 32]], 10, [-0.5, 0.87], 1.8, 4)} Z`
+const CHIN = `M92 20 L144 20 L144 58 ${fur([[142, 62], [133, 63.6], [123, 62], [113, 56.6], [104.4, 49], [100.6, 40], [102, 30]], 10, [-0.5, 0.87], 1.8, 4)} Z`
 /** Where the thigh leaves the flank. */
-const GROIN = `M58.6 64.6 L72.6 62.6 ${fur([[74.0, 61.6], [77.6, 66.6], [77.4, 71.6], [74.0, 77.6]], 5, [-0.4, 0.9], 2.6, 3)} L59.6 83 Z`
+const GROIN = `M67 66 L81 64 ${fur([[82.4, 63], [86, 68], [85.8, 73], [82.4, 79]], 5, [-0.4, 0.9], 2.6, 3)} L68 84 Z`
 const flesh: readonly Layer[] = [clip(BELLY, N.shade), clip(GROIN, N.shade)]
 /** The coat of the front half stops inside the overlap, so its edge leaves no hairline on the belly. */
-const FRONT = CHEST.replace(OVERLAP, 'C76 79 74 77.4 73 74.6 L73 47.2')
+const FRONT = CHEST.replace(OVERLAP, 'C76 82 74 80 73 77 L73 46.2')
 const skin = (d: string): Layer => ({ d, fill: N.coat })
 /** The thin light along her back: it keeps her off dark water. */
 const rim = (d: string): Layer => clipLine(d, N.rim, 1.5)
@@ -34,18 +34,18 @@ const rim = (d: string): Layer => clipLine(d, N.rim, 1.5)
 export type LegId = 'FN' | 'FF' | 'HN' | 'HF'
 export type Leg = { id: LegId; parent: string; joints: readonly [Pt, Pt, Pt]; r: readonly [number, number, number]; paw: number; far?: boolean }
 export const LEGS: Record<LegId, Leg> = {
-  FN: { id: 'FN', parent: 'bladeN', joints: [[107, 60], [115.4, 74.6], [133.6, 76]], r: [7.6, 4.4, 3], paw: 4 },
-  FF: { id: 'FF', parent: 'bladeF', joints: [[111, 60.6], [101.4, 73], [95.4, 87.4]], r: [7, 4.2, 2.9], paw: 136, far: true },
-  HN: { id: 'HN', parent: 'hips', joints: [[57.4, 64], [64.6, 78.6], [46.8, 83.4]], r: [12, 4.9, 3], paw: 152 },
-  HF: { id: 'HF', parent: 'hips', joints: [[62, 65], [76.4, 74.8], [62.6, 86.4]], r: [11, 4.8, 2.9], paw: 122, far: true },
+  FN: { id: 'FN', parent: 'bladeN', joints: [[106, 62.6], [112.4, 73.8], [124.6, 74]], r: [8.8, 6, 4.7], paw: 6 },
+  FF: { id: 'FF', parent: 'bladeF', joints: [[111, 63], [102.8, 73], [97.6, 83.4]], r: [8, 5.7, 4.5], paw: 136, far: true },
+  HN: { id: 'HN', parent: 'hips', joints: [[67, 65.4], [72.6, 77.6], [60, 81.8]], r: [12.6, 6.4, 4.7], paw: 154 },
+  HF: { id: 'HF', parent: 'hips', joints: [[70, 66], [81.6, 74.6], [71.8, 83.4]], r: [11.4, 6.1, 4.6], paw: 120, far: true },
 }
 /** Drawn along +x from the wrist or hock; the sole is on the +y side. */
-const FORE_PAW = 'M-3 0.2 C-3.2 -2.2 -1.6 -3 0.4 -3.2 C2.6 -3.4 4.4 -4.7 7 -4.8 C9.8 -4.9 11.6 -4 12 -2.4 C13.4 -1.5 13.6 0.5 12.7 1.8 C12.8 3.6 11.2 4.9 9.4 4.7 C7.8 5.4 5.7 5.2 4.4 4.3 C2.8 3.6 1.4 3.3 0 3.2 C-1.8 3.1 -2.9 2.2 -3 0.2 Z'
-const FORE_TOES = 'M12.1 -2 C10.7 -2.4 9.6 -2.1 8.7 -1.5 M12.6 1.7 C11.3 1.2 10 1.3 9.1 1.7'
-const HIND_PAW = 'M-1.2 -2.9 C1.8 -3.2 4.8 -2.8 7.8 -3 C9.6 -4.4 12.2 -5 14.6 -4.4 C17 -3.9 18.2 -2.4 18 -0.8 C19 0.8 18.4 2.6 16.8 3.3 C15.6 4.6 13 4.8 11 4.1 C7.8 3.2 4.4 3 1.2 3.6 C-1 4.6 -4.2 4.9 -5 3.3 C-5.6 1.2 -3.6 -2.6 -1.2 -2.9 Z'
-const HIND_TOES = 'M17.7 -0.8 C16.2 -1.2 14.9 -1 14 -0.5 M17.1 2.5 C15.7 2 14.4 2 13.5 2.4'
+const FORE_PAW = 'M-3.6 0.4 C-3.8 -2.4 -1.8 -3.6 0.4 -3.8 C2.8 -4.1 4.4 -5.4 7.2 -5.5 C10.2 -5.6 12.4 -4.4 12.8 -2.6 C14.2 -1.6 14.4 0.6 13.4 2 C13.4 4 11.8 5.4 9.8 5.2 C8 6 5.8 5.8 4.4 4.9 C2.8 4.1 1.4 3.9 0 3.8 C-2 3.7 -3.5 2.6 -3.6 0.4 Z'
+const FORE_TOES = 'M12.9 -2.2 C11.4 -2.6 10.2 -2.3 9.2 -1.6 M13.3 1.9 C11.9 1.4 10.6 1.4 9.6 1.9'
+const HIND_PAW = 'M-1.4 -3.6 C1.6 -3.9 4.2 -3.4 7 -3.7 C8.8 -5.2 11.6 -5.9 14.2 -5.2 C16.8 -4.6 18 -2.8 17.8 -1 C18.8 0.8 18.2 2.9 16.4 3.7 C15.2 5.2 12.4 5.5 10.4 4.7 C7.4 3.8 4.2 3.6 1.4 4.3 C-1 5.4 -4.6 5.8 -5.6 4 C-6.4 1.6 -4.2 -3.2 -1.4 -3.6 Z'
+const HIND_TOES = 'M17.4 -1 C15.8 -1.5 14.4 -1.2 13.4 -0.6 M16.8 2.8 C15.4 2.2 14 2.2 13 2.7'
 /** Her thigh, down to the knee. */
-const THIGH = 'M57 50 C65.2 49.4 72 54.8 73 63 C73.8 69.2 72 74.6 69.6 78.8 C68.4 83.6 62.2 84.8 59.4 81.2 C55.4 77.6 47 76 44.8 68.4 C42.2 58.4 48 50.6 57 50 Z'
+const THIGH = 'M66 51 C74.4 50.4 81.4 55.6 82.6 63.6 C83.2 69.6 81.4 74.6 79.2 78.4 C78 84.4 70.6 85.6 67.2 81.4 C62.6 78.6 55.4 77.4 54 69.8 C51.8 59.6 57 51.6 66 51 Z'
 
 const deg = (a: Pt, b: Pt) => (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI
 /** A limb from `t` along it, where the hair above ends in locks that lie toward the paw, to `end`: below 0 the part above, over 0 the part below. */
@@ -66,7 +66,8 @@ const lower = (l: Leg, grow = 0) => {
   if (!fore(l)) return bone(b, r, c, w, -0.6, 1)
   return `${bone(b, r, c, w, 0.4, 0.8)} ${limb(...elbow(l, grow))}`
 }
-const pawOf = (l: Leg) => place(fore(l) ? FORE_PAW : HIND_PAW, l.joints[2], l.paw)
+const MITT = 1.2
+const pawOf = (l: Leg) => place(fore(l) ? FORE_PAW : HIND_PAW, l.joints[2], l.paw, MITT)
 
 const legLine = (l: Leg): RigPart[] => {
   const [a, b, c] = l.joints
@@ -98,15 +99,15 @@ const legFill = (l: Leg, muscle: Layer[] = []): RigPart[] => {
     { id: `leg${l.id}l.fill`, parent: `leg${l.id}l`, pivot: b, clip: shin, layers: [{ d: shin, fill: top }] },
     { id: `paw${l.id}.fill`, parent: `paw${l.id}`, pivot: c, clip: paw, layers: [
       { d: paw, fill: top },
-      clip(sleeve(c, l.paw, fore(l) ? 5.4 : 9, 2.6, 3, 26), toe),
-      stroke(place(fore(l) ? FORE_TOES : HIND_TOES, c, l.paw), N.line, 0.85),
+      clip(sleeve(c, l.paw, fore(l) ? 6.4 : 9.6, 2.6, 3, 28), toe),
+      stroke(place(fore(l) ? FORE_TOES : HIND_TOES, c, l.paw, MITT), N.line, 0.85),
     ] },
   ]
 }
 
 // ───────────────────────────── tail
 type Knot = readonly [number, number, number]
-const TAIL: readonly Knot[] = [[51, 57.4, 5.6], [41.4, 61, 5.4], [32.6, 61.8, 5.4], [24.2, 59.2, 5.6], [17.2, 53.8, 5.8], [12.2, 46.4, 5.9], [9.6, 38.2, 5.6], [9.4, 30.4, 4.7]]
+const TAIL: readonly Knot[] = [[63, 50.4, 6.6], [53, 51.4, 6.4], [43.8, 50.8, 6.3], [34.8, 48, 6.4], [26.6, 43, 6.6], [20.2, 36.2, 6.8], [16.8, 28.4, 6.7], [16.8, 20.6, 6]]
 export const TAIL_PARTS = TAIL.length - 1
 const tailIds = TAIL.slice(1).map((_, i) => i)
 const joint = (i: number): Pt => [TAIL[i]![0], TAIL[i]![1]]
@@ -138,7 +139,7 @@ const tailFill: RigPart[] = tailIds.map((i) => ({
 
 const BLADE: Pt = [104, 47]
 /** The light on the shoulder blade, sliding under the skin as the foreleg reaches and pulls. */
-const SHOULDER = `M99.4 57 C100.4 52 105.4 49.8 110 52 ${fur([[110, 52], [112.6, 57.4], [110, 62.8], [104, 64], [99.4, 57]], 7, [-0.6, 0.8], 2.6, 4)} Z`
+const SHOULDER = `M99.6 58 C100.6 53 106 50.6 111 53 ${fur([[111, 53], [113.4, 58.4], [110.6, 64], [104.6, 65], [99.6, 58]], 7, [-0.6, 0.8], 2.6, 4)} Z`
 
 /** Everything behind the head. */
 export const back: RigPart[] = [
@@ -157,14 +158,14 @@ export const back: RigPart[] = [
   ...tailFill,
   { id: 'hips.fill', parent: 'hips', pivot: SPINE, clip: HIPS, layers: [skin(HIPS), ...flesh] },
   { id: 'chest.fill', parent: 'chest', pivot: SPINE, clip: CHEST, layers: [skin(FRONT), ...flesh] },
-  ...legFill(LEGS.HN, [clip(fold([71.4, 56], [76.4, 63], [75.6, 71], [69, 81], -1.6), N.shade)]).slice(0, 1),
+  ...legFill(LEGS.HN, [clip(fold([80, 57], [85, 64], [84, 73], [77, 83], -1.6), N.shade)]).slice(0, 1),
   // the light lies over thigh and shoulder, and so does the shadow of her head
   { id: 'hips.cape', parent: 'hips', pivot: SPINE, clip: HIPS, layers: [clip(BACK, N.sheen)] },
   ...legFill(LEGS.FN).slice(0, 1),
   { id: 'bladeN.skin', parent: 'chest', pivot: BLADE, window: CHEST, layers: [{ d: SHOULDER, fill: N.soft }] },
   { id: 'chest.cape', parent: 'chest', pivot: SPINE, clip: CHEST, layers: [clip(BACK, N.sheen), clip(CHIN, N.shade)] },
-  { id: 'hips.rim', parent: 'hips', pivot: SPINE, clip: HIPS, layers: [rim('M80 43.8 C73 44 65.6 43 57.6 45 C50.6 47 45.4 51.6 43.2 57.6')] },
-  { id: 'chest.rim', parent: 'chest', pivot: SPINE, clip: CHEST, layers: [rim('M80 43.8 C85.6 43.6 90 41.8 94 38.8 C98.6 35.2 100.8 30 105.6 26')] },
+  { id: 'hips.rim', parent: 'hips', pivot: SPINE, clip: HIPS, layers: [rim('M80 42.6 C75.6 42.9 71 43.4 66 43.6')] },
+  { id: 'chest.rim', parent: 'chest', pivot: SPINE, clip: CHEST, layers: [rim('M80 42.6 C88 42 95 39.6 101 35.4 C105 32.4 107 29 111 26')] },
   ...overLine(LEGS.HN), ...legFill(LEGS.HN).slice(1),
 ]
 /** Her near forearm: it passes in front of her face when she bats. */

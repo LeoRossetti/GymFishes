@@ -13,7 +13,7 @@ import { Lids } from './lids'
 export type Station = 'ombro' | 'barriga' | 'esteira' | 'piloto'
 /** Where his middle sits, in Nina's own units, and how often he picks it. */
 const STATIONS: Record<Station, { at: Pt; often: number }> = {
-  ombro: { at: [58, 13], often: 45 },
+  ombro: { at: [55, 11], often: 45 },
   barriga: { at: [88, 95], often: 20 },
   esteira: { at: [-36, 56], often: 20 },
   piloto: { at: [204, 52], often: 15 },
@@ -166,7 +166,7 @@ export class Fish {
     this.jolt.v += (-520 * this.jolt.x - 9 * this.jolt.v) * dt
     this.jolt.x += this.jolt.v * dt
     this.eyelids.update(dt)
-    this.gaze.update(dt, this, cat.at([127, 38], 'head'))
+    this.gaze.update(dt, this, cat.at([124.8, 46], 'head'))
     this.draw()
   }
   /** Each way of moving says how hard he beats, 0…1. */

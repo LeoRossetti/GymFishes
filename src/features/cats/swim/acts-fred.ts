@@ -8,7 +8,7 @@ export const rub: Script = function* (s) {
   const { cat, fish } = s
   yield* room(s, 70)
   const start = { ...fish.pos }
-  const path: Pt[] = [[0, 80], [36, 64], [62, 57], [75, 54]]
+  const path: Pt[] = [[0, 80], [36, 64], [55, 57], [66, 54]]
   let t = 0
   const along = (): P => {
     if (t < 0.7) { const [p, k] = [cat.at(path[0]!), smooth(t / 0.7)]; return { x: mix(start.x, p.x, k), y: mix(start.y, p.y, k) } }
@@ -48,7 +48,7 @@ export const rest: Script = function* (s) {
   fish.hold = () => cat.at([147, 84], 'legFNl')
   fish.face = cat.dir
   yield* wait(0.8)
-  fish.hold = () => cat.at([143, 62], 'legFNl')
+  fish.hold = () => cat.at([146, 61], 'legFNl')
   fish.grip = 0.22
   yield* wait(0.5)
   fish.drape = { pitch: 9, curl: 34 }
@@ -81,7 +81,7 @@ export function* fright(s: Scene, from: P): Act {
   yield* wait(0.75)
   fish.hold = () => fish.pos
   fish.face = cat.pos.x > fish.pos.x ? 1 : -1
-  fish.look = cat.at([127, 38], 'head')
+  fish.look = cat.at([124.8, 46], 'head')
   yield* wait(0.5)
   // by the time he is there he has forgotten why
   fish.release('barriga', rnd(3, 6))

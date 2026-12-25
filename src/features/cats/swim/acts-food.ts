@@ -19,7 +19,7 @@ const carry = (crumb: Loose, seconds: number, to: () => P) => {
 
 /** She goes up under them, snaps each one out of the water, and thanks us with a slow blink. */
 function* dine({ cat }: Scene, crumbs: readonly Loose[], rise: number): Act {
-  const mouth = () => cat.at([127.6, 55.8], 'head')
+  const mouth = () => cat.at([125.6, 57.2], 'head')
   const { dir } = cat
   for (const crumb of crumbs) {
     for (let t = 0; t < 3 && crumb.at.y < mouth().y - 16 * cat.k; ) {

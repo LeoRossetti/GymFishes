@@ -36,7 +36,7 @@ const bend = (id: LegId, by: Bend): Record<string, Move> => {
   if (id === 'FN' || id === 'FF') {
     // the shoulder blade slides forward with the reach and back with the pull
     const slide = clamp((88 - u) / 40, -1, 1)
-    moves[`blade${id[1]}`] = { rotate: -7 * slide, dx: 2.4 * slide, dy: 0.5 * slide * slide }
+    moves[`blade${id[1]}`] = { rotate: -2.5 * slide, dx: 0.9 * slide, dy: 0.2 * slide * slide }
   }
   return moves
 }
@@ -69,18 +69,18 @@ const cycle = (keys: readonly Key[], phase: number): Bend => {
 }
 
 /**
- * The paddle, after the film study of swimming dogs (Fish et al.) and underwater photos: a long reach with the toes
- * spread, the wrist closes on the water, the whole arm sweeps back under her (short, strong), then the elbow folds and
- * the limp paw is drawn up under the chest and flicked forward.
+ * The paddle, after the film studies of swimming dogs (Fish et al.): the pull is shorter than the way back, and the
+ * forelegs do most of the work. A mitten goes out in front of her chin, scoops down and back, then hangs limp while the
+ * elbow folds and brings it home under her chest.
  */
 const FORE: readonly Key[] = [
-  [0, 46, 6, -14], [0.1, 50, 16, 22], [0.2, 66, 48, 78], [0.32, 94, 84, 108], [0.44, 122, 112, 146],
-  [0.56, 134, 92, 176], [0.69, 118, 34, 128], [0.82, 80, 2, 74], [0.92, 54, -6, 22],
+  [0, 57, 16, 10], [0.09, 62, 32, 42], [0.2, 82, 66, 94], [0.31, 107, 98, 138], [0.41, 122, 108, 170],
+  [0.54, 122, 72, 160], [0.69, 104, 16, 108], [0.82, 82, -12, 66], [0.93, 63, 2, 24],
 ]
-/** The hind leg gathers under the belly and kicks out behind, faster than the foreleg pulls, toes trailing. */
+/** Small kicks behind and below: gathered under the belly, out, and the toes trail. */
 const HIND: readonly Key[] = [
-  [0, 24, 132, 78], [0.1, 38, 134, 92], [0.2, 76, 138, 122], [0.3, 112, 152, 150], [0.42, 126, 166, 176],
-  [0.58, 104, 176, 186], [0.74, 62, 172, 164], [0.88, 32, 148, 112],
+  [0, 32, 126, 72], [0.1, 42, 126, 88], [0.21, 70, 130, 118], [0.32, 92, 138, 146], [0.42, 100, 148, 168],
+  [0.58, 86, 156, 178], [0.74, 56, 152, 150], [0.89, 36, 138, 102],
 ]
 /** Galloping: gathered under the belly at 0, flung out at 0.5. */
 const GALLOP_FORE: readonly Key[] = [[0, 126, 104, 150], [0.18, 126, 52, 150], [0.34, 66, 12, 62], [0.5, 24, 6, -8], [0.68, 62, 46, 54], [0.86, 106, 92, 112]]
@@ -93,6 +93,8 @@ export const stroke = (phase: number): Four => ({
 export const gallop = (p: number): Four => ({
   FN: cycle(GALLOP_FORE, p), FF: cycle(GALLOP_FORE, p - 0.12), HN: cycle(GALLOP_HIND, p + 0.04), HF: cycle(GALLOP_HIND, p - 0.08),
 })
+/** Gliding: forepaws tucked under her chest, hind legs trailing. */
+export const LOAF: Four = { FN: [98, -14, 74], FF: [112, 0, 92], HN: [88, 146, 176], HF: [72, 142, 168] }
 /** Treading water: the elbows stay folded and the paws hang limp, each leg stirring small circles at its own height. */
 export const tread = (t: number, by = 1): Four => {
   const w = (phase: number) => by * Math.sin(TAU * (t / 2 - phase))

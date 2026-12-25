@@ -5,7 +5,7 @@ import { swimTo, type Scene } from './scene'
 import { both, wait, type Act } from './script'
 
 /** Where her paw comes down in a slap, in her own units. */
-const STRIKE: Pt = [158, 78]
+const STRIKE: Pt = [142.5, 84]
 /** Where she has to be for that to be `at`. */
 const reach = ({ cat }: Scene, at: P, dir: number): P =>
   cat.inside({ x: at.x - dir * (STRIKE[0] - 100) * cat.k, y: at.y - (STRIKE[1] - 56) * cat.k })

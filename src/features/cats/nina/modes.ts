@@ -1,7 +1,7 @@
 import { mix, TAU } from '../math'
 import { TAIL_PARTS } from './body'
 import { drift, LAG } from './drift'
-import { gallop, legs, mixBend, mixLegs, stroke, tread, type Four } from './legs'
+import { gallop, legs, LOAF, mixBend, mixLegs, stroke, tread, type Four } from './legs'
 import type { Eyes, Move, Pose } from './rig'
 import { hold, ramp, ring, wave } from './timing'
 
@@ -30,29 +30,36 @@ export const EYES: Eyes = { pupil: 0.62, lid: 0, lookX: 0, lookY: 0 }
 
 // ───────────────────────────── modes
 /** She swims a few degrees nose up, as cats do to keep their ears dry; treading water, more upright still. */
-export const PITCH = -6
+export const PITCH = -9
+const STROKES = 9
+/** Strokes so far. Something passes, she forgets to paddle and glides; then she remembers and makes up for it. */
+const strokes = (t: number) => (STROKES * t) / MODES.paddle.duration - 1.05 * hold(t, 3.1, 4.4, 4.5, 6.3)
 const paddle = (time: number): Pose => {
   const t = time % MODES.paddle.duration
-  const phase = t / 0.9
-  // every pull lifts her a little; the spine swings with the diagonal pairs, hips after shoulders
-  const root = PITCH + 1.8 * wave(phase, 0.5, 0.1)
-  const chest = 3.2 * wave(phase, 1, 0.02)
-  // once in a while: an ear flick, a glance at whatever is passing, a double take
+  const phase = strokes(t)
+  const glide = hold(t, 3.3, 3.8, 4.3, 4.6)
+  const hurry = hold(t, 4.5, 4.8, 5.5, 6.2)
+  // each pull lifts her a hair, all of her at once: she is a cat, not a jelly
+  const lift = wave(phase, 0.5, 0.18) * (1 - 0.8 * glide) * (1 + 0.3 * hurry)
+  const sway = wave(phase, 1, 0.02) * (1 - 0.7 * glide)
+  const root = PITCH + 0.9 * wave(t, 3.6, 0.1) + 4 * glide - 3 * hurry
+  const chest = 0.5 * sway - glide
   const flick = ring(t, 1.5, 0.16, 0.12)
-  const glance = hold(t, 3.3, 3.42, 4.1, 4.2)
-  const doubleTake = hold(t, 4.42, 4.5, 5.2, 5.5)
+  const glance = hold(t, 3.2, 3.36, 4.24, 4.36)
   return {
     parts: {
-      root: { rotate: root, dx: 0.8 * wave(phase, 0.5, 0.25), dy: 1.3 * wave(phase, 0.5, 0.2) },
+      root: { rotate: root, dy: 0.45 * lift + 1.1 * wave(t, 3.6) + 1.2 * glide },
       chest: { rotate: chest },
-      hips: { rotate: -5 * wave(phase, 1, 0.16) },
-      ...legs(stroke(phase)),
-      ...tail((i) => (i < 2 ? 5 : 2.5 + i) * wave(phase, 1, 0.3 + i * 0.1) + (2 + i * 1.3) * wave(t, 3.6, i * 0.08) - 1),
-      head: headLevel(root, chest, 1.5 * wave(t, 3.6) + 5 * glance - 7 * doubleTake, 0, -0.9 * wave(phase, 0.5, 0.28)),
-      earN: { rotate: 14 * flick - 4 * doubleTake },
-      earF: { rotate: 6 * glance + 4 * doubleTake },
+      hips: { rotate: -0.7 * wave(phase, 1, 0.17) * (1 - 0.7 * glide) + glide },
+      ...legs(mixLegs(stroke(phase), LOAF, glide)),
+      // one long wave runs down the tail, bigger toward the tip, a beat behind her hips
+      ...tail((i) => (2.5 + 1.7 * i) * wave(phase, 1.8, 0.12 + i * 0.075) + (1 + 0.8 * i) * wave(t, 3.6, i * 0.08) - 3 * glide),
+      // her head rides on her shoulders, level, and only moves when something interests her
+      head: headLevel(root, chest, 1.2 * wave(t, 3.6, 0.2) + 7 * glance - 4 * hurry),
+      earN: { rotate: 14 * flick - 7 * hurry },
+      earF: { rotate: 6 * glance + 7 * hurry },
     },
-    eyes: { pupil: EYES.pupil + 0.3 * doubleTake - 0.1 * glance, lid: hold(t, 6.1, 6.18, 6.22, 6.34), lookX: 0.95 * glance, lookY: 0.25 * glance },
+    eyes: { pupil: EYES.pupil + 0.32 * Math.max(glance, hurry), lid: hold(t, 6.5, 6.58, 6.62, 6.74), lookX: 0.95 * glance, lookY: -0.5 * glance },
   }
 }
 
@@ -96,7 +103,7 @@ const zoomies = (time: number): Pose => {
   const p = (t - RUN.from) / RUN.period
   const stretch = -Math.cos(TAU * p) // −1 gathered, +1 flung out
   const crouched: Four = { FN: [98, 26, 8], FF: [110, 40, 30], HN: [28, 142, 56], HF: [18, 134, 46] }
-  const skid: Four = { FN: [34, 14, -30], FF: [44, 26, -16], HN: [20, 66, 10], HF: [10, 58, 4] }
+  const skid: Four = { FN: [56, 42, -12], FF: [64, 50, 2], HN: [20, 66, 10], HF: [10, 58, 4] }
   const pose = mixLegs(mixLegs(mixLegs(tread(t, 0.7), crouched, crouch), gallop(p), run), skid, brake)
   const root = PITCH * (1 - crouch) * (1 - run) + 5 * crouch + run * (3 * wave(p, 1, 0.1) + 1) - 13 * brake + 3 * ring(t, RUN_END + 0.6, 0.5, 0.25)
   const chest = 6 * crouch - 9 * stretch * run + 6 * brake
@@ -130,8 +137,8 @@ const float = (time: number): Pose => {
       chest: { rotate: -7 + 1.5 * wave(t, 3, 0.1) },
       hips: { rotate: 8 - 2 * rock },
       ...legs({
-        FN: [80 - 12 * knead(0) + 16 * swipe, 34 - 34 * knead(0) - 60 * swipe, 104 - 70 * knead(0) - 40 * swipe],
-        FF: [104 - 14 * knead(0.5), 58 - 34 * knead(0.5), 128 - 70 * knead(0.5)],
+        FN: [106 - 12 * knead(0) + 6 * swipe, 62 - 34 * knead(0) - 40 * swipe, 126 - 70 * knead(0) - 40 * swipe],
+        FF: [128 - 14 * knead(0.5), 84 - 34 * knead(0.5), 148 - 70 * knead(0.5)],
         HN: [82 + 7 * wave(t, 3, 0.4), 128 + 8 * wave(t, 3, 0.5), 74 + 12 * wave(t, 3, 0.6)],
         HF: [54 + 7 * wave(t, 3, 0.1), 98 + 8 * wave(t, 3, 0.2), 44 + 12 * wave(t, 3, 0.3)],
       }),
@@ -163,9 +170,9 @@ const bat = (time: number): Pose => {
       root: { rotate: root, dx: 2 * hit - cock },
       chest: { rotate: chest },
       hips: { rotate: -3 * aim - 3 * hit },
-      ...legs({ ...base, FN: mixBend(mixBend(base.FN, [48, -26, 52], ready), [30, 16, 4], hit) }),
+      ...legs({ ...base, FN: mixBend(mixBend(base.FN, [74, -8, 74], ready), [54, 34, 18], hit) }),
       ...tail((i) => 2 * wave(t, 1.8, i * 0.1) + (i > 2 ? 8 * wave(t, 0.5, i * 0.1) * aim : 3 * aim)),
-      head: headLevel(root, chest, 9 * aim - 5 * cock + 4 * hit - 10 * away, 1.5 * aim - 2 * cock - away, 2 * aim + 1.5 * hit - away),
+      head: headLevel(root, chest, 9 * aim - 5 * cock + 4 * hit - 10 * away, 1.5 * aim - 2 * cock - away, -0.6 * aim - away),
       earN: { rotate: 8 * aim - 6 * hit - 8 * away },
       earF: { rotate: -4 * aim + 6 * hit },
       whiskN: { rotate: 9 * aim },

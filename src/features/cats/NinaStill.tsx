@@ -13,7 +13,7 @@ const still = () => {
   if (picture) return picture
   const cat = new Cat({ water: { left: -200, top: -200, right: 400, bottom: 400 }, size: VIEW_W, at: { x: 100, y: 56 } })
   const fish = new Fish(cat)
-  fish.rest([55, 19]) // a little lower than he swims, to stay in the box
+  fish.rest([52.5, 18]) // a little lower than he swims, to stay in the box
   return (picture = frameOf(cat, fish))
 }
 

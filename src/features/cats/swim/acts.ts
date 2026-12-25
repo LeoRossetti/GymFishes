@@ -18,7 +18,7 @@ const float: Script = function* (s) {
   fish.layer = 'mid'
   fish.grip = 0.22
   fish.hold = () => { const p = cat.at([84, 80], 'hips'); return { x: p.x, y: p.y - 15 * cat.k } }
-  fish.look = cat.at([127, 38], 'head')
+  fish.look = cat.at([124.8, 46], 'head')
   yield* wait(1.1)
   fish.look = null
   fish.drape = { pitch: 4, curl: 22 }
@@ -32,7 +32,7 @@ const bat: Script = function* (s) {
   const { cat } = s
   yield* room(s, 80)
   cat.play('bat')
-  const drop = s.bubble(cat.at([163, 92]), 6, 30)
+  const drop = s.bubble(cat.at([147, 97]), 6, 30)
   yield* wait(0.94)
   drop.pop()
   yield* wait(2.6)

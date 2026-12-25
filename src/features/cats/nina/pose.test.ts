@@ -43,6 +43,21 @@ describe('her pose', () => {
     a.forEach((v, i) => expect(b[i]).toBeCloseTo(v, 1))
   })
 
+  it('keeps one firm body while she paddles: the legs and the tail work, the trunk does not give', () => {
+    const at: Record<string, [x: number, y: number][]> = { head: [[121, 21]], chest: [[104, 42], [108, 78]], hips: [[62, 46], [84, 82]] }
+    const spots = frames('paddle').filter((t) => t < 3).map((t) => {
+      const pose = ninaPose(t, 'paddle')
+      expect([pose.parts.root?.sx ?? 1, pose.parts.root?.sy ?? 1]).toEqual([1, 1])
+      const world = worlds(nina.parts, movesOf(pose))
+      return Object.entries(at).flatMap(([id, points]) => points.map((p) => apply(world[id]!, p)))
+    })
+    const pairs = spots[0]!.flatMap((_, i) => spots[0]!.slice(i + 1).map((_, j) => [i, i + 1 + j] as const))
+    for (const [i, j] of pairs) {
+      const apart = spots.map((s) => Math.hypot(s[i]![0] - s[j]![0], s[i]![1] - s[j]![1]))
+      expect(Math.max(...apart) - Math.min(...apart)).toBeLessThan(1.2)
+    }
+  })
+
   it('travels only when the mode does', () => {
     expect(ninaThrust(0, 'paddle')).toBe(1)
     expect(ninaThrust(2, 'stare')).toBeLessThan(0.2)
