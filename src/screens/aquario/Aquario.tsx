@@ -1,9 +1,8 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { AnimatePresence } from 'motion/react'
 import type { FishId } from '@/features/fish/catalog'
 import { colourOf, variantOf } from '@/features/fish/colours'
-import { preloadArt } from '@/features/fish/svg'
 import type { UnlockEntry } from '@/features/fish/unlocks'
 import { useGroupData } from '@/features/group/useGroupData'
 import { useBootstrap } from '@/features/profile/useBootstrap'
@@ -52,8 +51,6 @@ function Tank({ userId, groupId, variant, entries }: Props) {
   const [sheetRef, sheetHeight] = useHeight()
   const item = near ? collection.all.find((f) => f.id === near.id) : undefined
   const t = STRINGS.aquario
-  // Offline and never seen before: that one stays away, the others swim.
-  useEffect(() => void preloadArt().catch(() => {}), [])
 
   const show = (found: Item | undefined) => {
     clearError()

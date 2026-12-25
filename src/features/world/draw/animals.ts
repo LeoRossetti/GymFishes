@@ -10,7 +10,7 @@ import type { Drawing, Stages } from './art'
 import { withEye } from './eyes'
 import type { Gl } from './gl'
 
-type Held = { drawing: Drawing | null; stages?: Stages; animal: Animal | null; /** Device px per art unit it was built for, and is wanted at. */ scale: number; wanted: number; seen: number; /** px it is out of view. */ away: number }
+type Held = { /** Goes for its drawing; null once somebody has. */ load: (() => Promise<void>) | null; drawing: Drawing | null; stages?: Stages; animal: Animal | null; /** Device px per art unit it was built for, and is wanted at. */ scale: number; wanted: number; seen: number; /** px it is out of view. */ away: number }
 /** The one being made, and its stages so far, for one of several. */
 type Making = { held: Held; scale: number; steps: Generator<void>; shapes: Shape[] }
 export type Animals = ReturnType<typeof newAnimals>
@@ -33,28 +33,40 @@ export function newAnimals(g: Gl, arrived: () => void) {
   const all = new Map<string, Held>()
   let closed = false
   let making: Making | null = null
+  /** Drawings on their way here. */
+  let coming = 0
 
   /** The animal, if it is ready. `scale`: device px per art unit; `away`: px it is out of view. */
   function get(fish: FishId, colour: string | undefined, scale: number, now: number, away = 0): Animal | null {
     const variant = variantOf(fish, colour)
     let held = all.get(variant)
     if (!held) {
-      const fresh: Held = { drawing: null, animal: null, scale: 0, wanted: 0, seen: now, away }
+      const load = async () => {
+        coming++
+        // offline and never seen: the next one to ask tries again
+        const d = await drawingOf(fish, colour).catch(() => void all.delete(variant))
+        coming--
+        if (closed || !d) return
+        Object.assign(fresh, d)
+        arrived()
+      }
+      const fresh: Held = { load, drawing: null, animal: null, scale: 0, wanted: 0, seen: now, away }
       held = fresh
       all.set(variant, fresh)
-      drawingOf(fish, colour)
-        .then((d) => {
-          if (closed || !d) return
-          Object.assign(fresh, d)
-          arrived()
-        })
-        // offline and never seen: the next one to ask tries again
-        .catch(() => all.delete(variant))
     }
     held.seen = now
     held.wanted = finer(scale)
     held.away = away
     return held.animal
+  }
+
+  /** Goes for the drawings: of whoever is in view at once, of the others one by one, those nearest first. Each that arrives holds up the picture a little. */
+  function fetchNext(): void {
+    for (const held of [...all.values()].filter((h) => h.load).sort((a, b) => a.away - b.away)) {
+      if (held.away && coming) return
+      void held.load?.()
+      held.load = null
+    }
   }
 
   /** What there is to make next: whoever is in view, then whoever is nearest to it. */
@@ -84,12 +96,13 @@ export function newAnimals(g: Gl, arrived: () => void) {
   /** Works on them for about `slice` ms: a whole one would hold up the picture, and all of them stop it. Returns whether it did anything: there may be more. */
   function build(now: number, slice: number): boolean {
     if (closed) return false
-    for (const [variant, h] of all) {
+    for (const h of all.values()) {
       if (!h.animal || now - h.seen <= FORGOTTEN || making?.held === h) continue
       freeAnimal(g, h.animal)
-      all.delete(variant)
+      Object.assign(h, { animal: null, wanted: 0 })
       return false
     }
+    fetchNext()
     const until = performance.now() + slice
     let did = false
     do {

@@ -3,7 +3,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SINCE } from '@/features/fish/catalog'
-import { artNow } from '@/features/fish/svg'
 import type { UnlockEntry } from '@/features/fish/unlocks'
 import { clearShot, currentShot, emitTap, isCovered, scrollNow, setView } from '@/features/world/shot'
 import { addDays, dateAtNoon } from '@/lib/dates'
@@ -51,13 +50,6 @@ beforeEach(() => {
 })
 
 describe('Aquário', () => {
-  // The first of all: afterwards the drawings are here already.
-  it('has every drawing ready, so nobody arrives late', async () => {
-    expect(artNow('sailfish')).toBeUndefined()
-    renderWithProviders(<Aquario />)
-    await waitFor(() => expect(artNow('sailfish')).toBeDefined(), { timeout: 15_000 })
-  }, 20_000)
-
   it('says how many fish are yours and offers the settings', () => {
     renderWithProviders(<Aquario />)
     expect(screen.getByRole('heading', { level: 1, name: 'Aquário' })).toBeInTheDocument()
