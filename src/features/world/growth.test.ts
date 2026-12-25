@@ -76,6 +76,16 @@ describe('how it comes', () => {
     expect(p.started()).toBe(0)
   })
 
+  it('gets to its height even when it was not due for a moment on its way up', () => {
+    const p = piece(plant)
+    p.live(300, 0.5)
+    p.live(600, 0.4)
+    p.live(300, 0.2)
+    expect(p.stage.plain).toBeGreaterThan(0)
+    p.live(600, 2)
+    expect(p.stage).toMatchObject({ up: 1, plain: 1 })
+  })
+
   it('fades in, whole, on a screen that shows all of it', () => {
     const p = piece(log)
     p.live(200, 1)

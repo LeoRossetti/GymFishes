@@ -31,6 +31,8 @@ export function newGrowth() {
       }
       if (s.plain === 0 && !s.rises) Object.assign(s, { rises: grew, up: grew ? 0 : 1 })
       if (!s.rises) {
+        // it may have been stopped on its way up
+        s.up = Math.min(1, s.up + dt / RISE)
         s.plain = Math.min(1, s.plain + dt / FADE)
         return false
       }
