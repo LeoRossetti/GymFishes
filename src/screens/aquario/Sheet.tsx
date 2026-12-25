@@ -1,8 +1,9 @@
-import { useEffect, useRef, type PointerEvent, type ReactNode, type Ref } from 'react'
+import { useEffect, useRef, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
-import { motion, useDragControls, useReducedMotion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 import { shouldCloseSheet } from '@/screens/registrar/sheetGesture'
 import { Shore } from '@/ui/Shore'
+import { useGrab } from '@/ui/useGrab'
 
 const RISE = { duration: 0.42, ease: [0.32, 0.72, 0, 1] } as const
 const LEAVE = { duration: 0.26, ease: [0.32, 0.72, 0, 1] } as const
@@ -30,7 +31,7 @@ type Props = {
 /** A piece of shore that rises over the water: dragged down, Escape or the water close it. */
 export function Sheet({ label, onClose, ref, away = false, delay = 0, scrim = false, head, crown, className = '', children }: Props) {
   const reduced = useReducedMotion() ?? false
-  const drag = useDragControls()
+  const { controls, onDragStart, grab } = useGrab()
   const panel = useRef<HTMLDivElement>(null)
   /** A finger came down on the scrim: the click of a tap that lifted another sheet off it is not one of its own. */
   const pressed = useRef(false)
@@ -53,7 +54,6 @@ export function Sheet({ label, onClose, ref, away = false, delay = 0, scrim = fa
 
   const down = reduced ? { opacity: 0 } : { y: '100%' }
   const up = reduced ? { opacity: 1 } : { y: 0 }
-  const grab = (e: PointerEvent) => drag.start(e)
 
   return createPortal(
     <div ref={ref} inert={away} className="pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto max-w-[430px]">
@@ -82,10 +82,11 @@ export function Sheet({ label, onClose, ref, away = false, delay = 0, scrim = fa
         exit={{ ...down, transition: reduced ? FADE : LEAVE }}
         drag={reduced ? false : 'y'}
         dragListener={!head}
-        dragControls={drag}
+        dragControls={controls}
         dragConstraints={{ top: 0, bottom: 0 }}
         dragElastic={{ top: 0, bottom: 0.9 }}
         dragMomentum={false}
+        onDragStart={onDragStart}
         onDragEnd={(_e, info) => {
           if (shouldCloseSheet(info.offset.y, info.velocity.y)) onClose()
         }}
@@ -94,7 +95,7 @@ export function Sheet({ label, onClose, ref, away = false, delay = 0, scrim = fa
         {crown}
         <Shore className={`pointer-events-auto ${className}`}>
           {head ? (
-            <div onPointerDown={grab} className="touch-none">
+            <div {...grab} className="touch-none">
               {head}
             </div>
           ) : null}

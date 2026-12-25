@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { motion, useDragControls, useIsPresent, useReducedMotion } from 'motion/react'
+import { motion, useIsPresent, useReducedMotion } from 'motion/react'
 import { useLocation } from 'react-router'
 import { useBottles } from '@/features/bottles/queries'
 import { useCelebrations } from '@/features/celebrations/CelebrationProvider'
@@ -20,6 +20,7 @@ import { Clear, Glass, Keys } from '@/ui/icons'
 import { Placar } from '@/ui/Placar'
 import { Shore } from '@/ui/Shore'
 import { useFreeWater } from '@/ui/useFreeWater'
+import { useGrab } from '@/ui/useGrab'
 import { Water } from '@/ui/Water'
 import { Keypad, QuickAmounts } from './AmountPad'
 import { BottleShelf } from './BottleShelf'
@@ -73,8 +74,7 @@ export function RegisterSheet({ entry, kept, onClose }: Props) {
   const submitted = useRef(false)
   const saved = useRef<string>(undefined)
   const leaving = !useIsPresent()
-  const dragged = useRef(false)
-  const drag = useDragControls()
+  const { controls, onDragStart, grab } = useGrab()
   // On Hoje the same placar is already there; elsewhere it fades in over what it replaces.
   const onHoje = useLocation().pathname === '/hoje'
 
@@ -106,7 +106,7 @@ export function RegisterSheet({ entry, kept, onClose }: Props) {
 
   const save = entry ? STRINGS.registrar.salvarAlteracoes : total > 0 ? STRINGS.registrar.registrar(formatVolume(total)) : STRINGS.registrar.registrarVazio
   const toggle = (to: typeof zone) => setZone((z) => (z === to ? 'garrafas' : to))
-  const pull = { onPointerDown: (e: React.PointerEvent) => { dragged.current = false; drag.start(e) }, style: { touchAction: 'none' } } as const
+  const pull = { ...grab, style: { touchAction: 'none' } } as const
 
   return (
     <div
@@ -137,10 +137,10 @@ export function RegisterSheet({ entry, kept, onClose }: Props) {
           }}
           drag="y"
           dragListener={false}
-          dragControls={drag}
+          dragControls={controls}
           dragConstraints={{ top: 0, bottom: 0 }}
           dragElastic={{ top: 0.06, bottom: 1 }}
-          onDragStart={() => void (dragged.current = true)}
+          onDragStart={onDragStart}
           onDragEnd={(_e, info) => {
             if (shouldCloseSheet(info.offset.y, info.velocity.y)) onClose()
           }}
@@ -175,9 +175,7 @@ export function RegisterSheet({ entry, kept, onClose }: Props) {
                     data-testid="total"
                     aria-hidden="true"
                     tabIndex={-1}
-                    onClick={() => {
-                      if (!dragged.current) toggle('teclado')
-                    }}
+                    onClick={() => toggle('teclado')}
                     className="h-12 text-center text-[44px] leading-[48px] font-extrabold tracking-[-0.03em]"
                   >
                     <Amount ml={total} unit={0.55} />
