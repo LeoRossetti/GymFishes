@@ -1,6 +1,6 @@
 import { useReducer } from 'react'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SINCE } from '@/features/fish/catalog'
 import { artNow } from '@/features/fish/svg'
@@ -127,6 +127,28 @@ describe('Aquário', () => {
     to(stopOf(2, innerWidth))
     await waitFor(() => expect(currentShot()?.scroll).toBe(stopOf(2, innerWidth)))
     expect(holds()).toEqual([true, true, true, true, true, true])
+  })
+
+  it('keeps every page while it glides by itself, and one the finger turned back to', () => {
+    renderWithProviders(<Aquario />)
+    const scroller = document.querySelector<HTMLElement>('.panorama')!
+    const to = (left: number) => act(() => { scroller.scrollLeft = left; scroller.dispatchEvent(new Event('scroll')) })
+    const holds = () => [...scroller.querySelectorAll('[data-stop]')].map((s) => s.classList.contains('snap-start'))
+    const [all, notTheFirst] = [Array(6).fill(true), [false, true, true, true, true, true]]
+    // on the way to the sea: a page less on the way there would stop it wherever it is
+    scroller.scrollTo = () => {}
+    fireEvent.click(screen.getByRole('button', { name: 'Mar' }))
+    to(200)
+    expect(holds()).toEqual(all)
+    fireEvent.pointerDown(scroller)
+    to(210)
+    expect(holds()).toEqual(notTheFirst)
+    to(190)
+    expect(holds()).toEqual(all)
+    to(180)
+    expect(holds()).toEqual(all)
+    to(200)
+    expect(holds()).toEqual(notTheFirst)
   })
 
   it.each(['whale', 'pirarucu', 'guppy'] as const)('opens on the page of your fish: %s', (fish) => {
