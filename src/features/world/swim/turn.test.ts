@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { goTo } from './acts'
 import { newMind, think, type Mind } from './brain'
 import { speciesOf } from './species'
 import { bendSpine, COLS, colX, JOINTS, newSpine, project, type Frame } from './spine'
@@ -26,15 +27,20 @@ type Moment = {
   wide: number
   long: number
   over: number
+  /** How high the whole body and the tail tip are on the glass, of its length. */
+  body: number
+  tip: number
 }
 
 function look(me: Mind): Moment {
   const { pose } = me.s
   bendSpine(spine, frame, me.sp.gait, pose)
-  let [left, right, back] = [Infinity, -Infinity, 0]
+  let [left, right, back, high, many] = [Infinity, -Infinity, 0, 0, 0]
   for (let i = 0; i <= COLS; i++) {
     const x = colX(i)
     if (x < frame.tail || x > frame.snout) continue
+    high -= project(spine, frame.axis, 0, x, frame.axis).y
+    many++
     for (const side of [-1, 1]) {
       const p = project(spine, frame.axis, pose.roll, x, frame.axis, side * halfWidth(outline, me.sp.girth, x))
       left = Math.min(left, p.x)
@@ -44,7 +50,7 @@ function look(me: Mind): Moment {
     if (step * Math.cos(pose.yaw[0]!) < 0) back++
   }
   const [snout, end] = [project(spine, frame.axis, 0, frame.snout, frame.axis), project(spine, frame.axis, 0, frame.tail, frame.axis)]
-  return { head: pose.yaw[0]!, tail: pose.yaw[TAIL]!, wide: (right - left) / 140, long: Math.hypot(snout.x - end.x, snout.y - end.y) / 140, over: back / COLS }
+  return { head: pose.yaw[0]!, tail: pose.yaw[TAIL]!, wide: (right - left) / 140, long: Math.hypot(snout.x - end.x, snout.y - end.y) / 140, over: back / COLS, body: high / many / 140 - me.s.y / me.s.length, tip: -end.y / 140 - me.s.y / me.s.length }
 }
 
 /** Every half turn of a minute and a half in a wide tank, from the head leaving the side view to the tail arriving in it. */
@@ -65,6 +71,22 @@ function turns(id: string, seed: number): Moment[][] {
       if (a && b && Math.abs(Math.cos(a.head)) > 0.6 && Math.cos(a.head) * Math.cos(b.head) < 0 && Math.cos(a.tail) * Math.cos(b.tail) < 0) out.push(now)
       now = []
     }
+  }
+  return out
+}
+
+/** One turn at its ease and at one height: from the wish to go back until the tail has come round. */
+function levelTurn(id: string, seed: number): Moment[] {
+  const sp = speciesOf(id)
+  const me: Mind = newMind(sp, { left: -900, right: 900, surface: -500, floor: 500, depth: 90, sights: [] }, { x: 0, y: 0, dir: 1, size: 114, length: 100, tall: [15, 15], lane: 0, seed }, () => {})
+  const stage = { now: 0, freeAt: 1e9, gap: [2, 4] as [number, number], quiet: 0 }
+  me.act = goTo(me, 1e4, 0, { keep: true, speed: 0.45 })
+  for (let t = 0; t < 2; t += DT) think(me, DT, stage)
+  me.act = goTo(me, -1e4, me.s.y, { keep: true, speed: 0.45 })
+  const out = [look(me)]
+  while (Math.cos(out.at(-1)!.tail) > -0.95 && out.length < 600) {
+    think(me, DT, stage)
+    out.push(look(me))
   }
   return out
 }
@@ -98,11 +120,22 @@ describe('a turn', () => {
     }
   })
 
-  it.each(ALL)('%s goes over the top of its turn nose up: from snout to tail it stays a fish, not a line seen from behind', (id) => {
+  it.each(ALL)('%s goes over the top of its turn with its nose a little up: from snout to tail it stays a fish, not a line seen from behind', (id) => {
     for (const turn of LIVES[id]!) {
       const long = turn.map((m) => m.long)
-      expect(Math.min(...long)).toBeGreaterThan(0.4)
-      expect(Math.max(...steps(long).map(Math.abs))).toBeLessThan(0.12)
+      expect(Math.min(...long)).toBeGreaterThan(0.26)
+      expect(Math.max(...steps(long).map(Math.abs))).toBeLessThan(0.14)
+    }
+  })
+
+  it.each(ALL)('%s goes round without a hop: its body stays at its height, and its tail does not drop and snap back', (id) => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const turn = levelTurn(id, seed)
+      const body = turn.map((m) => m.body)
+      expect(Math.max(...body) - Math.min(...body)).toBeLessThan(0.1)
+      // of its length, in the time a turn takes
+      const fastest = Math.max(...steps(turn.map((m) => m.tip)).map(Math.abs)) / DT
+      expect(fastest * speciesOf(id).turn.seconds).toBeLessThan(3.6)
     }
   })
 

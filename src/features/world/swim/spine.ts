@@ -50,11 +50,12 @@ export function newSpine(): Spine {
  * fish's does in an easy turn: level, one that points away is only a line; nose up, it shows its back.
  */
 export function away(yaw: number): number {
-  const s = Math.max(0, (-Math.sin(yaw) - 0.2) / 0.8)
-  return s * s * (3 - 2 * s)
+  const s = Math.max(0, -Math.sin(yaw))
+  // it starts gently and then goes with the turn: gathered in the middle of it, up and down is a hop
+  return (1.15 * s * s) / (s + 0.15)
 }
-/** The nose at the top of a turn, radians. */
-export const RISE = 0.6
+/** The nose at the top of a turn, radians: enough to show its back, not enough to jump. */
+export const RISE = 0.24
 /** How much of the body goes up as one piece; the rest follows the way it bends. */
 const WHOLE = 0.35
 
@@ -100,6 +101,9 @@ export const quick = (yaw: number, much: number) => yaw - 0.5 * much * Math.sin(
 /** While the body is bent into a turn the wave gives way to the bend: together they would fold the tail away. */
 export const calmed = ({ yaw }: Pose) => 1 - 0.85 * Math.min(1, Math.max(0, Math.abs(yaw[0]! - yaw[JOINTS - 1]!) - 0.08) / 0.3)
 
+/** The pitch it would have without its nose going up: only `bendSpine` uses it, within one call. */
+const level = new Float32Array(COLS + 1)
+
 /** Lays the spine for this pose. The still point, a little behind the gills, stays at the origin. */
 export function bendSpine(out: Spine, frame: Frame, gait: Gait, pose: Pose): void {
   const len = frame.snout - frame.tail
@@ -107,7 +111,7 @@ export function bendSpine(out: Spine, frame: Frame, gait: Gait, pose: Pose): voi
   const beat = pose.beat * calmed(pose)
   const middle = pose.yaw[JOINTS >> 1]!
   // most of the time it is seen from the side, and there is no turn to work out
-  const turned = pose.yaw.some((yaw) => Math.abs(Math.sin(yaw)) > 0.18)
+  const turned = pose.yaw.some((yaw) => Math.sin(yaw) < -0.02 || Math.sin(yaw) > 0.18)
   for (let i = 0; i <= COLS; i++) {
     const s = (frame.snout - colX(i)) / len
     const joint = (s - headS) / (1 - headS)
@@ -116,6 +120,7 @@ export function bendSpine(out: Spine, frame: Frame, gait: Gait, pose: Pose): voi
     let [yaw, pitch] = [along(pose.yaw, joint), along(pose.pitch, joint)]
     if (turned) {
       yaw = quick(yaw, Math.min(1, Math.max(0, joint * 1.6)))
+      level[i] = pitch
       pitch += (pose.rise - pitch) * away(yaw + (middle - yaw) * WHOLE)
     }
     out.yaw[i] = yaw + (gait.vertical ? 0 : wave)
@@ -132,6 +137,21 @@ export function bendSpine(out: Spine, frame: Frame, gait: Gait, pose: Pose): voi
       out.y[i + dir] = out.y[i]! + dir * step * Math.sin(pitch)
       out.z[i + dir] = out.z[i]! + dir * step * Math.sin(yaw) * Math.cos(pitch)
     }
+  }
+  if (turned) {
+    // it goes up and down about its own middle, not about its gills: a body that rises and sinks in a turn is a hop
+    let [sum, many] = [0, 0]
+    for (let dir = -1; dir <= 1; dir += 2) {
+      let up = 0
+      for (let i = still; dir < 0 ? i > 0 : i < COLS; i += dir) {
+        up += dir * step * (Math.sin((out.pitch[i]! + out.pitch[i + dir]!) / 2) - Math.sin((level[i]! + level[i + dir]!) / 2))
+        const x = colX(i + dir)
+        if (x < frame.tail || x > frame.snout) continue
+        sum += up
+        many++
+      }
+    }
+    for (let i = 0; i <= COLS; i++) out.y[i]! -= sum / (many + 1)
   }
   if (gait.vertical) return
   // facing right the flank toward us is the wave's far side, facing left its near side: the S mirrors with the fish
