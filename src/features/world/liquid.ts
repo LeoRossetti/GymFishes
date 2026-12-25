@@ -221,6 +221,7 @@ export function newLiquid({ next, between }: Random) {
     skin.fill(0)
     rush.fill(0)
     Object.assign(boil, { up: 0, deep: 0, on: 0 })
+    pulse.age = 9
   }
 
   /** It reaches the far and the deep later, and weaker. */

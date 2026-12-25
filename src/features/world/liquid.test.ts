@@ -105,6 +105,16 @@ describe('water falling in', () => {
 })
 
 describe('whoever swims there', () => {
+  it('does not rock anybody with the hit of a pour nobody saw the end of', () => {
+    const { water, run } = open()
+    water.pour(2000)
+    run(1)
+    water.drain()
+    water.pour(100)
+    run(DT)
+    expect(water.shove(W / 2 + 60, SURFACE + 60)).toEqual({ x: 0, y: 0 })
+  })
+
   it('is rocked by it, the near before the far and more than the far, and comes to rest', () => {
     const { water, run } = open()
     expect(water.shove(100, 400)).toEqual({ x: 0, y: 0 })
