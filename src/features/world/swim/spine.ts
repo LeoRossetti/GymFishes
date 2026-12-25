@@ -106,15 +106,20 @@ export function bendSpine(out: Spine, frame: Frame, gait: Gait, pose: Pose): voi
   const headS = (frame.snout - frame.headEnd) / len
   const beat = pose.beat * calmed(pose)
   const middle = pose.yaw[JOINTS >> 1]!
+  // most of the time it is seen from the side, and there is no turn to work out
+  const turned = pose.yaw.some((yaw) => Math.abs(Math.sin(yaw)) > 0.18)
   for (let i = 0; i <= COLS; i++) {
     const s = (frame.snout - colX(i)) / len
     const joint = (s - headS) / (1 - headS)
     // ahead of the gills the skull is one piece: it takes the wave's angle of the gill edge
     const wave = waveAngle(Math.min(1.02, Math.max(headS * 0.6, s)), gait, pose.phase, beat)
-    const yaw = quick(along(pose.yaw, joint), Math.min(1, Math.max(0, joint * 1.6)))
-    const pitch = along(pose.pitch, joint)
+    let [yaw, pitch] = [along(pose.yaw, joint), along(pose.pitch, joint)]
+    if (turned) {
+      yaw = quick(yaw, Math.min(1, Math.max(0, joint * 1.6)))
+      pitch += (pose.rise - pitch) * away(yaw + (middle - yaw) * WHOLE)
+    }
     out.yaw[i] = yaw + (gait.vertical ? 0 : wave)
-    out.pitch[i] = pitch + (pose.rise - pitch) * away(yaw + (middle - yaw) * WHOLE) + (gait.vertical ? wave : 0)
+    out.pitch[i] = pitch + (gait.vertical ? wave : 0)
   }
   const still = Math.round((frame.still / ART_W) * COLS)
   out.x[still] = out.y[still] = out.z[still] = 0
