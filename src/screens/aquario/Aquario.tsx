@@ -78,7 +78,7 @@ function Tank({ userId, groupId, variant, entries }: Props) {
     scroll,
   })
   useWorldTap((key) => {
-    if (list) return
+    if (list && !near) return
     show(collection.all.find((f) => (f.worn ? userId : f.id) === key && !f.secret))
   })
 

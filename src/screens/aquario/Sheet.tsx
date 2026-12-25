@@ -32,6 +32,8 @@ export function Sheet({ label, onClose, ref, away = false, delay = 0, scrim = fa
   const reduced = useReducedMotion() ?? false
   const drag = useDragControls()
   const panel = useRef<HTMLDivElement>(null)
+  /** A finger came down on the scrim: the click of a tap that lifted another sheet off it is not one of its own. */
+  const pressed = useRef(false)
   const close = useRef(onClose)
   close.current = onClose
 
@@ -58,7 +60,11 @@ export function Sheet({ label, onClose, ref, away = false, delay = 0, scrim = fa
       {scrim ? (
         <motion.div
           aria-hidden="true"
-          onClick={onClose}
+          onPointerDown={() => (pressed.current = true)}
+          onClick={() => {
+            if (pressed.current) onClose()
+            pressed.current = false
+          }}
           initial={{ opacity: 0 }}
           animate={{ opacity: away ? 0 : 1, transition: { duration: 0.2, delay } }}
           exit={{ opacity: 0, transition: { duration: 0.2 } }}

@@ -322,4 +322,21 @@ describe('Conquistas', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: 'Fechar' }))
     expect(await screen.findByRole('dialog', { name: 'Conquistas' })).toBeInTheDocument()
   })
+
+  it('from the list, too, another fish touched takes its place and the water closes it', async () => {
+    const list = await open()
+    await userEvent.click(within(list).getByRole('button', { name: /^Tubarão/ }))
+    await screen.findByRole('dialog', { name: 'Tubarão' })
+    tap('tuna')
+    expect(await screen.findByRole('dialog', { name: 'Atum' })).toBeInTheDocument()
+    tap(null)
+    expect(await screen.findByRole('dialog', { name: 'Conquistas' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Atum' })).toBeNull())
+    // the click of that very tap lands on the list that is back, and is not meant for it
+    const scrim = document.querySelector<HTMLElement>('[aria-hidden="true"].fixed')!
+    fireEvent.click(scrim)
+    expect(screen.getByRole('dialog', { name: 'Conquistas' })).toBeInTheDocument()
+    await userEvent.click(scrim)
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Conquistas' })).toBeNull())
+  })
 })
