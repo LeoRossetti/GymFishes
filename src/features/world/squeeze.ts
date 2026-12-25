@@ -10,6 +10,8 @@ const BRIM = 12
 const NAME = 26
 /** px between two side by side, half of it each one's. */
 const EDGE = 4
+/** How far a fish reaches back from where it turns, in its lengths: to its nose it is less, but it may face either way. */
+const REACH = 0.62
 
 /** px of river that stay in sight, fish and all, however far its ground comes up. */
 export const LEAST = 120
@@ -61,9 +63,11 @@ export function squeezeOf(shot: Shot, lift: number, lanes: readonly string[] = [
   function across(s: Swimmer, x: number, length: number, k: number): number {
     const [lane, part] = [lanes.indexOf(s.ghost ?? s.key), wide / lanes.length]
     if (!aside || lane < 0) return x
-    const [half, small] = [length / 2 + EDGE, Math.min(part / 2, (length * k) / 2 + EDGE)]
+    const [half, now] = [length * REACH + EDGE, length * k * REACH + EDGE]
+    const small = Math.min(part / 2, now)
     const along = wide > 2 * half ? clamp((x - half) / (wide - 2 * half), 0, 1) : 0.5
-    return x + (part * lane + small + along * (part - 2 * small) - x) * aside
+    // one too long for its part reaches into the other, not off the screen
+    return clamp(x + (part * lane + small + along * (part - 2 * small) - x) * aside, Math.min(x, now), Math.max(x, wide - now))
   }
 
   return {

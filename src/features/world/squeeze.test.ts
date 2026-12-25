@@ -96,6 +96,19 @@ describe('the river under a shore that is pulled up', () => {
     }
   })
 
+  it.each([128, 141, 168])('never pushes a tail off the screen, %i px long: a fish reaches further back than to its nose', (length) => {
+    const [wide, tail, nose] = [301, 0.6, 0.4]
+    for (let lift = 1; lift <= MOST; lift++) {
+      const s = squeezeOf(hoje, lift, ['me', 'ana'], wide)
+      // tail to the edge on either side of the river, each in its own half
+      const left = s.fish(me, { x: length * tail + 6, y: 300 }, [40, 32], length)
+      const right = s.fish(ana, { x: wide - length * tail - 6, y: 300 }, [40, 32], length)
+      expect(left.x - length * tail * left.k).toBeGreaterThan(0)
+      expect(right.x + length * tail * right.k).toBeLessThan(wide)
+      expect(left.x + length * nose * left.k).toBeLessThan(wide)
+    }
+  })
+
   it('knows what a finger on the squeezed picture is on', () => {
     const s = squeezeOf(hoje, 180)
     for (const y of [100, 180, 260, 330, 470, 539, 600]) expect(s.back(s.y(y))).toBeCloseTo(y, 6)
