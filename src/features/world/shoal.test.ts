@@ -324,6 +324,12 @@ describe('the Aquário, page by page', () => {
     expect(over).toBeLessThan(0.35)
   })
 
+  it.each(['shark', 'tuna', 'sailfish', 'mahimahi'] as const)('%s, who never stops, is on its way from the start', (fish) => {
+    let still = 0
+    live([roams(fish, fish)], 0, 12, (w, t) => { if (t > 1 && Math.abs(w.of(fish).mind.s.speed) < 0.1) still += DT })
+    expect(still).toBeLessThan(1)
+  })
+
   it('everybody is there, whole, from the first moment', () => {
     const river = PAGES.flatMap((page, i) => page.map((f) => roams(f, f, i * 500)))
     expect(live(river, 0, DT).out).toBeGreaterThan(-0.01)

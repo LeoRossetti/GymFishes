@@ -23,7 +23,9 @@ export function newMind(sp: Species, pond: Pond, b: Birth, blow: (b: Bubble) => 
   s.puff = sp.puffed
   const { y0, y1 } = room(me, b.dir)
   me.home.t = (b.y - y0) / Math.max(1, y1 - y0)
-  me.act = hover(me, rnd.between(0.2, 1.6))
+  // begun at the first step: its water may only be measured by then, and in none at all it would never get anywhere
+  let first: Act | undefined
+  me.act = { name: 'paira', step: (dt) => (first ??= hover(me, rnd.between(0.2, 1.6))).step(dt) }
   me.until = rnd.between(3, 14)
   return me
 }
