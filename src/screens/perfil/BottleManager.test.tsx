@@ -55,7 +55,7 @@ describe('BottleManager', () => {
     await userEvent.type(screen.getByLabelText('Nome da garrafa'), 'Copo')
     await userEvent.type(screen.getByLabelText('Volume (ml)'), '0')
     await userEvent.click(screen.getByRole('button', { name: 'Salvar garrafa' }))
-    expect(screen.getByText('Volume entre 1 e 10.000 ml')).toBeInTheDocument()
+    expect(screen.getByText('Use de 1 a 10.000 ml')).toBeInTheDocument()
     expect(createBottle).not.toHaveBeenCalled()
   })
 

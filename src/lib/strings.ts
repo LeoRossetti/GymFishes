@@ -238,7 +238,7 @@ export const STRINGS = {
     arquivar: 'Remover',
     arquivarMesmo: 'Remover mesmo?',
     nomeInvalido: 'Use de 1 a 30 caracteres',
-    volumeInvalido: 'Volume entre 1 e 10.000 ml',
+    volumeInvalido: 'Use de 1 a 10.000 ml',
     vazio: 'Nenhuma garrafa ainda. Adicione a primeira.',
   },
   erro: {

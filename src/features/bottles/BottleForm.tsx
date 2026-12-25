@@ -33,19 +33,22 @@ export function BottleForm({ initial, busy, onSave }: Props) {
         error={errors.name}
         onChange={(e) => setName(e.target.value)}
       />
-      <Field
-        label={STRINGS.garrafas.volume}
-        value={volume}
-        inputMode="numeric"
-        error={errors.volume}
-        onChange={(e) => setVolume(e.target.value.replace(/\D/g, ''))}
-      />
-      <Field
-        label={STRINGS.garrafas.emoji}
-        value={emoji}
-        maxLength={4}
-        onChange={(e) => setEmoji(e.target.value)}
-      />
+      {/* side by side, so that the river over the sheet keeps room for the fish */}
+      <div className="grid grid-cols-2 gap-3">
+        <Field
+          label={STRINGS.garrafas.volume}
+          value={volume}
+          inputMode="numeric"
+          error={errors.volume}
+          onChange={(e) => setVolume(e.target.value.replace(/\D/g, ''))}
+        />
+        <Field
+          label={STRINGS.garrafas.emoji}
+          value={emoji}
+          maxLength={4}
+          onChange={(e) => setEmoji(e.target.value)}
+        />
+      </div>
       <Button disabled={busy} onClick={submit}>
         {STRINGS.garrafas.salvar}
       </Button>
