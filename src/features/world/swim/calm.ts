@@ -56,6 +56,9 @@ export function linger(me: Mind, seconds: number, dir = me.d.dir): Act {
   }
 }
 
+/** Those at the level where it belongs, or where it would land. */
+const near = (me: Mind) => others(me).filter((o) => levels(me, level(me)).some((y) => Math.abs(o.y - y) < tallOf(me) * 0.5 + o.r * 0.6 + 8))
+
 /** Seconds it goes on the same way after a turn. */
 const COMMITTED = 16
 
@@ -63,7 +66,7 @@ const COMMITTED = 16
 function elsewhere(me: Mind, tight: boolean): number | null {
   const { s, rnd } = me
   const [x0, x1] = berth(me, 1)
-  const near = others(me).filter((o) => levels(me, level(me)).some((y) => Math.abs(o.y - y) < tallOf(me) * 0.5 + o.r * 0.6 + 8))
+  const there = near(me)
   let best: { x: number; k: number } | null = null
   for (let i = 0; i < 16; i++) {
     const x = rnd.between(x0, x1)
@@ -71,16 +74,34 @@ function elsewhere(me: Mind, tight: boolean): number | null {
     const on = (x - s.x) * facing(s) > 0
     if (way < (on ? 0.25 : 0.4) || (!on && !tight && s.clock < me.turned + COMMITTED)) continue
     // nor past somebody at its own level: that would be right through them
-    const taken = near.some((o) => {
+    const taken = there.some((o) => {
       const [then, now] = [Math.abs(x - o.x), Math.abs(s.x - o.x)]
       return (then < (s.length * 0.5 + o.r) * 0.86 && then < now + s.length * 0.25) || (x - o.x) * (s.x - o.x) < 0
     })
     if (taken) continue
-    const gap = Math.min(1.4, ...near.map((o) => Math.abs(x - o.x) / s.length))
+    const gap = Math.min(1.4, ...there.map((o) => Math.abs(x - o.x) / s.length))
     const k = tight ? gap + (on ? 0.1 : 0) : (on ? 1 + Math.max(0, 0.6 - Math.abs(way - 0.6)) : 0.2 + 0.2 * Math.min(1.5, way)) * rnd.between(0.7, 1)
     if (!best || k > best.k) best = { x, k }
   }
   return best?.x ?? null
+}
+
+/** Over to something new at `x`, nose down toward it for a moment. Not when somebody is in the way. */
+export function visit(me: Mind, x: number): Act | null {
+  const { s, d } = me
+  const side = x > s.x ? 1 : -1
+  const to = clamp(Math.abs(x - s.x) < s.length * 0.75 ? s.x : x - side * s.length * 0.6, ...berth(me, side))
+  if (near(me).some((o) => (o.x - s.x) * side > 0 && (o.x - s.x) * side < Math.abs(to - s.x) + s.length * 0.5 + o.r)) return null
+  const go = goTo(me, to, level(me), { speed: 0.7, near: 0.25, patience: 3.4, steep: 0.7 })
+  let left = 1.6
+  return {
+    name: 'olha a novidade',
+    step(dt) {
+      if (!go.step(dt)) return false
+      Object.assign(d, { dir: side, speed: 0.02, climb: -0.16, gaze: [0.2, 0.16] })
+      return (left -= dt) <= 0
+    },
+  }
 }
 
 /** What it does next: first to its level, then a while here, a few strokes there. */

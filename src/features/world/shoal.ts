@@ -12,7 +12,7 @@ import { giveWay, type Cat, type Sided } from './sides'
 import { sizeOf } from './size'
 import { acrossOf, slotOf } from './slot'
 import { goTo } from './swim/acts'
-import { atEase } from './swim/calm'
+import { atEase, visit as look } from './swim/calm'
 import { heed, mingle, newMind, notice, settle, startled, think, type Mind, type Stage } from './swim/brain'
 import type { Bubble, Pond, Spot } from './swim/pond'
 import { random } from './swim/random'
@@ -57,7 +57,7 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
   const stage: Stage = { now: 0, freeAt: 1.5, gap: GAP, quiet: 0 }
   const knocks = noKnocks()
   const later: { at: number; run: () => void }[] = []
-  const shoal = { actors: [] as Actor[], /** Where Nina is, for the screens that hold her. */ cat: null as Cat | null, sync, step, rock, rest, under, tap, hold, feed, calm: () => stage.quiet }
+  const shoal = { actors: [] as Actor[], /** Where Nina is, for the screens that hold her. */ cat: null as Cat | null, sync, step, rock, visit, rest, under, tap, hold, feed, calm: () => stage.quiet }
   let [shot, depths, width, x0]: [Shot | null, Depths | null, number, number] = [null, null, 1, 0]
   /** What the thermometer leaves of the screen. */
   const room = () => roomOf(shot, width, EDGE)
@@ -268,6 +268,12 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
       s.x += x * dt
       s.y += y * dt
     }
+  }
+
+  /** Something new is at `x` of the screen, and that fish goes over for a look. */
+  function visit(key: string, x: number): void {
+    const mind = shoal.actors.find((a) => a.key === key && !a.leaving && a.swimmer.ml !== null)?.mind
+    if (mind) mind.act = look(mind, x + x0) ?? mind.act
   }
 
   /** For a still picture: everybody whole, side by side, at their depth. */

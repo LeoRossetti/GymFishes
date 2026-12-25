@@ -25,3 +25,10 @@ export const SPONGE: Tone = { base: '#A5604A', shade: '#80493E', light: '#C78468
 export const GORGONIA: Tone = { base: '#7C6B95', shade: '#5B4F77', light: '#A493B4', line: '#231D35' }
 export const WHIP: Tone = { base: '#96584E', shade: '#6F423F', light: '#B4776A', line: '#2E1A1D' }
 export const ANEMONE: Tone & { tip: string; column: string; under: string } = { base: '#9DB487', shade: '#78946F', light: '#C2D2A6', line: '#2C3A30', tip: '#CF8FA8', column: '#8E4F4C', under: '#6B3B3F' }
+
+/** The animals of a day of 3 L: a little more colour than the ground they come out of. */
+export const INK = '#0E1A14'
+export const CRAB: Tone = { base: '#A8503C', shade: '#7B372A', light: '#CB7457', line: '#3C1911' }
+export const SHRIMP: Tone = { base: '#E1A274', shade: '#B67548', light: '#F0C09A', line: '#663A1C' }
+export const HORSE: Tone = { base: '#D9A344', shade: '#A97B34', light: '#EBC475', line: '#4F360F' }
+export const JELLY: Tone & { ring: string } = { base: '#8FA9D6', shade: '#6D85BE', light: '#D3E2F6', line: '#4C5F96', ring: '#D9A6DF' }

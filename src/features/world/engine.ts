@@ -33,6 +33,8 @@ export type Host = {
   cat: () => Cat | null
   /** For whoever swims over the canvas. */
   rock: (by: Shove, dt: number) => void
+  /** Something new is there on the screen. */
+  visit: (x: number, y: number) => void
 }
 
 /** Two frames of a 120 Hz screen make one of ours. */
@@ -52,7 +54,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
   const specks = newSpecks(rnd)
   const liquid = newLiquid(rnd)
   const animals = newAnimals(g, () => syncShoal())
-  const scene = newScene(g, animals, () => again())
+  const scene = newScene(g, animals, () => again(), sprouted)
   await compiled(g.gl, [g.skin, g.fin, g.eye, ...scene.programs])
   g.prime()
   const pace = newPace(dpr)
@@ -85,6 +87,15 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
     if (!a || s.fish === 'nina') return null
     const { rim } = a.body.sprite.outline
     return buildOf(a.frame, natal ? [...rim, ...hatRim(s.fish)] : rim)
+  }
+
+  /** A new piece of the river stirs up its ground, and your fish goes over for a look. */
+  function sprouted({ x, y }: { x: number; y: number }): void {
+    const you = shotNow()?.cast[0]
+    if (still || !cam || !you) return
+    specks.blow({ x: x + cam.x, y: y - 6, count: 5 })
+    if (you.fish === 'nina') host.visit(x, y - 50)
+    else shoal.visit(you.key, x)
   }
 
   function syncShoal(): void {
@@ -143,7 +154,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
     if (busy) again()
     const biome = camera.x + width / 2 < MOUTH ? 'rio' : 'mar'
     scene.draw(
-      { cam: camera, width, height, bottom: shot.bottom, ratio: pace.ratio, time, dt, light, scenery, actors: shoal.actors, specks: specks.shown(camera.x, skinOf(light, biome)), liquid, now: time, natal, squeeze: pulled.now() },
+      { cam: camera, width, height, bottom: shot.bottom, ratio: pace.ratio, time, dt, light, scenery, drunk: shot.drunk, actors: shoal.actors, specks: specks.shown(camera.x, skinOf(light, biome)), liquid, now: time, natal, squeeze: pulled.now() },
       canvas.width, canvas.height,
     )
     if (shown) return

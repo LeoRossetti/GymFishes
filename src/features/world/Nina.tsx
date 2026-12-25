@@ -56,6 +56,8 @@ export type Pets = Map<string, {
   at: () => Cat | null
   /** The water that fell in takes her along for `dt` seconds. */
   rock: (by: Shove, dt: number) => void
+  /** Something new is there. */
+  visit: (x: number, y: number) => void
   /** The same on a screen whose shore is pulled up, which `press` tells her. */
   seen: () => Cat | null
   press: (squeeze: Squeeze | null) => void
@@ -99,6 +101,7 @@ export function Nina({ shot, swimmer, width, still, pets, x, onReady }: { shot: 
         const { x: vx, y: vy } = her ? by(her.x, her.y) : { x: 0, y: 0 }
         if (vx || vy) nina.current?.push(vx * dt, vy * dt)
       },
+      visit: (px, py) => nina.current?.visit(px, py),
       seen() {
         const p = pressed()
         return p ? { ...p.cat, x: p.to.x, y: p.to.y, tall: p.cat.tall * p.to.k } : at()

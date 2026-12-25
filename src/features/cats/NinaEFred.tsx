@@ -11,6 +11,8 @@ export type NinaHandle = {
   eat(): void
   /** The water takes them along, that many px. */
   push(dx: number, dy: number): void
+  /** Something new is there: she goes over and gives it a paw. */
+  visit(x: number, y: number): void
   /** Her middle, in the px of `target`. */
   at(): P
 }
@@ -43,6 +45,7 @@ export function NinaEFred({ ref, water, size, target, place, still = false, hats
     tap: (tx, ty) => (still ? duo.under(tx, ty) !== null : duo.tap(tx, ty)),
     eat: () => { if (!still) duo.eat() },
     push: (dx, dy) => { if (!still) duo.push(dx, dy) },
+    visit: (tx, ty) => { if (!still) duo.visit(tx, ty) },
     at: () => ({ ...duo.cat.pos }),
   }), [duo, still])
 

@@ -55,8 +55,8 @@ export function RegisterSheet({ entry, kept, onClose }: Props) {
   const [zone, setZone] = useState<'garrafas' | 'teclado' | 'nota' | 'nova'>('garrafas')
   const { headRef, shoreRef, top, bottom: shore } = useFreeWater()
   // the river keeps the floor it had: another one would fall into place at every register, long after the sheet has gone
-  const [floor] = useState(() => currentShot()?.bottom)
-  const bottom = floor ?? shore
+  const [was] = useState(currentShot)
+  const bottom = was?.bottom ?? shore
   const reduced = useReducedMotion() ?? false
   /** How far the sheet is under its place just now: `motion` says it in px, or in its own heights. */
   const below = useRef<string | number>(reduced ? 0 : UNDER)
@@ -121,7 +121,7 @@ export function RegisterSheet({ entry, kept, onClose }: Props) {
       // on its way out it is only a picture: a tap is for the screen that is back
       className={`absolute inset-0 z-40 flex flex-col overflow-hidden ${leaving ? 'pointer-events-none' : ''}`}
     >
-      <Water biome={biome} top={top} bottom={bottom} cast={cast} fullMl={Math.max(GLASS_ML, ...cast.map((s) => s.ml ?? 0))} scale />
+      <Water biome={biome} top={top} bottom={bottom} cast={cast} fullMl={Math.max(GLASS_ML, ...cast.map((s) => s.ml ?? 0))} scale drunk={was?.drunk} />
       <motion.div ref={headRef} initial={{ opacity: onHoje ? 1 : 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2, ease: 'easeOut' }}>
         <Placar people={people} line={line} />
         <p className="mt-1 pb-3 text-center text-[15px] leading-5 font-medium">{when}</p>

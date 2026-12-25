@@ -79,6 +79,13 @@ export function anemona(): string {
     fill(shape([[48, 76], [60, 92], [90, 96], [122, 92], [134, 76], [90, 60]]), c.under) + row(12, 38, 40, 6.8, 80, c) + row(10, 34, 24, 7, 86, c) + row(7, 26, 11, 7, 90, c))
 }
 
+export const CORAIS = { width: 150, height: 176 }
+/** A corner of the reef: tube sponges over fire coral, and a small brain at their foot. */
+export function corais(): string {
+  const s = new Sheet(CORAIS)
+  return s.svg(put(sponge(s, { ...SPONGE, base: SPONGE.shade, shade: '#5F3731', light: '#A5604A' }), 96, 168, 1.9, 6) + put(sponge(s), 56, 170, 2.3, -5) + put(fireCoral(s), 112, 168, 0.95) + put(brainCoral(s, 58, 34, 9), 60, 170))
+}
+
 export const CHICOTES = { width: 150, height: 230 }
 /** Sea whips on the lip of the reef, leaning over the blue. */
 export function chicotes(): string {

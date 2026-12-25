@@ -35,6 +35,8 @@ export type Shot = {
   fullMl: number
   /** The thermometer at the right edge, and a name under each fish. */
   scale?: boolean
+  /** The river of a day: ml both drank together, which is how much of the scenery has grown. Without it all of it is there. */
+  drunk?: number
   /** Aquário: how far the panorama is scrolled, px. */
   scroll?: number
 }

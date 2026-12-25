@@ -62,6 +62,35 @@ describe('water that falls in', () => {
   })
 })
 
+describe('something new in the river', () => {
+  const alone = hoje({ cast: [me] })
+  it.each([60, 300])('at %d px: yours goes over for a look, stops beside it, and then lives on', (x) => {
+    const w = water(alone)
+    w.live(4)
+    w.shoal.visit('me', x)
+    let nearest = 999
+    w.live(4, () => (nearest = Math.min(nearest, Math.abs(w.of('me').mind.s.x - w.cam.x - x))))
+    expect(nearest).toBeLessThan(w.of('me').mind.s.length)
+    expect(Math.abs(w.of('me').mind.s.y - depthY(1000, alone))).toBeLessThan(30)
+    w.live(8)
+    expect(['paira', 'nada']).toContain(w.of('me').mind.act.name)
+  })
+
+  it('but never through somebody at its own level', () => {
+    const w = water(hoje({ cast: [me, { ...ana, ml: 1000 }] }))
+    w.live(6)
+    const [mine, other] = [w.of('me').mind, w.of('ana').mind]
+    const [here, there] = [mine.s.x - w.cam.x, other.s.x - w.cam.x]
+    w.shoal.visit('me', there + Math.sign(there - here) * 60)
+    expect(mine.act.name).not.toBe('olha a novidade')
+  })
+
+  it('nor for somebody who is not there', () => {
+    const w = water(alone)
+    expect(() => w.shoal.visit('ana', 100)).not.toThrow()
+  })
+})
+
 describe('the cast', () => {
   it('swims whole inside the free water, the one who drank more higher', () => {
     const w = water(hoje())

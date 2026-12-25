@@ -32,7 +32,7 @@ export function Hoje() {
   return (
     <Waterside
       shorePx={LAST_PX}
-      water={{ biome, cast, fullMl: Math.max(GLASS_ML, ...people.map((p) => p.ml)), scale: true }}
+      water={{ biome, cast, fullMl: Math.max(GLASS_ML, ...people.map((p) => p.ml)), scale: true, drunk: people.reduce((sum, p) => sum + p.ml, 0) }}
       head={
         <>
           <h1 className="sr-only">{STRINGS.hoje.titulo}</h1>

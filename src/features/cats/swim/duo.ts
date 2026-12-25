@@ -104,6 +104,7 @@ export class Duo {
       pos.y += dy
     }
   }
+  visit(x: number, y: number) { this.start(visit(this.scene, { x, y }), true) }
   eat() { this.start(this.meal(), true) }
   private *meal(): Act {
     yield* hurry(this.scene)

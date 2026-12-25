@@ -1,6 +1,7 @@
 // The painter's scenery: each layer turned into pixels once, one after another so that no frame waits, and stood where
 // the camera wants it.
 import { MOUTH, type Camera } from '../camera'
+import { newGrowth, notYet, sprout, type Stage } from '../growth'
 import { lightOf, waterAt } from '../light'
 import type { Biome, Layer } from '../scenery/types'
 import type { Gl, Rgb } from './gl'
@@ -11,7 +12,7 @@ const RATIO = 2
 /** The colours the scenery was painted for. */
 const PAINTED = lightOf('fundo-do-mar')
 
-type Stood = { layer: Layer; biome: Biome; nth: number; texture: WebGLTexture; /** 0..1, so that none pops in */ shown: number }
+type Stood = { layer: Layer; biome: Biome; nth: number; texture: WebGLTexture; /** 0..1, so that none pops in */ shown: number; stage: Stage }
 
 /** px of the texture filled per breath: painting a whole ground at once would hold up a few frames. */
 const STRIP = 384
@@ -50,11 +51,14 @@ const nearFirst = (a: { layer: Layer }, b: { layer: Layer }) => Math.abs(1 - a.l
 /** Seconds a water keeps its scenery once nobody looks at it. */
 const FORGOTTEN = 45
 
-export type Stand = { cam: Camera; /** The foot of the free water, px. */ bottom: number; width: number; height: number; time: number; light: Float32Array; /** 0 when the scenery is switched off */ on: number }
+export type Stand = { cam: Camera; /** The foot of the free water, px. */ bottom: number; width: number; height: number; time: number; light: Float32Array; /** 0 when the scenery is switched off */ on: number; /** What both drank, for the river of the day, and whether water still falls in. */ drunk: number | undefined; pouring: boolean }
 export type Backdrops = ReturnType<typeof newBackdrops>
+/** A new piece comes up out of the ground, there on the screen. */
+export type Sprouted = (foot: { x: number; y: number }) => void
 
-export function newBackdrops(g: Gl, arrived: () => void) {
+export function newBackdrops(g: Gl, arrived: () => void, sprouted: Sprouted) {
   const stood: Stood[] = []
+  const growth = newGrowth()
   /** When each water was last before the camera. */
   const seen = new Map<Biome, number>()
   let closed = false
@@ -70,7 +74,7 @@ export function newBackdrops(g: Gl, arrived: () => void) {
       const made = await pour(g, layer, gone).catch(() => null)
       if (gone()) return void (made && g.gl.deleteTexture(made))
       if (!made) continue
-      stood.push({ layer, biome, nth, texture: made, shown: 0 })
+      stood.push({ layer, biome, nth, texture: made, shown: 0, stage: notYet() })
       stood.sort((a, b) => a.nth - b.nth)
       arrived()
     }
@@ -88,44 +92,53 @@ export function newBackdrops(g: Gl, arrived: () => void) {
   }
 
   function stand(s: Stood, { cam, bottom, width, height, time, light, on }: Stand): Plane | null {
-    const { layer: l, biome } = s
-    const x = l.x - (cam.x - (biome === 'mar' ? MOUTH : 0)) * l.parallax
+    const { layer: l, biome, stage: { up, plain } } = s
+    if (plain <= 0) return null
+    // plants come up out of the ground, animals come in from the side
+    const [tallness, aside] = l.roam ? [1, (1 - up) ** 2 * -90] : [l.anchor === 'fill' ? 1 : sprout(up), 0]
+    const swims = l.roam ? 2 * Math.PI * (time * l.roam.hz + l.x * 0.01) : 0
+    const x = l.x - (cam.x - (biome === 'mar' ? MOUTH : 0)) * l.parallax + aside + (l.roam?.x ?? 0) * Math.sin(swims)
     // far things sink more slowly than the camera dives, as they pass more slowly; those before the fish are on the shore at once
     const stands = l.parallax > 1 ? Math.max(bottom, cam.floor) : bottom + (cam.floor - bottom) * l.parallax
-    const y = l.anchor === 'surface' ? cam.surface : stands - (l.lift ?? 0) - l.height
+    const y = l.anchor === 'surface' ? cam.surface : stands - (l.lift ?? 0) - l.height * tallness + (l.roam?.y ?? 0) * Math.sin(swims * 1.7)
     const soft = l.parallax < 0.9 ? 320 : 150
     // the other water's planes end at the river's mouth
     if (!l.through && (biome === 'rio' ? cam.x > MOUTH + soft + 150 : cam.x + width < MOUTH - soft - 150)) return null
     const [left, wide, lean] = [l.repeat ? 0 : x, l.repeat ? width : l.width, l.sway?.amp ?? 0]
     if (left + wide + lean < 0 || left - lean > width || y > height || y + l.height < 0) return null
     // the water just got deeper and the camera is still on its way: the bed reaches the shore all the same
-    const tall = l.anchor === 'floor' && l.parallax === 1 && !l.lift ? Math.max(l.height, bottom - y) : l.height
+    const tall = l.anchor === 'floor' && l.parallax === 1 && !l.lift ? Math.max(l.height, bottom - y) : l.height * tallness
     const [top, foot] = [Math.max(y, 0), Math.min(y + tall, height)]
     const deep = (at: number) => Math.min(1, Math.max(0, (at - cam.surface - cam.pad) / Math.max(1, cam.floor - cam.surface - 2 * cam.pad)))
     const middle = deep((top + foot) / 2)
     return {
       texture: s.texture,
       box: [left, y, wide, tall],
-      tall: tall / l.height,
+      tall: tall / (l.height * tallness),
       uv: l.repeat ? [-x / l.width, width / l.width] : [0, 1],
       sway: l.sway ? [lean, time * l.sway.hz * 2 * Math.PI + l.x] : [0, 0],
       sea: biome === 'mar',
       through: l.through === true,
       soft,
-      alpha: s.shown * on,
+      alpha: s.shown * on * plain,
       dry: l.anchor === 'surface',
       tint: tintOf(light, biome, middle * cam.ink, middle * 2000),
       haze: l.haze ?? 0,
       water: [waterAt(light, biome, deep(top) * cam.ink), waterAt(light, biome, deep(foot) * cam.ink)],
-      span: [(top - y) / l.height, (foot - y) / l.height],
+      span: [(top - y) / (l.height * tallness), (foot - y) / (l.height * tallness)],
     }
   }
 
   /** What stands before the camera now, back to front: behind the fish, and in front of them. */
   function planes(at: Stand, dt: number): { back: Plane[]; front: Plane[] } {
     const out: { back: Plane[]; front: Plane[] } = { back: [], front: [] }
+    growth.step(at.drunk)
     for (const s of stood) {
       s.shown = dt > 0 ? Math.min(1, s.shown + dt / 0.6) : 1
+      const { x, width, lift = 0, anchor, parallax, roam } = s.layer
+      const begins = growth.piece(s.stage, s.layer, { pouring: at.pouring, dt: dt || Infinity })
+      const middle = x + (s.biome === 'mar' ? MOUTH : 0) - at.cam.x + width / 2
+      if (begins && anchor === 'floor' && parallax === 1 && !roam && middle > 0 && middle < at.width) sprouted({ x: middle, y: at.bottom - lift })
       const plane = at.on > 0 ? stand(s, at) : null
       if (plane) (s.layer.parallax > 1 ? out.front : out.back).push(plane)
     }

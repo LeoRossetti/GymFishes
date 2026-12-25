@@ -7,12 +7,14 @@ const both = ['rio', 'mar'] as const
 /** The phones it is made for, narrow to wide. */
 const SCREENS = [375, 393, 430]
 
-/** Parses, is as large as it says, and every number in it is one. */
+/** Parses, has the proportions of the box it is put in, and every number in it is one. */
 function sound(svg: string, width: number, height: number): void {
   const doc = new DOMParser().parseFromString(svg, 'image/svg+xml')
   expect(doc.querySelector('parsererror')).toBeNull()
   const root = doc.documentElement
-  expect([root.tagName, root.getAttribute('width'), root.getAttribute('height')]).toEqual(['svg', String(width), String(height)])
+  const [w, h] = [Number(root.getAttribute('width')), Number(root.getAttribute('height'))]
+  expect(root.tagName).toBe('svg')
+  expect(Math.abs((w * height) / (h * width) - 1)).toBeLessThan(0.01)
   expect(svg).not.toMatch(/NaN|undefined|Infinity/)
   const ids = [...doc.querySelectorAll('[id]')].map((e) => e.id)
   expect(new Set(ids).size).toBe(ids.length)
@@ -20,9 +22,12 @@ function sound(svg: string, width: number, height: number): void {
 }
 
 const left = (l: Layer, scroll: number) => l.x - scroll * l.parallax
+const inSight = (l: Layer, scroll: number, screen: number) => left(l, scroll) < screen && left(l, scroll) + l.width > 0
 
 describe.each(both)('the scenery of %s', (biome) => {
   const { width, home, layers } = backdropOf(biome)
+  /** What every screen but Hoje shows. */
+  const always = layers.filter((l) => !l.daily)
 
   it('is made of sound drawings', () => {
     expect(new Set(layers.map((l) => l.id)).size).toBe(layers.length)
@@ -32,7 +37,7 @@ describe.each(both)('the scenery of %s', (biome) => {
   it('stands at home on every phone, without a leaf in the way of the numbers', () => {
     for (const screen of SCREENS) {
       expect(home + screen).toBeLessThanOrEqual(width)
-      const floating = layers.filter((l) => l.anchor === 'surface' && left(l, home) < screen && left(l, home) + l.width > 0)
+      const floating = always.filter((l) => l.anchor === 'surface' && inSight(l, home, screen))
       expect(floating.map((l) => l.id)).toEqual([])
     }
   })
@@ -40,7 +45,27 @@ describe.each(both)('the scenery of %s', (biome) => {
   it('never shows more than 12 planes at once', () => {
     for (const screen of SCREENS)
       for (let scroll = 0; scroll <= width - screen; scroll += 10)
-        expect(layers.filter((l) => left(l, scroll) < screen && left(l, scroll) + l.width > 0).length).toBeLessThanOrEqual(12)
+        expect(always.filter((l) => inSight(l, scroll, screen)).length).toBeLessThanOrEqual(12)
+  })
+
+  it('on a day, has something new in sight for each half litre up to 3 L, and most of it stands on the ground', () => {
+    const steps = [500, 1000, 1500, 2000, 2500, 3000]
+    for (const screen of SCREENS)
+      for (const ml of steps) {
+        // enough of it to be noticed
+        const news = layers.filter((l) => l.from === ml && Math.min(screen, left(l, home) + l.width) - Math.max(0, left(l, home)) > 24)
+        expect(news.map((l) => l.id), `${ml} ml at ${screen} px`).not.toEqual([])
+      }
+    expect(new Set(layers.map((l) => l.from ?? 0))).toEqual(new Set([0, ...steps]))
+  })
+
+  it('on a full day, is light enough for a phone and leaves the thermometer alone', () => {
+    for (const screen of SCREENS) {
+      const there = layers.filter((l) => inSight(l, home, screen))
+      // the animals are a few hundred px each
+      expect(there.filter((l) => !l.roam).length).toBeLessThanOrEqual(12)
+      for (const l of there) if (l.anchor === 'surface') expect(left(l, home) + l.width, l.id).toBeLessThan(screen - 72)
+    }
   })
 
   it('has far planes and ground from one end of its water to the other', () => {

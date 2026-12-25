@@ -10,7 +10,7 @@ import type { Squeeze } from '../squeeze'
 import { bendSpine, newSpine } from '../swim/spine'
 import { shapeAt } from './animal'
 import type { Animals } from './animals'
-import { newBackdrops } from './backdrop'
+import { newBackdrops, type Sprouted } from './backdrop'
 import type { Gl } from './gl'
 import { newHats, type Hats } from './hat'
 import { lookOf } from './look'
@@ -24,13 +24,13 @@ const RISES = 0.68
 /** The water and what stands far off need no more than this. */
 const BEHIND = 2
 
-export type Frame = { cam: Camera; width: number; height: number; bottom: number; ratio: number; time: number; dt: number; light: Float32Array; scenery: number; actors: readonly Actor[]; specks: readonly Speck[]; liquid: Liquid; now: number; /** Santa hats on. */ natal: boolean; /** The river while the shore is pulled up. */ squeeze: Squeeze | null }
+export type Frame = { cam: Camera; width: number; height: number; bottom: number; ratio: number; time: number; dt: number; light: Float32Array; scenery: number; /** What both drank, on the river of a day. */ drunk: number | undefined; actors: readonly Actor[]; specks: readonly Speck[]; liquid: Liquid; now: number; /** Santa hats on. */ natal: boolean; /** The river while the shore is pulled up. */ squeeze: Squeeze | null }
 
-/** `arrived`: one more piece of the scenery is ready. */
-export function newScene(g: Gl, animals: Animals, arrived: () => void) {
+/** `arrived`: one more piece of the scenery is ready. `sprouted`: one of the day begins to grow. */
+export function newScene(g: Gl, animals: Animals, arrived: () => void, sprouted: Sprouted) {
   const { gl } = g
   const water = waterPrograms(gl, g.gridVao, g.gridCount)
-  const backdrops = newBackdrops(g, arrived)
+  const backdrops = newBackdrops(g, arrived, sprouted)
   const spine = newSpine()
   let hats: Hats | null = null
   const behind = gl.createTexture()
@@ -78,7 +78,7 @@ export function newScene(g: Gl, animals: Animals, arrived: () => void) {
     if (cam.x + width > MOUTH - 160) void backdrops.want('mar', f.now)
     backdrops.forget(f.now)
     const biome: Biome = cam.x + width / 2 < MOUTH ? 'rio' : 'mar'
-    const { back, front } = backdrops.planes({ cam, bottom: f.bottom - (squeeze?.lift ?? 0), width, height, time: f.time, light: f.light, on: f.scenery }, f.dt)
+    const { back, front } = backdrops.planes({ cam, bottom: f.bottom - (squeeze?.lift ?? 0), width, height, time: f.time, light: f.light, on: f.scenery, drunk: f.drunk, pouring: liquid.stream.long > 0 }, f.dt)
     const [far, light] = [Math.min(BEHIND, ratio), skinOf(f.light, biome)]
     gl.activeTexture(gl.TEXTURE1)
     gl.bindTexture(gl.TEXTURE_2D, null)

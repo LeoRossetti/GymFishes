@@ -23,6 +23,12 @@ export type Layer = {
   haze?: number
   /** Goes on under the other water where the two meet: the World does not fade it there. */
   through?: boolean
+  /** The river of the day: ml both drank together before it is there. Without one it always is. */
+  from?: number
+  /** Only in the river of a day; the whole scenery that every other screen shows does without it. */
+  daily?: boolean
+  /** An animal: it goes to and fro by `x` and `y` px, once in 1 / `hz` seconds, and comes in from the side. */
+  roam?: { x: number; y: number; hz: number }
   /** A far, hazy plane: a texture at ratio 1 is enough. */
   soft?: boolean
 }
