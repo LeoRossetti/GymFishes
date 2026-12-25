@@ -89,7 +89,7 @@ export function clearShot(): void {
   held.length = 0
   shot = null
   written = ''
-  panned = null
+  panned = view = null
   lifted.shore = lifted.sheet = undefined
 }
 
@@ -102,6 +102,17 @@ const pans = channel<[]>()
 export const onScroll = pans.on
 /** Where the panorama is now; nothing for a screen that stands still. */
 export const scrollNow = () => (shot?.scroll === undefined ? undefined : (panned ?? shot.scroll))
+
+/** Where the picture has the camera in the panorama, which glides in from another tab before it stands where the scroll is. For whoever lies on the bed. */
+export function setView(x: number): void {
+  if (x === view) return
+  view = x
+  views.say()
+}
+let view: number | null = null
+const views = channel<[]>()
+export const onView = views.on
+export const viewNow = () => view
 
 /** The ground on its way up, px over the `bottom` of its shot: straight from the scroll or the animation, like `setScroll`. Null when it leaves. */
 export function setLift(by: 'shore' | 'sheet', px: null): void

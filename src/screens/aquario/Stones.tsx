@@ -6,7 +6,7 @@ import { Stone, stoneOf } from './Stone'
 
 type Props = { secrets: readonly Item[]; screen: number; layer: Ref<HTMLDivElement>; onOpen: (item: Item) => void }
 
-/** The secrets, each on the river bed under its own stone. Pinned, and moved by hand in step with the canvas. */
+/** The secrets, each on the river bed under its own stone. Pinned, and moved by hand to where the canvas has the bed. */
 export function Stones({ secrets, screen, layer, onOpen }: Props) {
   return (
     <div className="sticky left-0 h-full overflow-clip" style={{ width: screen }}>

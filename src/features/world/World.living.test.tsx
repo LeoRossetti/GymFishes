@@ -1,7 +1,7 @@
 import { act, fireEvent, render, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Host } from './engine'
-import { clearShot, useShot, type Shot } from './shot'
+import { clearShot, onView, useShot, viewNow, type Shot } from './shot'
 import { squeezeOf } from './squeeze'
 import { World } from './World'
 
@@ -45,6 +45,18 @@ describe('World with the living water', () => {
     expect(still()).not.toBeNull()
     act(() => host.living())
     expect(still()).not.toBeNull()
+  })
+
+  it('says where the camera is, for whoever lies on the bed', async () => {
+    const { host } = await living()
+    act(() => host.living())
+    const heard = vi.fn()
+    const off = onView(heard)
+    host.moved(250, [], null)
+    expect(viewNow()).toBe(250)
+    host.moved(250, [], null)
+    expect(heard).toHaveBeenCalledTimes(1)
+    off()
   })
 
   it('lets go of the scale only once it is back in its place: it does not glide after the shore', async () => {

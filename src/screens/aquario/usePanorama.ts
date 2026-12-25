@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useReducedMotion } from 'motion/react'
-import { setScroll } from '@/features/world/shot'
+import { onView, setScroll, viewNow } from '@/features/world/shot'
 import { mouseScroll } from './mouse'
 import { clampScroll, pageAt, PAGES, stopOf } from './panorama'
 
@@ -13,8 +13,8 @@ const TURNS = 8
 
 /**
  * The sideways scroll of the Aquário: a native scroller over the canvas that comes to rest on pages. While it moves, the
- * water and `layer` (what lies on the bed) hear of it straight from the event; React only learns which page is in front,
- * and where it came to rest.
+ * water hears of it straight from the event, and `layer`, what lies on the bed, goes where the water has the camera;
+ * React only learns which page is in front, and where it came to rest.
  */
 export function usePanorama(start: number) {
   const scroller = useRef<HTMLDivElement>(null)
@@ -43,13 +43,18 @@ export function usePanorama(start: number) {
     watch.observe(el)
     return () => watch.disconnect()
   }, [])
+  const lay = useCallback(() => {
+    const at = viewNow() ?? clampScroll(scroller.current?.scrollLeft ?? 0, screen)
+    if (layer.current) layer.current.style.transform = `translate3d(${-at}px, 0, 0)`
+  }, [screen])
+  useLayoutEffect(() => onView(lay), [lay])
   useLayoutEffect(() => {
     from.current = front.current
     const at = stopOf(front.current, screen)
     if (scroller.current) scroller.current.scrollLeft = at
-    if (layer.current) layer.current.style.transform = `translate3d(${-at}px, 0, 0)`
+    lay()
     setRest(at)
-  }, [screen])
+  }, [screen, lay])
   useEffect(() => () => clearTimeout(rest.current), [])
 
   const onScroll = useCallback(() => {
@@ -57,7 +62,7 @@ export function usePanorama(start: number) {
     if (!el) return
     const at = clampScroll(el.scrollLeft, screen)
     setScroll(at)
-    if (layer.current) layer.current.style.transform = `translate3d(${-at}px, 0, 0)`
+    lay()
     front.current = pageAt(at, screen)
     setPage(front.current)
     if (Math.abs(at - stopOf(front.current, screen)) < 2) from.current = front.current
@@ -74,7 +79,7 @@ export function usePanorama(start: number) {
       led.current = false
       setRest(at)
     }, RESTED)
-  }, [screen])
+  }, [screen, lay])
 
   const goTo = useCallback(
     (to: number, smooth = true) => {

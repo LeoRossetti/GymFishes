@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { SINCE } from '@/features/fish/catalog'
 import { artNow } from '@/features/fish/svg'
 import type { UnlockEntry } from '@/features/fish/unlocks'
-import { clearShot, currentShot, emitTap, scrollNow } from '@/features/world/shot'
+import { clearShot, currentShot, emitTap, scrollNow, setView } from '@/features/world/shot'
 import { addDays, dateAtNoon } from '@/lib/dates'
 import { renderWithProviders } from '@/test/utils'
 import { Aquario } from './Aquario'
@@ -105,6 +105,17 @@ describe('Aquário', () => {
     })
     expect(scrollNow()).toBe(300)
     await waitFor(() => expect(currentShot()?.scroll).toBe(300))
+  })
+
+  it('the stones lie on the bed: where the water has the camera, also while that is still on its way here', () => {
+    act(() => setView(388))
+    renderWithProviders(<Aquario />)
+    const bed = () => screen.getAllByRole('button', { name: /^Peixe secreto/ })[0]!.parentElement!.style.transform
+    expect(bed()).toBe('translate3d(-388px, 0, 0)')
+    act(() => setView(120))
+    expect(bed()).toBe('translate3d(-120px, 0, 0)')
+    act(() => setView(0))
+    expect(bed()).toBe('translate3d(0px, 0, 0)')
   })
 
   it('lets go of a page once a finger has clearly left it, so that a thumb swipe turns it', async () => {

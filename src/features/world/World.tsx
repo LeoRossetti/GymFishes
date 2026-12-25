@@ -4,7 +4,7 @@ import { homeOf } from './camera'
 import type { Water } from './engine'
 import { moveTags, NameTags, type Place } from './NameTags'
 import { Nina, type Pets } from './Nina'
-import { currentShot, emitTap, onScroll, scrollNow, subscribeShot } from './shot'
+import { currentShot, emitTap, onScroll, scrollNow, setView, subscribeShot } from './shot'
 import { StillWater } from './StillWater'
 import type { Squeeze } from './squeeze'
 import { moveMarks, Thermometer } from './Thermometer'
@@ -39,6 +39,7 @@ export function World() {
     // straight to where the panorama stands: while the camera glides in from another tab, she stays in the picture
     const at = scrollNow()
     x.current = at ?? to
+    setView(to)
     if (strip.current) strip.current.style.transform = at === undefined ? '' : `translateX(${-at}px)`
   }, [])
 
