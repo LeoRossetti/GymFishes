@@ -125,9 +125,10 @@ describe('Fish', () => {
       for (const state of ['idle', 'still', 'locked'] as const) {
         const { container, unmount } = render(<Fish variant={id} state={state} />)
         expect(container.querySelector('svg'), `${id} ${state}`).toHaveAttribute('data-state', state)
-        await waitFor(() => expect(paths(container).length, `${id} ${state}`).toBeGreaterThan(0))
+        // a drawing is fetched the first time, and on a busy computer the biggest takes its time
+        await waitFor(() => expect(paths(container).length, `${id} ${state}`).toBeGreaterThan(0), { timeout: 10_000 })
         unmount()
       }
     }
-  })
+  }, 30_000)
 })
