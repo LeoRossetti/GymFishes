@@ -38,6 +38,9 @@ const CLEAR = 16
 /** px a fish may stray from the level of what it drank, one that never stops and climbs as it goes, and those they have for it at the ends of the scale. */
 const [SLACK, TIGHT, EASE] = [13, 3, 6]
 
+/** Seconds from one little show to the next, whoever puts it on. */
+const GAP = [2, 5] as const
+
 const seedOf = (key: string) => [...key].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7)
 
 export type Shoal = ReturnType<typeof newShoal>
@@ -46,7 +49,7 @@ export type Shoal = ReturnType<typeof newShoal>
 export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floor(Math.random() * 1e9), blow: (b: Bubble) => void = () => {}) {
   const rnd = random(seed)
   const spots: Spot[] = []
-  const stage: Stage = { now: 0, freeAt: 1.5, gap: [2, 5], quiet: 0 }
+  const stage: Stage = { now: 0, freeAt: 1.5, gap: GAP, quiet: 0 }
   const knocks = noKnocks()
   const later: { at: number; run: () => void }[] = []
   const shoal = { actors: [] as Actor[], /** Where Nina is, for the screens that hold her. */ cat: null as Cat | null, sync, step, rest, under, tap, hold, feed, calm: () => stage.quiet }
@@ -205,6 +208,11 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
   /** Further out than a nudge brings it back. */
   const outside = ({ s, pond }: Mind) => s.x < pond.left - s.length * 0.2 || s.x > pond.right + s.length * 0.2
   const visible = ({ mind: { s } }: Actor, x: number) => s.x + s.length * 0.6 > x && s.x - s.length * 0.6 < x + width
+  /** On a page of the panorama that nobody sees: it rests at home until somebody does. */
+  function resting(a: Actor, { x }: Camera): boolean {
+    const tank = tankOf(a)
+    return tank !== undefined && (tank.right < x || tank.left > x + width) && !visible(a, x)
+  }
 
   function step(dt: number, cam: Camera, w: number): void {
     width = w
@@ -222,6 +230,10 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
     partWays(shoal.actors, dt)
     const [dx, dy, tall] = [cam.x - last.x, cam.surface - last.surface, (cam.floor - cam.surface) / Math.max(1, last.floor - last.surface)]
     const before = new Map<Actor, { x: number; y: number }>()
+    const away = new Set(shoal.actors.filter((a) => resting(a, cam)))
+    // those take their turn to show off all the same, or the ones in view would do nothing else
+    const share = shoal.actors.length / Math.max(1, shoal.actors.length - away.size)
+    stage.gap = [GAP[0] * share, GAP[1] * share]
     for (const a of shoal.actors) {
       const { mind } = a
       const { s } = mind
@@ -235,11 +247,15 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
       s.y = mind.band ? s.y + dy * 0.35 : cam.surface + (s.y - last.surface) * tall
       grow(a, ease(s.length, fits(a), dt, 0.28))
       water(a, cam)
+      if (away.has(a)) {
+        s.x = clamp(s.x, mind.pond.left + s.length * 0.5, mind.pond.right - s.length * 0.5)
+        continue
+      }
       if (outside(mind) && mind.act.name !== 'nada') mind.act = goTo(mind, (mind.pond.left + mind.pond.right) / 2, mind.band?.y ?? s.y, { speed: Math.max(1.2, mind.sp.speed) })
       before.set(a, { x: s.x, y: s.y })
       think(mind, dt, stage)
     }
-    mingle(shoal.actors.filter((a) => !a.swimmer.ghost && !a.leaving).map((a) => a.mind), dt)
+    mingle(shoal.actors.filter((a) => !a.swimmer.ghost && !a.leaving && !away.has(a)).map((a) => a.mind), dt)
     if (shot) for (const [a, was] of before) contain(a, was, glassOf(a, cam, shot), dt)
     for (const a of shoal.actors) if (!a.leaving) follow(a, cam, dt)
     shoal.actors = shoal.actors.filter((a) => a.shown > 0 || !a.leaving)

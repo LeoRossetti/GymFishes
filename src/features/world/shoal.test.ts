@@ -8,6 +8,7 @@ import { newShoal } from './shoal'
 import { extentOf } from './extent'
 import { sizeOf } from './size'
 import { boxed } from './testing'
+import { HABITS } from './swim/habits'
 import type { Cat } from './sides'
 import type { Mind } from './swim/brain'
 
@@ -286,16 +287,17 @@ describe('worn fish stay whole in the picture', () => {
   })
 })
 
+const PAGES = [
+  ['guppy', 'betta', 'goldfish', 'neon', 'corydora'],
+  ['colisa', 'tucunare', 'dourado', 'tambaqui'],
+  ['pleco', 'pintado', 'pirarucu'],
+  ['clownfish', 'pufferfish', 'mahimahi', 'grouper'],
+  ['barracuda', 'tuna', 'sailfish'],
+  ['shark', 'whale'],
+] as const
+
 describe('the Aquário, page by page', () => {
   const THIRD = 1107
-  const PAGES = [
-    ['guppy', 'betta', 'goldfish', 'neon', 'corydora'],
-    ['colisa', 'tucunare', 'dourado', 'tambaqui'],
-    ['pleco', 'pintado', 'pirarucu'],
-    ['clownfish', 'pufferfish', 'mahimahi', 'grouper'],
-    ['barracuda', 'tuna', 'sailfish'],
-    ['shark', 'whale'],
-  ] as const
   /** How far inside its page the worst placed fish is, px; and how much of the time two lie over each other. */
   const live = (cast: Swimmer[], scroll: number, seconds: number, each: (w: ReturnType<typeof water>, t: number) => void = () => {}) => {
     const w = water(aquario(scroll, cast))
@@ -490,6 +492,68 @@ describe('sizeOf', () => {
     const all = (fish: Swimmer['fish']) => sizeOf({ key: '', fish, ml: null })
     expect(pair('whale') / pair('neon')).toBeLessThan(1.6)
     expect(all('whale') / all('neon')).toBeGreaterThan(3)
+  })
+})
+
+describe('the pages of the Aquário that nobody sees', () => {
+  const pages = PAGES.map((page, i) => page.map((f) => roams(f, f, i * 500)))
+  const all = pages.flat()
+
+  it('their fish rest, and swim on from there when their page comes', () => {
+    const w = water(aquario(0, all))
+    w.live(1)
+    const { s } = w.of('shark').mind
+    const [here, clock] = [{ x: s.x, y: s.y }, s.clock]
+    w.live(4)
+    expect({ x: s.x, y: s.y }).toEqual(here)
+    expect(s.clock).toBe(clock)
+    w.show(aquario(2500, all))
+    w.live(DT)
+    expect(Math.abs(s.x - here.x)).toBeLessThan(5)
+    w.live(2)
+    expect(s.clock).toBeGreaterThan(clock + 1.9)
+  })
+
+  it('are followed by their water when a sheet makes it smaller', () => {
+    const w = water(aquario(0, all))
+    w.live(2)
+    w.show({ ...aquario(0, all), bottom: 420 })
+    w.live(3)
+    w.show({ ...aquario(2500, all), bottom: 420 })
+    w.live(DT)
+    const { s, sp } = w.of('shark').mind
+    expect(s.y + extentOf(s, sp.gait, body).down).toBeLessThan(420 - 60)
+  })
+
+  it('one that is far from home when nobody sees it is home at once', () => {
+    const cast = all.map((s) => (s.key === 'shark' ? { ...s, ml: 1000, size: 250 } : s))
+    const w = water(aquario(0, cast))
+    w.live(3)
+    expect(w.of('shark').mind.s.x).toBeLessThan(W)
+    w.show(aquario(0, all))
+    w.show(aquario(1000, all))
+    w.live(2)
+    const { s, sp } = w.of('shark').mind
+    expect(s.x - extentOf(s, sp.gait, body).left).toBeGreaterThan(2500 - 1)
+    expect(s.x + extentOf(s, sp.gait, body).right).toBeLessThan(2500 + W + 1)
+  })
+
+  it('leave their turn to show off with the others: the page in view is as calm as ever', () => {
+    let feats = 0
+    pages.forEach((page, i) => {
+      const w = water(aquario(i * 500, all))
+      const last = new Map<string, unknown>()
+      w.live(60, () => {
+        for (const f of page) {
+          const { recent } = w.of(f.key).mind
+          if (last.get(f.key) !== recent && String(recent.at(-1)) in HABITS) feats++
+          last.set(f.key, recent)
+        }
+      })
+    })
+    // each of the 21 about once in 77 s
+    expect(feats).toBeGreaterThan(8)
+    expect(feats).toBeLessThan(26)
   })
 })
 
