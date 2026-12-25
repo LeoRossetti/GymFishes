@@ -69,6 +69,22 @@ describe('left alone', () => {
     run(duo, 6)
     expect(duo.cat.pos.y).toBeGreaterThan(500)
   })
+
+  it.each([400, 480])('a register takes her up to %i first, in a hurry, and there she eats', (y) => {
+    const duo = make(90, { x: 200, y: 540 })
+    const { cat } = duo
+    run(duo, 3)
+    // the meal is heard a moment before the new amount
+    duo.eat()
+    run(duo, 0.1)
+    duo.set({ water, size: 90, target: { x: 200, y } })
+    run(duo, 3)
+    expect(Math.abs(cat.pos.y - y)).toBeLessThan(22)
+    const meals: number[] = []
+    run(duo, 7, () => { if (cat.mode === 'eat') meals.push(Math.abs(cat.pos.y - y)) })
+    expect(meals.length).toBeGreaterThan(20)
+    expect(Math.max(...meals)).toBeLessThan(30)
+  })
 })
 
 describe('a finger on the glass', () => {
@@ -153,8 +169,8 @@ describe('feeding time', () => {
     const duo = make()
     run(duo, 1)
     duo.eat()
-    duo.step(1 / 60)
     const falling = () => duo.crumbs.slots.filter((s) => s.shown > 0).length
+    run(duo, 0.5)
     expect(falling()).toBeGreaterThan(2)
     let ate = false
     run(duo, 9, () => { ate ||= duo.cat.mode === 'eat' })

@@ -1,7 +1,7 @@
 import { rnd, type P, type Water } from '../math'
 import { ACTS, arrive, go } from './acts'
 import { startle } from './acts-fred'
-import { feast } from './acts-food'
+import { feast, hurry } from './acts-food'
 import { alarm, bolt, glance, slap, visit } from './acts-touch'
 import { Cat } from './cat'
 import { Drifters } from './drifters'
@@ -95,7 +95,11 @@ export class Duo {
     else this.start(glance(scene, at), true)
     return !!who
   }
-  eat() { this.start(feast(this.scene), true) }
+  eat() { this.start(this.meal(), true) }
+  private *meal(): Act {
+    yield* hurry(this.scene)
+    yield* feast(this.scene)
+  }
 
   private start(act?: Act, busy = false) {
     settle(this.scene)

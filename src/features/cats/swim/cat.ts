@@ -29,6 +29,8 @@ export class Cat {
   mode: NinaMode = 'paddle'
   t = 0
   goal: P | null = null
+  /** How many times her cruising speed. */
+  haste = 1
   /** What her eyes follow; nothing means us. */
   look: P | null = null
   want = { wide: 0, arm: 0, tilt: 0 }
@@ -195,7 +197,7 @@ export class Cat {
       const [gx, gy] = goal ? [goal.x - pos.x, goal.y - pos.y] : [0, 0]
       const far = Math.hypot(gx, gy)
       if (goal && Math.abs(gx) > 14 * k) this.dir = gx > 0 ? 1 : -1
-      const speed = goal ? PACE * k * push * smooth(far / (34 * k)) : 0
+      const speed = goal ? PACE * this.haste * k * push * smooth(far / (34 * k)) : 0
       vel.x = ease(vel.x, far ? (gx / far) * speed : 0, dt, 0.45)
       vel.y = ease(vel.y, far ? (gy / far) * speed : 0, dt, 0.45)
     }

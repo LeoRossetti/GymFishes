@@ -18,6 +18,7 @@ export type Script = (s: Scene) => Act
 /** Puts them back to swimming, whatever was going on. */
 export function settle({ cat, fish }: Scene) {
   cat.goal = null
+  cat.haste = 1
   cat.look = null
   cat.want = { wide: 0, arm: 0, tilt: 0 }
   cat.play('paddle')

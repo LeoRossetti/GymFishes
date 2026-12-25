@@ -63,6 +63,21 @@ function* miss({ cat, fish }: Scene, crumb: Loose, at: P): Act {
   fish.release()
 }
 
+/** She has drunk: up to where that is, and quick. She hears of the food a moment before she hears how much it was. */
+export function* hurry(s: Scene): Act {
+  const { cat } = s
+  const { x } = cat.pos
+  cat.want.wide = 1
+  cat.haste = 2.4
+  for (let [t, off] = [0, 0]; t < 4 && (t < 0.25 || off > 16 * cat.k); ) {
+    cat.goal = { x, y: cat.inside(s.home).y }
+    t += yield
+    off = Math.abs(cat.goal.y - cat.pos.y)
+  }
+  cat.goal = null
+  cat.haste = 1
+}
+
 /** Feeding time: three for her, and one for Fred a little farther on. */
 export function* feast(s: Scene): Act {
   const { cat } = s
