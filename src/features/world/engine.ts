@@ -58,6 +58,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
   let shown = false
   let natal = isNatal()
   let breath = rnd.between(4, 9)
+  let stale = false
   /** A fish was drawn in the last frame: that one took long whatever the screen can do. */
   let busy = false
 
@@ -84,6 +85,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
   }
 
   function resize(): void {
+    stale = false
     const box = canvas.parentElement
     if (!box) return
     // never more than the window: without its styles the canvas would grow its own box
@@ -142,6 +144,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
   /** Everything in its place at once, and nothing moves until the next change. */
   function rest(): void {
     raf = 0
+    if (stale) resize()
     const shot = shotNow()
     if (!shot || !cam || !width) return
     settleCamera(cam, aimAt(shot))
@@ -161,6 +164,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
     const ms = now - last
     if (ms < SHORTEST) return
     last = now
+    if (stale) resize()
     const shot = shotNow()
     if (!shot || !cam || !width) return
     if (shown && !busy && paced(pace, ms)) resize()
@@ -187,7 +191,11 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
     raf = requestAnimationFrame(frame)
   }
 
-  const sized = new ResizeObserver(resize)
+  // it is told after the picture of this frame is made, and a new size wipes that: the next one begins with it
+  const sized = new ResizeObserver(() => {
+    stale = true
+    again()
+  })
   if (canvas.parentElement) sized.observe(canvas.parentElement)
   document.addEventListener('visibilitychange', wake)
   const relight = () => {
