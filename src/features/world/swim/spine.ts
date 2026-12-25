@@ -75,18 +75,23 @@ function along(joints: Float32Array, t: number): number {
  * waves; `from` only moves the weight of it back (a tuna) or forward (a pintado).
  */
 export function envelope(s: number, gait: Gait): number {
-  const x = Math.max(0, s) ** (1 + (gait.from - 0.4) * 1.2)
+  const x = Math.max(0, s) ** weight(gait)
   return gait.amp * (0.2 - 0.825 * x + 1.625 * x * x)
 }
+const weight = (gait: Gait) => 1 + (gait.from - 0.4) * 1.2
 
 /** However hard it beats, a stroke never folds the tail further than this out of our sight. */
 const WIDEST = 0.85
 
-/** The sideways angle the travelling wave adds at s. The head only takes its small recoil. */
+/** The sideways angle the travelling wave adds at s: the slope of envelope times sine. The head only takes its small recoil. */
 export function waveAngle(s: number, gait: Gait, phase: number, beat: number): number {
-  const h = 0.02
-  const at = (q: number) => envelope(q, gait) * Math.sin((2 * Math.PI * q) / gait.wave - phase)
-  return WIDEST * Math.tanh((((at(s + h) - at(s - h)) / (2 * h)) * beat) / WIDEST)
+  const [w, k] = [weight(gait), (2 * Math.PI) / gait.wave]
+  const q = Math.max(1e-3, s)
+  const x = q ** w
+  const wide = 0.2 - 0.825 * x + 1.625 * x * x
+  const wider = ((3.25 * x - 0.825) * x * w) / q
+  const at = k * q - phase
+  return WIDEST * Math.tanh((gait.amp * (wider * Math.sin(at) + wide * k * Math.cos(at)) * beat) / WIDEST)
 }
 
 /** Edge-on is no way to be seen: the back half goes through it at twice the speed of the turn. */
