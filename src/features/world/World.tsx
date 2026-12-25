@@ -155,9 +155,10 @@ export function World() {
       {covered ? null : <StillWater shot={shot} />}
       <canvas ref={canvas} onTransitionEnd={() => setCovered(living)} className="absolute inset-0 block size-full transition-opacity duration-300" style={{ opacity: living ? 1 : 0 }} />
       <div ref={strip} className="absolute inset-0">
-        {shot?.cast.map((s) =>
-          s.fish === 'nina' && !s.ghost ? <Nina key={s.key} shot={shot} swimmer={s} width={width} still={reduced} pets={pets} x={cameraX} onReady={name} /> : null,
-        )}
+        {/* by their place: she swims on when she becomes somebody's, who has another key */}
+        {shot?.cast.filter((s) => s.fish === 'nina' && !s.ghost).map((s, i) => (
+          <Nina key={i} shot={shot} swimmer={s} width={width} still={reduced} pets={pets} x={cameraX} onReady={name} />
+        ))}
       </div>
       {shot ? <NameTags ref={tags} shot={shot} /> : null}
       {shot?.scale ? <Thermometer ref={marks} shot={shot} still={reduced} /> : null}

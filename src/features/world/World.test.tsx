@@ -44,6 +44,21 @@ describe('World without WebGL', () => {
     expect(await off(500)).toBeGreaterThan(60)
   })
 
+  it('has Nina on the screen at the glass, wherever the panorama stands, and the same Nina once she is worn', async () => {
+    const { container } = render(<World />)
+    const view = (o: Partial<Shot>, key = 'nina') => ({ ...hoje, scroll: 900, cast: [{ key, fish: 'nina', ml: null, tank: { left: 900, right: 1293, lift: 68 }, ...o.cast?.[0] }] }) as Shot
+    const { rerender } = renderHook((shot: Shot) => useShot(shot), { initialProps: view({}) })
+    const own = () => container.querySelector<HTMLElement>('[data-swimmer]')!
+    const across = () => Number.parseFloat(own().style.left) + Number(/translateX\((-?[\d.]+)px/.exec(own().parentElement!.style.transform)?.[1] ?? 0)
+    expect(across()).toBe(0)
+    act(() => rerender(view({ cast: [{ key: 'nina', fish: 'nina', ml: 1000, size: 250 }] })))
+    expect(across()).toBe(0)
+    const before = own()
+    act(() => rerender(view({}, 'me')))
+    expect(own()).toBe(before)
+    expect(own().dataset.swimmer).toBe('me')
+  })
+
   it('says whose each fish is, beside a thermometer', () => {
     const named = { ...hoje, scale: true, cast: [
       { ...hoje.cast[0]!, name: 'Você', accent: 'blue' },

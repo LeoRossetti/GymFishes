@@ -32,7 +32,7 @@ function levelOf(shot: Shot, s: Swimmer & { ml: number }): number {
   return at[held.findIndex((o) => o.key === s.key)] ?? depthY(s.ml, shot)
 }
 
-/** Where she lives in this shot, px of the screen; in the Aquário that is her `page`, which begins there in the panorama. */
+/** Where she lives in this shot, px of the screen; in the Aquário that is her `page`, which begins there in the panorama. `left`: where that screen begins in what goes along with the panorama. */
 export function waterOf(shot: Shot, s: Swimmer, width: number) {
   const tank = shot.scroll !== undefined && s.ml === null ? s.tank : undefined
   const { top } = shot
@@ -41,7 +41,7 @@ export function waterOf(shot: Shot, s: Swimmer, width: number) {
   const size = Math.max(LEAST, Math.min(sizeOf(s, bottom - top), (wide - 16) / ACROSS, (bottom - top - 8) / PAIR))
   const half = (size * PAIR) / 2 + 4
   const y = s.ml === null ? top + (bottom - top) * slotOf(shot.cast, s) : levelOf(shot, { ...s, ml: s.ml })
-  return { page: tank?.left ?? null, size, water: { left: EDGE, top, right, bottom }, target: { x: wide * (tank ? 0.5 : acrossOf(shot, s.ghost ?? s.key)), y: Math.min(bottom - half, Math.max(top + half, y)) } }
+  return { page: tank?.left ?? null, left: tank?.left ?? shot.scroll ?? 0, size, water: { left: EDGE, top, right, bottom }, target: { x: wide * (tank ? 0.5 : acrossOf(shot, s.ghost ?? s.key)), y: Math.min(bottom - half, Math.max(top + half, y)) } }
 }
 
 /** The two of them while the shore is pulled up: their middle and their size, 1 for as they were. */
@@ -61,7 +61,7 @@ export function Nina({ shot, swimmer, width, still, pets, x, onReady }: { shot: 
   const { key, shadow } = swimmer
   const root = useRef<HTMLDivElement>(null)
   const nina = useRef<NinaHandle>(null)
-  const { page, size, water, target } = waterOf(shot, swimmer, width)
+  const { page, left: begins, size, water, target } = waterOf(shot, swimmer, width)
   const next = shot.cast.find((s) => s.ghost === key)
   const to = next && waterOf(shot, next, width).target.y
   const roams = page !== null
@@ -122,7 +122,7 @@ export function Nina({ shot, swimmer, width, still, pets, x, onReady }: { shot: 
       ref={root}
       data-swimmer={key}
       className="absolute inset-y-0 transition-opacity duration-300 will-change-transform starting:opacity-0"
-      style={{ left: page ?? 0, width, transformOrigin: `${tx}px ${ty}px`, opacity: shadow ? 0.34 : undefined, filter: shadow ? 'brightness(0)' : undefined }}
+      style={{ left: begins, width, transformOrigin: `${tx}px ${ty}px`, opacity: shadow ? 0.34 : undefined, filter: shadow ? 'brightness(0)' : undefined }}
     >
       {to === undefined ? null : <Landing own={root} at={() => nina.current?.at().y ?? ty} off={to - ty} half={(size * PAIR) / 2} water={water} still={still} />}
       <Suspense>
