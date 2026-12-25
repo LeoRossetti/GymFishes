@@ -23,7 +23,7 @@ export function Hoje() {
   // the day changes when the water that was poured lands
   const entries = useLanded(group.entries)
   const { openRegister, covered = false } = useOutletContext<ShellContext>()
-  const { inline } = useCelebrations()
+  const inline = useLanded(useCelebrations().inline)
 
   const now = new Date()
   const today = dayKey(now)

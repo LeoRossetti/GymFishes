@@ -165,6 +165,17 @@ describe('Hoje', () => {
     expect(currentShot()?.drunk).toBe(1800)
   })
 
+  it('says the round litre once the water that made it has landed', async () => {
+    const off = onPour(() => ({ lands: 60, runs: 0.6 }))
+    const { rerender } = renderHoje()
+    party.inline = '2 L hoje'
+    pour(500)
+    rerender(tree())
+    expect(screen.queryByText('2 L hoje')).not.toBeInTheDocument()
+    expect(await screen.findByText('2 L hoje')).toBeInTheDocument()
+    off()
+  })
+
   it('waits with the whole day until the water has landed', async () => {
     const off = onPour(() => ({ lands: 60, runs: 0.6 }))
     const { rerender } = renderHoje([row('e1', 'u1', 300, '14:00')])

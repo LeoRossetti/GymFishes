@@ -29,8 +29,8 @@ export function useCelebrations(): Celebrations {
   return useContext(CelebrationContext)
 }
 
-/** How long "2 L hoje" replaces the gap line. */
-const INLINE_MS = 2500
+/** How long "2 L hoje" replaces the gap line, from the tap: the longest pour runs out in just under 3 s. */
+const INLINE_MS = 4000
 
 /**
  * Runs the engine after each of your registers and owns what it shows: at most one full screen,
