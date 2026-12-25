@@ -107,7 +107,8 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
     const mind = newMind(sp, pond, { x: 0, y: 0, dir: nth % 2 ? -1 : 1, size: 160, length: build.span, tall: [build.above, build.below], lane, seed: own.next() * 1e9, hold: s.tank ? 1 : 0.8 }, blow, s.ghost ? [] : spots)
     const actor: Actor = { key: s.key, swimmer: s, mind, build, off: 0, shown: 0, whole: { x: false, y: false }, leaving: false, side: 0 }
     grow(actor, fits(actor))
-    water(actor, cam)
+    // the camera may still be on its way from less water
+    water(actor, depths ? { ...cam, surface: depths.surface, floor: depths.floor } : cam)
     const { s: body, tall } = mind
     if (twin) Object.assign(body, { x: twin.mind.s.x, y: twin.mind.s.y, heading: twin.mind.s.heading, goal: twin.mind.s.goal })
     else {
@@ -157,7 +158,6 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
     if (i >= 0) spots.splice(i, 1)
   }
 
-  function sync(next: Shot, cam: Camera, w: number): void {
   /** In the panorama every fish is there once. The one you put on, and the one you take off, change their key and swim on. */
   function rename(cast: readonly Swimmer[]): void {
     const here = shoal.actors.filter((a) => !a.leaving)
@@ -165,9 +165,10 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
     for (const [i, a] of found.entries()) if (a) a.key = cast[i]!.key
   }
 
+  function sync(next: Shot, cam: Camera, w: number): void {
     const early = shot === null
-    // another view: whoever is outside it swims in
     if (shot?.scroll !== undefined && next.scroll !== undefined) rename(next.cast)
+    // another view: whoever is outside it swims in
     if (shot && (shot.top !== next.top || shot.bottom !== next.bottom || (shot.scroll === undefined) !== (next.scroll === undefined))) for (const a of shoal.actors) a.whole = { x: false, y: false }
     ;[shot, depths, width] = [next, depthsOf(next), w]
     if (early) last = { x: cam.x, surface: cam.surface, floor: cam.floor }
@@ -253,7 +254,10 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
       if (shot && !tankOf(a)) a.mind.s.x = cam.x + room().wide * acrossOf(shot, a.key)
       water(a, cam)
       grow(a, fits(a))
-      if (a.mind.band) a.mind.s.y = a.mind.band.y
+      const { band, home, pond, tall } = a.mind
+      if (band) a.mind.s.y = band.y
+      // a sheet may have pushed it up
+      else if (tankOf(a)) a.mind.s.y = pond.surface + tall[0] + home.t * (pond.floor - pond.surface - tall[0] - tall[1])
       settle(a.mind)
       if (shot) whole(a, cam, shot)
     }
