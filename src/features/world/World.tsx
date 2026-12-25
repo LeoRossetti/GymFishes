@@ -32,6 +32,8 @@ export function World() {
   const x = useRef(0)
   const cameraX = useCallback(() => x.current, [])
   const [living, setLiving] = useState(false)
+  /** The canvas has faded in: nothing under it can be seen any more. */
+  const [covered, setCovered] = useState(false)
 
   const pan = useCallback((to: number) => {
     // straight to where the panorama stands: while the camera glides in from another tab, she stays in the picture
@@ -89,6 +91,7 @@ export function World() {
       water.current = null
       press(null)
       setLiving(false)
+      setCovered(false)
     }
     const lost = (e: Event) => {
       e.preventDefault()
@@ -147,8 +150,8 @@ export function World() {
   wide.current = width
   return (
     <div ref={root} aria-hidden="true" className="absolute inset-0 overflow-hidden">
-      {living ? null : <StillWater shot={shot} />}
-      <canvas ref={canvas} className="absolute inset-0 block size-full transition-opacity duration-300" style={{ opacity: living ? 1 : 0 }} />
+      {covered ? null : <StillWater shot={shot} />}
+      <canvas ref={canvas} onTransitionEnd={() => setCovered(living)} className="absolute inset-0 block size-full transition-opacity duration-300" style={{ opacity: living ? 1 : 0 }} />
       <div ref={strip} className="absolute inset-0">
         {shot?.cast.map((s) =>
           s.fish === 'nina' && !s.ghost ? <Nina key={s.key} shot={shot} swimmer={s} width={width} still={reduced} pets={pets} x={cameraX} onReady={name} /> : null,
