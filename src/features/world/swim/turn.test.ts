@@ -22,8 +22,9 @@ type Moment = {
   /** Head and tail, radians. */
   head: number
   tail: number
-  /** The body on the glass, of its own length; and how much of it crosses in front of the rest. */
+  /** The body on the glass, of its own length; how long it is there from snout to tail; and how much of it crosses in front of the rest. */
   wide: number
+  long: number
   over: number
 }
 
@@ -42,7 +43,8 @@ function look(me: Mind): Moment {
     const step = i < COLS ? spine.x[i + 1]! - spine.x[i]! : 0
     if (step * Math.cos(pose.yaw[0]!) < 0) back++
   }
-  return { head: pose.yaw[0]!, tail: pose.yaw[TAIL]!, wide: (right - left) / 140, over: back / COLS }
+  const [snout, end] = [project(spine, frame.axis, 0, frame.snout, frame.axis), project(spine, frame.axis, 0, frame.tail, frame.axis)]
+  return { head: pose.yaw[0]!, tail: pose.yaw[TAIL]!, wide: (right - left) / 140, long: Math.hypot(snout.x - end.x, snout.y - end.y) / 140, over: back / COLS }
 }
 
 /** Every half turn of a minute and a half in a wide tank, from the head leaving the side view to the tail arriving in it. */
@@ -58,9 +60,9 @@ function turns(id: string, seed: number): Moment[][] {
     const m = look(me)
     if (Math.abs(me.s.toss) < 0.02 && (Math.abs(Math.cos(m.head)) < 0.9 || Math.abs(Math.cos(m.tail)) < 0.9)) now.push(m)
     else {
-      // all the way round, not a glance aside
+      // all the way round, not a glance aside, nor the rest of a turn in which it threw its bill
       const [a, b] = [now[0], now.at(-1)]
-      if (a && b && Math.cos(a.head) * Math.cos(b.head) < 0 && Math.cos(a.tail) * Math.cos(b.tail) < 0) out.push(now)
+      if (a && b && Math.abs(Math.cos(a.head)) > 0.6 && Math.cos(a.head) * Math.cos(b.head) < 0 && Math.cos(a.tail) * Math.cos(b.tail) < 0) out.push(now)
       now = []
     }
   }
@@ -93,6 +95,14 @@ describe('a turn', () => {
       for (const w of wide) expect(Number.isFinite(w)).toBe(true)
       expect(Math.min(...wide)).toBeGreaterThan(Math.max(0.2, thick * 0.9))
       expect(Math.max(...steps(wide).map(Math.abs))).toBeLessThan(0.28)
+    }
+  })
+
+  it.each(ALL)('%s goes over the top of its turn nose up: from snout to tail it stays a fish, not a line seen from behind', (id) => {
+    for (const turn of LIVES[id]!) {
+      const long = turn.map((m) => m.long)
+      expect(Math.min(...long)).toBeGreaterThan(0.4)
+      expect(Math.max(...steps(long).map(Math.abs))).toBeLessThan(0.12)
     }
   })
 

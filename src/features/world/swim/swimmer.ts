@@ -2,7 +2,7 @@
 // the head leads and the tail follows, the beat's tempo comes from the speed. Pure: numbers in, a `Look` out.
 import { drift, type Random } from './random'
 import type { Species } from './species'
-import { JOINTS, newPose, waveAngle, type Pose } from './spine'
+import { JOINTS, newPose, RISE, waveAngle, type Pose } from './spine'
 
 /** What the brain wants right now. Lengths are body lengths, angles radians. */
 export type Drive = {
@@ -39,8 +39,8 @@ export const restDrive = (dir: 1 | -1, lane: number): Drive => ({
   dir, aside: 0.22, speed: 0, climb: 0, lift: 0, effort: 1, tempo: 1, lane, fold: 0, puff: 0, pop: 0, mouth: 0, roll: 0, gaze: [0, 0], lid: 0, reach: 0, toss: 0,
 })
 
-/** One turn is never quite the next: its seconds, how long the tail waits for the head, how far it banks, and whether it climbs over (+) or ducks under. */
-export type Turn = { seconds: number; bend: number; bank: number; arch: number }
+/** One turn is never quite the next: its seconds, how long the tail waits for the head, how far it banks, and how high its nose goes. */
+export type Turn = { seconds: number; bend: number; bank: number; rise: number }
 
 export type Swimmer = {
   x: number
@@ -98,7 +98,7 @@ const STRIDE = 0.66
 export function newSwimmer(x: number, y: number, z: number, dir: 1 | -1, size: number, length: number, rnd: Random): Swimmer {
   const heading = dir > 0 ? 0.2 : TURN - 0.2
   return {
-    x, y, z, vx: 0, vy: 0, speed: 0, heading, spin: 0, goal: heading, turn: { seconds: 1, bend: 0.5, bank: 0, arch: 0 }, climb: 0, lean: 0, pose: newPose(heading), length, size,
+    x, y, z, vx: 0, vy: 0, speed: 0, heading, spin: 0, goal: heading, turn: { seconds: 1, bend: 0.5, bank: 0, rise: RISE }, climb: 0, lean: 0, pose: newPose(heading), length, size,
     clock: rnd.between(0, 60), seed: rnd.between(0, 100), beating: true, rhythm: rnd.between(0.3, 1.5), kink: 0, pulse: rnd.between(0.92, 1.09), row: rnd.between(0, 6), scull: 0.5, brake: 0,
     flowPhase: rnd.between(0, 6), stir: 0, breathPhase: rnd.between(0, 6), fold: 0, puff: 0, pop: 0, mouth: 0, drag: 0, sweep: 0, close: 0, gaze: [0, 0], lid: 0, reach: 0, toss: 0,
   }
@@ -113,11 +113,10 @@ export const turning = (s: Swimmer) => Math.abs(s.goal - s.heading)
 
 const yawAt = (s: Swimmer, joint: number) => s.pose.yaw[joint]!
 
-/** Some turn wide, some flip; frightened, all of them flip. */
-function newTurn(sp: Species, hurry: boolean, rnd: Random): Turn {
-  const pace = hurry ? 0.55 : rnd.chance(0.25) ? rnd.between(0.62, 0.75) : rnd.between(0.9, 1.25)
-  // quicker than this it is no turn to the eye, only a flicker from one side to the other
-  return { seconds: Math.max(hurry ? 0.5 : 0.66, sp.turn.seconds * pace), bend: sp.turn.bend * rnd.between(0.88, 1.12), bank: sp.turn.bank * rnd.between(0.6, 1.2), arch: sp.turn.arch * rnd.between(-0.5, 1) }
+/** Never the same twice. In a fright it only flips, and still not in less than half a second: that is no turn to the eye, only a flicker. */
+function newTurn({ turn }: Species, hurry: boolean, rnd: Random): Turn {
+  const seconds = hurry ? Math.max(0.5, turn.seconds * 0.4) : turn.seconds * rnd.between(0.9, 1.15)
+  return { seconds, bend: turn.bend * rnd.between(0.88, 1.12), bank: turn.bank * rnd.between(0.6, 1.2), rise: RISE * rnd.between(0.85, 1.1) }
 }
 
 /** The most it looks our way, radians: about three quarters. Past this its side has to pass for a face, and the mouth slides across it. */
@@ -150,9 +149,9 @@ export function swim(s: Swimmer, sp: Species, d: Drive, dt: number, depth: numbe
   s.goal = aim(s, sp, d, rnd)
   const rest = s.goal - s.heading
   const { seconds } = s.turn
-  const fastest = (TURN / seconds) * 2.3
-  const wanted = clamp((rest * 5.5) / seconds, -fastest, fastest)
-  s.spin = ease(s.spin, wanted, dt, 0.1 * seconds)
+  const fastest = (TURN / seconds) * 1.9
+  const wanted = clamp((rest * 4.4) / seconds, -fastest, fastest)
+  s.spin = ease(s.spin, wanted, dt, 0.115 * seconds)
   s.heading += s.spin * dt
   const bend = clamp(Math.abs(rest) / 1.2, 0, 1)
   // how much of a C the body is in, tail still pointing the old way
@@ -163,7 +162,7 @@ export function swim(s: Swimmer, sp: Species, d: Drive, dt: number, depth: numbe
   const glide = clamp(down ? Math.max(sp.glide, 0.85) : s.climb > 0.12 ? sp.glide * 0.5 : sp.glide, 0, 0.95)
   s.rhythm -= dt
   // a slide ends when it has lost half its way
-  if (!s.beating && s.speed < d.speed * 0.5) s.rhythm = 0
+  if (!s.beating && d.speed > 0 && s.speed < d.speed * 0.5) s.rhythm = 0
   if (s.rhythm <= 0) {
     s.beating = !s.beating || glide < 0.04
     // long bouts for the big, short ones for the small: two to four beats each
@@ -179,12 +178,12 @@ export function swim(s: Swimmer, sp: Species, d: Drive, dt: number, depth: numbe
   const beats = d.speed >= 0 && !sliding && (s.beating || urge || bend > 0.4)
   const along = d.speed / (urge ? 1 : 1 - sp.glide * 0.7)
   // nothing with a tail turns on the spot: it swims into the turn and kicks itself out of it
-  const push = d.speed < 0 ? 0 : (sp.turn.bend * 1.5 * curled) / seconds ** 0.5
-  const top = Math.max(along * (1 - bend * (1 - sp.turn.carry)), push)
+  const push = (sp.turn.bend * 1.5 * curled) / seconds ** 0.5
+  const top = d.speed < 0 ? d.speed : Math.max(along * (1 - bend * (1 - sp.turn.carry)), push)
   const gaining = Math.abs(top) > Math.abs(s.speed)
   if (gaining && (beats || d.speed < 0)) s.speed = ease(s.speed, top, dt, urge ? 0.09 : clamp(0.1 + s.size / 420, 0.12, 0.7))
   else if (gaining) s.speed = ease(s.speed, 0, dt, clamp(0.5 + s.size / 130, 0.6, 3))
-  else s.speed = ease(s.speed, top, dt, top < s.speed * 0.4 ? braking(s) : 0.8)
+  else s.speed = ease(s.speed, top, dt, Math.abs(top) < Math.abs(s.speed) * 0.4 ? braking(s) : 0.8)
   s.brake = ease(s.brake, !gaining && s.speed > top + 0.3 ? 1 : bend > 0.35 && s.speed < 0.9 ? 0.6 : 0, dt, 0.09)
 
   // the wave: locked to the travel, about two thirds of a length per beat, less when it only potters about
@@ -202,9 +201,10 @@ export function swim(s: Swimmer, sp: Species, d: Drive, dt: number, depth: numbe
   s.pose.beat = ease(s.pose.beat, Math.min(1.35, work * d.effort), dt, beats ? 0.14 : 0.26 + 0.1 / Math.max(0.4, hz))
 
   // posture
-  const wish = clamp(d.climb + s.kink * pace + s.turn.arch * bend * curled, -1.2, 1.2)
-  s.climb = ease(s.climb, wish + drift(s.clock * 0.7, s.seed) * 0.035, dt, 0.28 + sp.turn.seconds * 0.12)
+  const wish = clamp(d.climb + s.kink * pace, -1.2, 1.2)
+  s.climb = ease(s.climb, wish + drift(s.clock * 0.7, s.seed) * 0.035, dt, 0.22 + sp.turn.seconds * 0.12)
   s.lean = ease(s.lean, d.roll + s.turn.bank * clamp(s.spin * 0.3, -1, 1), dt, 0.12 + 0.12 * seconds)
+  s.pose.rise = ease(s.pose.rise, s.turn.rise, dt, 0.15)
   s.pose.roll = s.lean + sp.waddle * Math.sin(s.pose.phase - 0.6) * s.pose.beat
   // the head goes first and the tail waits; when the head is nearly there, the tail is let go and whips round
   // never folded flat on itself: near a half turn the tail comes along
@@ -263,7 +263,8 @@ export function swim(s: Swimmer, sp: Species, d: Drive, dt: number, depth: numbe
   // cloth: the hems leave late and arrive last; sliding, the big fins close
   s.drag = ease(s.drag, clamp(s.spin * 0.35, -1.6, 1.6), dt, 0.2 + 0.25 * sp.flow)
   s.close = ease(s.close, s.beating || bend > 0.3 ? 0 : pace, dt, 0.35)
-  s.gaze[0] = ease(s.gaze[0], d.gaze[0], dt, 0.05)
+  // the eye leaves first: it looks back over its shoulder until the head is through
+  s.gaze[0] = ease(s.gaze[0], Math.abs(rest) > 1.4 ? -0.2 : d.gaze[0], dt, 0.05)
   s.gaze[1] = ease(s.gaze[1], d.gaze[1], dt, 0.05)
   s.lid = ease(s.lid, d.lid, dt, 0.06)
   s.reach = ease(s.reach, d.reach, dt, 0.12)

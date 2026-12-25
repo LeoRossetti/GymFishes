@@ -87,6 +87,8 @@ void main() {
   float bump = exp(-pow((u - u_puff.y) / u_puff.z, 2.)) * u_puff.x;
   float base = a_on.x + (a_on.x - axis) * bump;
   float off = a_at.z * (1. + bump * 1.6) * (u_jaw.w < 0. ? u_jaw.z : 1.);
+  // how far along the tail this is, 0 where it begins
+  float t = clamp((u_tail.x - u) * u_tail.y, 0., 1.2);
   float du = fin == 0. ? u_hull * turn * smoothstep(u_head.y - 5., u_head.y, drawn.x) : 0., sheet = 0.;
   if (fin == 0. || u_jaw.w > 0.) {
     v += (v - axis) * bump;
@@ -102,10 +104,9 @@ void main() {
     float lean = fin < 0. ? u_fin.z : u_fin.w;
     v = base + d * (1. - u_puff.w) + w * cos(p * .8) * 1.2;
     du = -far * (lean + u_head.w) + w * sin(p) * 3.;
-    sheet = w * sin(p + .8) * 5. - u_soft.x * far * far * .012;
+    sheet = w * sin(p + .8) * 5. + u_soft.x * far * far * .007 * (1. - min(t, 1.));
   }
   // the tail is cloth on the end of the stalk: its edge curls after it, the lobes a moment later and not together
-  float t = clamp((u_tail.x - u) * u_tail.y, 0., 1.2);
   if (t > 0.) {
     float lobe = (v - axis) / 30.;
     float lag = t * 1.7 + abs(lobe) * .8 + lobe * .3;
@@ -118,10 +119,12 @@ void main() {
     float soft = u_fin.x * t * t;
     v += soft * sin(r) * 4.5;
     du += soft * sin(r + 1.4) * 2.5;
-    sheet += soft * cos(r) * 5. - u_sweep * t * t * 8.;
+    // the water holds it back as it comes round, the tips most, and least in side view, where that would only narrow it
+    float held = u_sweep * (.25 + .75 * abs(dir.y));
+    sheet += soft * cos(r) * 5. + held * t * (t * 10. + abs(lobe) * 14.);
     v -= (v - axis) * u_soft.y * t;
     // how far the cloth itself is turned here, so that its folds get their line and their shade
-    float slope = -u_tail.y * (-11. * u_tail.z * (2. * t * sin(q) + 1.7 * t * t * cos(q)) + 5. * u_fin.x * (2. * t * cos(r) + 2.55 * t * t * sin(r)) - 16. * u_sweep * t);
+    float slope = -u_tail.y * (-11. * u_tail.z * (2. * t * sin(q) + 1.7 * t * t * cos(q)) + 5. * u_fin.x * (2. * t * cos(r) + 2.55 * t * t * sin(r)) + held * (20. * t + 14. * abs(lobe)));
     turned = (dir.y + slope * dir.x) / sqrt(1. + slope * slope);
     v_show = smoothstep(.88, .98, abs(turned));
   }

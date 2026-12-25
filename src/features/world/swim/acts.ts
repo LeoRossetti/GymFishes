@@ -141,7 +141,8 @@ export function hover(me: Self, seconds: number, o: { aside?: number; climb?: nu
   calm(me)
   Object.assign(me.spot, { x: s.x, y: s.y })
   const y = o.y ?? (me.band ? clamp(s.y, me.band.y - me.band.slack, me.band.y + me.band.slack) : s.y)
-  const x = s.x
+  // where its slide ends, not where it stops beating: or it would back up after every trip
+  const x = s.x + Math.cos(s.heading) * Math.max(0, s.speed) * braking(s) * s.length
   const aside = o.aside ?? rnd.between(0.12, OUR_WAY) * (rnd.chance(0.75) ? 1 : -1)
   let glance = rnd.between(0.4, 1.4)
   return timed('paira', seconds, (_, dt) => {
@@ -165,14 +166,13 @@ export function turnRound(me: Self, dir: 1 | -1 = facing(me.s) === 1 ? -1 : 1): 
   calm(me)
   me.d.dir = dir
   me.d.gaze = [-0.2, 0]
-  const limit = me.sp.turn.seconds * 1.6
   let t = 0
   return {
     name: 'vira',
     step(dt) {
       t += dt
       me.d.speed = me.sp.speed * (0.25 + 0.6 * me.sp.turn.carry)
-      return t > limit || (t > 0.15 && turning(me.s) < 0.25)
+      return t > me.s.turn.seconds * 1.6 || (t > 0.15 && turning(me.s) < 0.25)
     },
   }
 }

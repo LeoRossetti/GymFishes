@@ -26,8 +26,11 @@ export type Frame = { snout: number; headEnd: number; still: number; tail: numbe
 /** How it swims: half-amplitude and wavelength in body lengths, where the wave starts (0 snout, 1 tail tip). */
 export type Gait = { amp: number; wave: number; from: number; vertical?: boolean }
 
-/** This instant: heading and pitch of every joint (radians, head first), the wave's phase and strength, roll. */
-export type Pose = { yaw: Float32Array; pitch: Float32Array; phase: number; beat: number; roll: number }
+/**
+ * This instant: heading and pitch of every joint (radians, head first), the wave's phase and strength, roll. `rise`: how
+ * far the nose stands up where the body points away from us.
+ */
+export type Pose = { yaw: Float32Array; pitch: Float32Array; phase: number; beat: number; roll: number; rise: number }
 
 export type Spine = {
   x: Float32Array
@@ -42,8 +45,21 @@ export function newSpine(): Spine {
   return { x: knots(), y: knots(), z: knots(), yaw: knots(), pitch: knots() }
 }
 
+/**
+ * How far it points away from us, 0 (from the side, or toward us) to 1. There its nose goes up (`Pose.rise`), as a real
+ * fish's does in an easy turn: level, one that points away is only a line; nose up, it shows its back.
+ */
+export function away(yaw: number): number {
+  const s = Math.max(0, (-Math.sin(yaw) - 0.2) / 0.8)
+  return s * s * (3 - 2 * s)
+}
+/** The nose at the top of a turn, radians. */
+export const RISE = 0.6
+/** How much of the body goes up as one piece; the rest follows the way it bends. */
+const WHOLE = 0.35
+
 export function newPose(yaw = 0): Pose {
-  return { yaw: new Float32Array(JOINTS).fill(yaw), pitch: new Float32Array(JOINTS), phase: 0, beat: 0, roll: 0 }
+  return { yaw: new Float32Array(JOINTS).fill(yaw), pitch: new Float32Array(JOINTS), phase: 0, beat: 0, roll: 0, rise: RISE }
 }
 
 function along(joints: Float32Array, t: number): number {
@@ -84,13 +100,16 @@ export function bendSpine(out: Spine, frame: Frame, gait: Gait, pose: Pose): voi
   const len = frame.snout - frame.tail
   const headS = (frame.snout - frame.headEnd) / len
   const beat = pose.beat * calmed(pose)
+  const middle = pose.yaw[JOINTS >> 1]!
   for (let i = 0; i <= COLS; i++) {
     const s = (frame.snout - colX(i)) / len
     const joint = (s - headS) / (1 - headS)
     // ahead of the gills the skull is one piece: it takes the wave's angle of the gill edge
     const wave = waveAngle(Math.min(1.02, Math.max(headS * 0.6, s)), gait, pose.phase, beat)
-    out.yaw[i] = quick(along(pose.yaw, joint), Math.min(1, Math.max(0, joint * 1.6))) + (gait.vertical ? 0 : wave)
-    out.pitch[i] = along(pose.pitch, joint) + (gait.vertical ? wave : 0)
+    const yaw = quick(along(pose.yaw, joint), Math.min(1, Math.max(0, joint * 1.6)))
+    const pitch = along(pose.pitch, joint)
+    out.yaw[i] = yaw + (gait.vertical ? 0 : wave)
+    out.pitch[i] = pitch + (pose.rise - pitch) * away(yaw + (middle - yaw) * WHOLE) + (gait.vertical ? wave : 0)
   }
   const still = Math.round((frame.still / ART_W) * COLS)
   out.x[still] = out.y[still] = out.z[still] = 0
