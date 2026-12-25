@@ -18,14 +18,17 @@ export function tagAt({ x, y, down }: Place, half: number, shot: Shot, width: nu
 type Spot = { x: number; y: number; half: number }
 /** A name with the air under it, and how near two may come sideways before they make way, and until they have. */
 const [HIGH, NEAR, SOON] = [22, 2, 14]
+/** px the one who drank less may swim over the other, called or fed: from here on each name goes back to its own fish, by there it is with it. */
+const [OVER, WELL] = [16, 30]
 
 /** px down (or up, −) for names that would lie over each other, given from the one who drank most: that one goes up. */
 export function apart(spots: readonly Spot[], lowest: number): number[] {
   const off = spots.map(() => 0)
   for (const [i, a] of spots.entries()) for (const [j, b] of spots.entries()) {
     const near = (a.half + b.half + NEAR + SOON - Math.abs(a.x - b.x)) / SOON
-    const lack = (HIGH - (b.y - a.y)) * Math.min(1, near)
-    if (j <= i || near <= 0 || lack <= 0) continue
+    const own = Math.min(1, (WELL - (a.y - b.y)) / (WELL - OVER))
+    const lack = (HIGH - (b.y - a.y)) * Math.min(1, near) * own
+    if (j <= i || near <= 0 || own <= 0 || lack <= 0) continue
     off[j] = Math.min(lack / 2, Math.max(0, lowest - b.y))
     off[i] = off[j] - lack
   }

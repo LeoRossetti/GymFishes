@@ -19,6 +19,17 @@ describe('two names', () => {
     expect(pair(0, 30)).toEqual({ a: 400, b: 430 })
   })
 
+  it('stay with their fish when who drank less swims well over the other, with no jump on the way there', () => {
+    for (const y of [-30, -60, -140]) expect(pair(0, y)).toEqual({ a: 400, b: 400 + y })
+    let last = pair(0, 0)
+    for (let y = -0.5; y > -40; y -= 0.5) {
+      const now = pair(0, y)
+      expect(Math.abs(now.a - last.a)).toBeLessThan(2)
+      expect(Math.abs(now.b - last.b)).toBeLessThan(2)
+      last = now
+    }
+  })
+
   it('make way up and down, whichever fish is just over the other', () => {
     for (const y of [-15, 0, 12]) {
       const { a, b } = pair(10, y)
