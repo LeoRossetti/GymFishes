@@ -48,7 +48,7 @@ export function CelebrationScreen({ celebration, me, lead = false, onClose, onCh
   }, [fish, onClose])
 
   useEffect(() => {
-    ref.current?.focus()
+    ref.current?.focus({ preventScroll: true })
   }, [])
 
   return (

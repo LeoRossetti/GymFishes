@@ -37,6 +37,13 @@ describe('CelebrationScreen', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Novo recorde! 4,2 L')
   })
 
+  it('takes the focus without scrolling the water', () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    render(<CelebrationScreen celebration={{ kind: 'record', ml: 4200 }} me={me} onClose={vi.fn()} onChoose={vi.fn()} />)
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]])
+    focus.mockRestore()
+  })
+
   it('a record and a streak take your own fish down into the deep', () => {
     render(<CelebrationScreen celebration={{ kind: 'record', ml: 4200 }} me={me} onClose={vi.fn()} onChoose={vi.fn()} />)
     expect(cast()).toMatchObject([{ key: 'u1', fish: 'betta', colour: 'mostarda' }])

@@ -13,9 +13,9 @@ function Photo({ src, onClose }: { src: string; onClose: () => void }) {
   const close = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     const before = document.activeElement
-    close.current?.focus()
+    close.current?.focus({ preventScroll: true })
     return () => {
-      if (before instanceof HTMLElement) before.focus()
+      if (before instanceof HTMLElement) before.focus({ preventScroll: true })
     }
   }, [])
   return (
