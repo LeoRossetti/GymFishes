@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useOutletContext } from 'react-router'
 import type { ShellContext } from '@/app/AppShell'
 import { useGroupData } from '@/features/group/useGroupData'
+import { useLanded } from '@/features/world/pour'
 import { GLASS_ML, landingDay } from '@/lib/calendar'
 import { addDays, dayKey, type DayKey } from '@/lib/dates'
 import { formatMonthTitle, formatPeriodLabel } from '@/lib/format'
@@ -20,7 +21,9 @@ import { MonthPhotos } from './MonthPhotos'
 
 /** Hoje for any day, with its month underneath (Mergulho §2): who won Tuesday is one tap away. */
 export function Historico() {
-  const { userId, groupId, members, entries } = useGroupData()
+  const { userId, groupId, members, ...group } = useGroupData()
+  // the day changes when the water that was poured lands
+  const entries = useLanded(group.entries)
   const { openRegister, covered = false } = useOutletContext<ShellContext>()
   const today = dayKey(new Date())
   const [chosen, setChosen] = useState<DayKey | null>(null)

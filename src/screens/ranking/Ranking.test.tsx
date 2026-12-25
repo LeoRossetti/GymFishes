@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
+import { Outlet, Route, Routes } from 'react-router'
 import { clearShot, currentShot } from '@/features/world/shot'
 import { renderWithProviders } from '@/test/utils'
 import { Ranking } from './Ranking'
@@ -129,16 +128,12 @@ describe('Ranking', () => {
 
   it('recomputes Total when the mirror hydrates after the tap', async () => {
     mirror.entries = []
-    const { rerender, client } = renderWithProviders(routed())
+    const { rerender } = renderWithProviders(routed())
     await userEvent.click(button('Total'))
     expect(screen.getByText('Desde 10 de agosto')).toBeInTheDocument()
 
     mirror.entries = [row('e4', 'u2', 500, '2026-07-15')]
-    rerender(
-      <QueryClientProvider client={client}>
-        <MemoryRouter>{routed()}</MemoryRouter>
-      </QueryClientProvider>,
-    )
+    rerender(routed())
     expect(screen.getByText('Desde 15 de julho')).toBeInTheDocument()
     expect(side('Ana: 500 ml')).toBeInTheDocument()
   })

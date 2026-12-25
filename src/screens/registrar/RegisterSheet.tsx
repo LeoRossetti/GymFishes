@@ -6,7 +6,7 @@ import { useCelebrations } from '@/features/celebrations/CelebrationProvider'
 import { upsertEntry, type Entry } from '@/features/entries/cache'
 import { useEntryOps } from '@/features/entries/mutations'
 import { useGroupData } from '@/features/group/useGroupData'
-import { pour } from '@/features/world/pour'
+import { pour, useLanded } from '@/features/world/pour'
 import { currentShot, feed, setLift } from '@/features/world/shot'
 import { roomFor } from '@/features/world/squeeze'
 import { GLASS_ML } from '@/lib/calendar'
@@ -47,6 +47,8 @@ const FADE = { duration: 0.12, ease: 'easeOut' } as const
  */
 export function RegisterSheet({ entry, kept, onClose }: Props) {
   const { userId, groupId, members, entries } = useGroupData()
+  /** On its way out it goes on showing where the water will take you, until it has. */
+  const landed = useLanded(entries)
   const bottles = useBottles(userId)
   const ops = useEntryOps(groupId ?? '', userId ?? '')
   const { celebrate } = useCelebrations()
@@ -83,7 +85,7 @@ export function RegisterSheet({ entry, kept, onClose }: Props) {
   const items = draftItems(draft)
   const total = totalMl(items)
   const canSave = total >= 1 && total <= MAX_ML && Boolean(userId) && Boolean(groupId) && !developing
-  const { people, cast, biome, line } = landing({ members, userId: userId ?? '', entries, at: draft.drankAt, now, ml: entries.some((e) => e.id === saved.current) ? 0 : total, entry })
+  const { people, cast, biome, line } = landing({ members, userId: userId ?? '', entries: landed, at: draft.drankAt, now, ml: landed.some((e) => e.id === saved.current) ? 0 : total, entry })
   const hora = formatTime(draft.drankAt)
   const when = !draft.drankAtEdited
     ? STRINGS.registrar.agora(hora)

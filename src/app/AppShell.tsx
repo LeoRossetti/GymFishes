@@ -80,8 +80,6 @@ function Shell() {
       {/* It runs up under the status bar. */}
       <div className="absolute inset-x-0 -top-[env(safe-area-inset-top)] bottom-0 -z-10">
         <World />
-        {/* The surface is the lightest water, and the placar stands on it: this keeps every name's colour readable. */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[calc(env(safe-area-inset-top)+200px)] bg-linear-to-b from-bg/55 from-45% to-transparent" />
       </div>
       <HeaderLights />
       <div

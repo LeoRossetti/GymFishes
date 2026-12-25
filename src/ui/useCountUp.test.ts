@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { animate } from 'motion'
+import { onPour, pour } from '@/features/world/pour'
 import { useCountUp } from './useCountUp'
 
 vi.mock('motion', () => ({ animate: vi.fn(() => ({ stop: vi.fn() })) }))
@@ -31,6 +32,17 @@ it('counts over a full second, easing out', () => {
   const opts = vi.mocked(animate).mock.calls[0]?.[2] as unknown as { duration: number; ease: number[] }
   expect(opts.duration).toBe(1)
   expect(opts.ease).toEqual([0.23, 1, 0.32, 1])
+})
+
+it('runs for as long as the water does', () => {
+  const off = onPour(() => ({ lands: 0, runs: 2 }))
+  pour(2000)
+  renderHook(() => useCountUp(2000, 0))
+  const opts = vi.mocked(animate).mock.calls[0]?.[2] as unknown as { duration: number; ease: number[] }
+  expect(opts.duration).toBeCloseTo(2.25, 1)
+  // evenly, as the water falls: not nearly all of it in the first moment
+  expect(opts.ease).toEqual([0.3, 0.55, 0.45, 1])
+  off()
 })
 
 it('snaps while it must stay still, and does not count what it missed afterwards', () => {

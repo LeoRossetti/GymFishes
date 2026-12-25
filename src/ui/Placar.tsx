@@ -12,6 +12,9 @@ export type Person = { id: string; name: string; accent: string; ml: number }
  */
 const sizeFor = (longest: number) => (longest > 7 ? 33 : longest > 6 ? 38 : 48)
 
+/** What a register pours falls behind the words: a shade of the ground close around them. */
+const IN_THE_POUR = '0 0 3px var(--color-bg), 0 0 8px var(--color-bg), 0 0 16px var(--color-bg)'
+
 function Side({ person, right, ahead, size, still }: { person: Person; right: boolean; ahead: boolean; size: number; still: boolean }) {
   const shown = useCountUp(person.ml, person.ml, still)
   return (
@@ -54,7 +57,7 @@ export function Placar({ people, line, status, still = false, ref }: Props) {
   const size = sizeFor(Math.max(0, ...people.map((p) => formatVolume(p.ml).length)))
   const ahead = people.length > 1 && people.filter((p) => p.ml === most).length === 1
   return (
-    <div ref={ref} className="px-5 pt-2">
+    <div ref={ref} className="px-5 pt-2" style={{ textShadow: IN_THE_POUR }}>
       <div className="flex gap-4">
         {people.map((p, i) => (
           <Side key={p.id} person={p} right={i > 0 && i === people.length - 1} ahead={ahead && p.ml === most} size={size} still={still} />

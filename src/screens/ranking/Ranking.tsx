@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useOutletContext } from 'react-router'
 import type { ShellContext } from '@/app/AppShell'
 import { useGroupData } from '@/features/group/useGroupData'
+import { useLanded } from '@/features/world/pour'
 import { statsFor } from '@/lib/averages'
 import { GLASS_ML } from '@/lib/calendar'
 import { dayKey } from '@/lib/dates'
@@ -18,7 +19,9 @@ import { StatsCompare } from './StatsCompare'
 
 /** Answers "who is winning" and nothing else (spec §5.3): the leader swims higher. Everything is derived from the mirror. */
 export function Ranking() {
-  const { userId, groupId, members, entries } = useGroupData()
+  const { userId, groupId, members, ...group } = useGroupData()
+  // the day changes when the water that was poured lands
+  const entries = useLanded(group.entries)
   const { covered = false } = useOutletContext<ShellContext>()
   const today = dayKey(new Date())
   const [period, setPeriod] = useState<Period>(() => monthPeriod(today))

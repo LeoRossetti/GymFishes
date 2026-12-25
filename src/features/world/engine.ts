@@ -10,7 +10,7 @@ import { newScene } from './draw/scene'
 import { buildOf, type Build } from './extent'
 import type { Finger } from './glass'
 import { lightOf, skinOf } from './light'
-import { newLiquid, type Shove } from './liquid'
+import { newLiquid, runFor, type Shove } from './liquid'
 import type { Place } from './NameTags'
 import { newPace, paced } from './pace'
 import { onPour } from './pour'
@@ -242,7 +242,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
   const off = [subscribeShot(syncShoal), onScroll(again), onLift(lifts), subscribeScenery(again), onTheme(relight), onFeed((key) => {
     const at = still ? null : shoal.feed(key)
     if (at && cam) specks.crumbs(at.x + cam.x, at.y)
-  }), onPour((ml) => (raf && shown && !still ? liquid.pour(ml) : null))]
+  }), onPour((ml) => (raf && shown && !still ? { lands: liquid.pour(ml), runs: runFor(ml) } : null))]
   resize()
   started = performance.now()
   wake()

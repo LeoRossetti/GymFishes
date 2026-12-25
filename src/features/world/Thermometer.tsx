@@ -3,6 +3,7 @@ import { formatVolume } from '@/lib/format'
 import type { Ref } from 'react'
 import { depthsOf, depthY, type Depths } from './depth'
 import { marksOf } from './marks'
+import { alongPour } from './pour'
 import type { Shot, Swimmer } from './shot'
 
 /** px from the edge of the screen, of a bar, and between two of them. */
@@ -68,12 +69,13 @@ type FillProps = { colour: string; share: number; still: boolean; 'data-fill'?: 
 
 /** As tall as its bar and pushed down out of it, so only a transform moves; with nothing drunk its round top is a dot. */
 function Fill({ colour, share, still, ...marks }: FillProps) {
+  const along = still ? null : alongPour()
   return (
     <span
       {...marks}
       data-share={share}
       className={`absolute inset-0 rounded-full ${colour} ${still ? '' : 'transition-transform duration-700 ease-[cubic-bezier(0.23,1,0.32,1)]'}`}
-      style={{ transform: `translateY(calc((100% - ${BAR}px) * ${1 - share}))` }}
+      style={{ transform: `translateY(calc((100% - ${BAR}px) * ${1 - share}))`, ...(along && { transitionDuration: `${along.seconds}s`, transitionTimingFunction: `cubic-bezier(${along.ease.join(',')})` }) }}
     />
   )
 }

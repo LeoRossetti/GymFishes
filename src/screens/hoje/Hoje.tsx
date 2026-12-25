@@ -2,6 +2,7 @@ import { useOutletContext } from 'react-router'
 import type { ShellContext } from '@/app/AppShell'
 import { useCelebrations } from '@/features/celebrations/CelebrationProvider'
 import { useGroupData } from '@/features/group/useGroupData'
+import { useLanded } from '@/features/world/pour'
 import { GLASS_ML } from '@/lib/calendar'
 import { dayKey } from '@/lib/dates'
 import { formatDateLong } from '@/lib/format'
@@ -18,7 +19,9 @@ import { SyncPill } from './SyncPill'
 
 /** Today: who drank how much, both fish at their level, and the day's registers ashore (Mergulho §4.1). */
 export function Hoje() {
-  const { userId, groupId, members, entries } = useGroupData()
+  const { userId, groupId, members, ...group } = useGroupData()
+  // the day changes when the water that was poured lands
+  const entries = useLanded(group.entries)
   const { openRegister, covered = false } = useOutletContext<ShellContext>()
   const { inline } = useCelebrations()
 

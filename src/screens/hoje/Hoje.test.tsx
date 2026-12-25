@@ -3,6 +3,7 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Outlet, Route, Routes } from 'react-router'
 import type { Entry } from '@/features/entries/cache'
+import { onPour, pour } from '@/features/world/pour'
 import { clearShot, currentShot } from '@/features/world/shot'
 import { renderWithProviders } from '@/test/utils'
 import { Hoje } from './Hoje'
@@ -46,14 +47,15 @@ const openRegister = vi.fn()
 
 function renderHoje(entries: Entry[] = [row('e2', 'u2', 2300, '18:10'), row('e1', 'u1', 1800, '14:00')]) {
   mirror.entries = entries
-  return renderWithProviders(
-    <Routes>
-      <Route element={<Outlet context={{ openRegister }} />}>
-        <Route path="/" element={<Hoje />} />
-      </Route>
-    </Routes>,
-  )
+  return renderWithProviders(tree())
 }
+const tree = () => (
+  <Routes>
+    <Route element={<Outlet context={{ openRegister }} />}>
+      <Route path="/" element={<Hoje />} />
+    </Route>
+  </Routes>
+)
 
 describe('Hoje', () => {
   beforeEach(() => {
@@ -147,5 +149,23 @@ describe('Hoje', () => {
     await vi.waitFor(() => expect(last).toHaveAttribute('aria-expanded', 'true'))
     await userEvent.click(last)
     expect(to).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }))
+  })
+
+  it('grows its river with what both drank together', () => {
+    renderHoje()
+    expect(currentShot()?.drunk).toBe(4100)
+  })
+
+  it('waits with the whole day until the water has landed', async () => {
+    const off = onPour(() => ({ lands: 60, runs: 0.6 }))
+    const { rerender } = renderHoje([row('e1', 'u1', 300, '14:00')])
+    pour(500)
+    mirror.entries = [row('e2', 'u1', 500, '18:10'), ...(mirror.entries as Entry[])]
+    rerender(tree())
+    expect(screen.getByRole('group', { name: 'Você: 300 ml' })).toBeInTheDocument()
+    expect(currentShot()).toMatchObject({ drunk: 300, cast: [{ ml: 300 }, { ml: 0 }] })
+    expect(await screen.findByRole('group', { name: 'Você: 800 ml' })).toBeInTheDocument()
+    expect(currentShot()).toMatchObject({ drunk: 800, cast: [{ ml: 800 }, { ml: 0 }] })
+    off()
   })
 })

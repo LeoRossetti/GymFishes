@@ -416,7 +416,7 @@ describe('RegisterSheet', () => {
   })
 
   describe('the water you drank', () => {
-    const fell = vi.fn((_ml: number) => 500)
+    const fell = vi.fn((_ml: number) => ({ lands: 500, runs: 0.6 }))
     const eaten = vi.fn()
     const day = (back: number) => new Date(Date.now() - back * 86_400_000)
     const register = async (at: Date) => {
@@ -438,6 +438,19 @@ describe('RegisterSheet', () => {
       await register(day(0))
       expect(fell.mock.calls).toEqual([[750]])
       expect(eaten).not.toHaveBeenCalled()
+    })
+
+    it('on its way out goes on showing where the water will take you', async () => {
+      const at = new Date().toISOString()
+      insertMutate.mockReturnValue({ id: 'e9', drank_at: at, drank_on: dayKey(new Date()) })
+      const { rerender } = renderWithProviders(sheet())
+      await userEvent.click(screen.getByRole('button', { name: '+500' }))
+      await userEvent.click(screen.getByRole('button', { name: /Registrar/ }))
+      mirror.entries = [{ ...stored, id: 'e9', drank_at: at, drank_on: dayKey(new Date()) }]
+      rerender(sheet())
+      expect(screen.getByRole('group', { name: 'Você: 500 ml' })).toBeInTheDocument()
+      expect(currentShot()?.cast.map((s) => [s.ghost, s.ml])).toEqual([[undefined, 0], [undefined, 0], ['u1', 500]])
+      mirror.entries = []
     })
 
     it('does not fall for another day: the fish comes up to eat', async () => {

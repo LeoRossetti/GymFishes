@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
-import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
+import { Outlet, Route, Routes } from 'react-router'
 import { currentShot, clearShot } from '@/features/world/shot'
 import { renderWithProviders } from '@/test/utils'
 import { Historico } from './Historico'
@@ -64,11 +63,6 @@ const routed = () => (
 )
 const renderHistorico = () => renderWithProviders(routed())
 /** The same tree `renderWithProviders` made, for a rerender. */
-const again = (client: QueryClient) => (
-  <QueryClientProvider client={client}>
-    <MemoryRouter>{routed()}</MemoryRouter>
-  </QueryClientProvider>
-)
 const side = (name: string) => screen.getByRole('group', { name })
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 
@@ -183,9 +177,9 @@ describe('Historico', () => {
   })
 
   it('stays on its day when the last register of it goes away', () => {
-    const { rerender, client } = renderHistorico()
+    const { rerender } = renderHistorico()
     group.entries = twoMonths.slice(2)
-    rerender(again(client))
+    rerender(routed())
     expect(screen.getByText('sábado, 8 de agosto', { selector: 'p' })).toBeInTheDocument()
   })
 

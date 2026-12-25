@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { depthsOf, depthY } from './depth'
+import { onPour, pour } from './pour'
 import type { Shot, Swimmer } from './shot'
 import { moveMarks, Thermometer } from './Thermometer'
 
@@ -15,6 +16,17 @@ const show = (s: Shot) => {
 }
 
 describe('the thermometer', () => {
+  it('fills for as long as the water runs in', () => {
+    const { container, rerender } = render(<Thermometer shot={shot(me, ana)} still={false} />)
+    const fill = () => container.querySelector<HTMLElement>('[data-fill]')!.style.transitionDuration
+    expect(fill()).toBe('')
+    const off = onPour(() => ({ lands: 0, runs: 2 }))
+    pour(2000)
+    rerender(<Thermometer shot={shot({ ...me, ml: 2000 }, ana)} still={false} />)
+    expect(Number.parseFloat(fill())).toBeCloseTo(2.25, 1)
+    off()
+  })
+
   it('is marked from 0 at the bottom to 2 L on top', () => {
     const { all } = show(shot(me, ana))
     expect(all('[data-label]').map((l) => l.textContent)).toEqual(['0', '500 ml', '1 L', '1,5 L', '2 L'])
