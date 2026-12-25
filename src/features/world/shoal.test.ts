@@ -135,6 +135,52 @@ describe('the cast', () => {
     expect(swims()).toEqual(['betta'])
   })
 
+  it('has the same fish swim on when it becomes yours, and the one you wore before, too', () => {
+    const w = water(aquario(300, [roams('me', 'tambaqui', 300), roams('betta', 'betta', 300)]))
+    w.live(1)
+    const [mine, other] = [w.of('me'), w.of('betta')]
+    w.show(aquario(300, [roams('tambaqui', 'tambaqui', 300), roams('me', 'betta', 300)]))
+    expect(w.of('me')).toBe(other)
+    expect(w.of('tambaqui')).toBe(mine)
+    expect(w.shoal.actors).toHaveLength(2)
+    // one that is taken off loses its colour, too: that changes where it swims, and yours is still one fish
+    w.show(aquario(300, [{ ...roams('me', 'tambaqui', 300), colour: 'azul' }, roams('betta', 'betta', 300)]))
+    w.live(1)
+    const at = w.of('me').mind.s.x
+    w.show(aquario(300, [roams('tambaqui', 'tambaqui', 300), roams('me', 'betta', 300)]))
+    expect(w.of('me')).toBe(other)
+    expect(w.of('tambaqui').mind.s.x).toBe(at)
+    expect(w.shoal.actors.filter((a) => a.key === 'me')).toHaveLength(1)
+  })
+
+  it('spreads who comes in over the water of the next view, not of the shallower one before it', () => {
+    const cast = (['guppy', 'betta', 'goldfish', 'neon', 'colisa'] as const).map((f) => roams(f, f, homeOf('rio')))
+    const w = water(hoje({ top: 170, bottom: 320 }))
+    w.show(aquario(homeOf('rio'), cast))
+    const spread = () => {
+      const ys = cast.map(({ key }) => w.of(key).mind.s.y)
+      return Math.max(...ys) - Math.min(...ys)
+    }
+    expect(spread()).toBeGreaterThan(300)
+    w.live(3)
+    expect(spread()).toBeGreaterThan(240)
+  })
+
+  it('takes a still fish back down once the sheet over it is gone', () => {
+    const cast = [roams('a', 'guppy', 300), roams('b', 'betta', 300), roams('c', 'goldfish', 300)]
+    const w = water(aquario(300, cast))
+    w.shoal.rest(w.cam, W)
+    const ys = () => cast.map(({ key }) => Math.round(w.of(key).mind.s.y))
+    const before = ys()
+    const low = { ...aquario(300, cast), bottom: 300 }
+    w.show(low)
+    w.shoal.rest(newCamera(aimAt(low)), W)
+    expect(ys()).not.toEqual(before)
+    w.show(aquario(300, cast))
+    w.shoal.rest(w.cam, W)
+    expect(ys()).toEqual(before)
+  })
+
   it('stands beside Nina in a still picture, who is not one of these', () => {
     const w = water(hoje({ cast: [{ key: 'ana', fish: 'nina', ml: 1000 }, me] }), (s) => (s.fish === 'nina' ? null : body))
     w.shoal.rest(w.cam, W)

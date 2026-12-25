@@ -158,8 +158,16 @@ export function newShoal(buildOf: (s: Swimmer) => Build | null, seed = Math.floo
   }
 
   function sync(next: Shot, cam: Camera, w: number): void {
+  /** In the panorama every fish is there once. The one you put on, and the one you take off, change their key and swim on. */
+  function rename(cast: readonly Swimmer[]): void {
+    const here = shoal.actors.filter((a) => !a.leaving)
+    const found = cast.map((s) => here.find((a) => a.swimmer.fish === s.fish))
+    for (const [i, a] of found.entries()) if (a) a.key = cast[i]!.key
+  }
+
     const early = shot === null
     // another view: whoever is outside it swims in
+    if (shot?.scroll !== undefined && next.scroll !== undefined) rename(next.cast)
     if (shot && (shot.top !== next.top || shot.bottom !== next.bottom || (shot.scroll === undefined) !== (next.scroll === undefined))) for (const a of shoal.actors) a.whole = { x: false, y: false }
     ;[shot, depths, width] = [next, depthsOf(next), w]
     if (early) last = { x: cam.x, surface: cam.surface, floor: cam.floor }
