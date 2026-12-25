@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@/test/utils'
 import { ToastProvider } from '@/ui/Toast'
 import { RegisterSheet } from './RegisterSheet'
 import type { Kept } from './useDraft'
 import type { Entry } from '@/features/entries/cache'
-import { clearShot, currentShot, onFeed, useShot } from '@/features/world/shot'
+import { clearShot, currentShot, liftNow, onFeed, onLift, useShot } from '@/features/world/shot'
 
 const insertMutate = vi.fn()
 const updateMutate = vi.fn()
@@ -345,6 +345,25 @@ describe('RegisterSheet', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+
+  it('pushes the river up as it rises, in the same movement', async () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute('data-sheet') ? new DOMRect(0, 420, 393, 251) : new DOMRect(0, 59, 393, 111)
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(251)
+    renderHook(() => useShot({ biome: 'rio', top: 170, bottom: 540, fullMl: 2000, cast: [] }))
+    const seen: (number | null)[] = []
+    const off = onLift(() => seen.push(liftNow()))
+    const { unmount } = renderWithProviders(sheet())
+    expect(liftNow()).toBe(0)
+    await vi.waitFor(() => expect(liftNow()).toBe(120))
+    // the river itself stays as it was, and never jumps
+    expect(currentShot()!.bottom).toBe(540)
+    expect(seen.length).toBeGreaterThan(4)
+    off()
+    unmount()
+    expect(liftNow()).toBeNull()
   })
 
   it('slides over the water without squeezing it: the river keeps its size under the sheet', () => {

@@ -46,6 +46,11 @@ describe('the river under a shore that is pulled up', () => {
       }
   })
 
+  it('still shows a fish higher for every 500 ml, also in the least water: the ghost of what you type is no use behind you', () => {
+    const at = (ml: number) => squeezeOf(hoje, MOST).fish({ ...me, ml }, { x: 150, y: Math.min(540 - 44, depthY(ml, hoje)) }, [40, 32], 128).y
+    for (const ml of [0, 500, 1000, 1500]) expect(at(ml) - at(ml + 500)).toBeGreaterThan(5)
+  })
+
   it('leaves the name of a fish its place under it when all of the shore is up', () => {
     for (const s of [me, ana])
       for (const tall of [[58, 44], [150, 150]] as [number, number][]) {

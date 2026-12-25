@@ -2,6 +2,7 @@ import { act, fireEvent, render, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Host } from './engine'
 import { clearShot, useShot, type Shot } from './shot'
+import { squeezeOf } from './squeeze'
 import { World } from './World'
 
 const engine = vi.hoisted(() => ({ host: null as unknown }))
@@ -44,5 +45,20 @@ describe('World with the living water', () => {
     expect(still()).not.toBeNull()
     act(() => host.living())
     expect(still()).not.toBeNull()
+  })
+
+  it('lets go of the scale only once it is back in its place: it does not glide after the shore', async () => {
+    const { root, host } = await living()
+    act(() => host.living())
+    const zero = () => root.querySelector<HTMLElement>('[data-label="0"]')!.style.transform
+    const rest = zero()
+    host.moved(0, [], squeezeOf(hoje, 180))
+    expect(root).toHaveAttribute('data-pulled')
+    expect(zero()).not.toBe(rest)
+    host.moved(0, [], null)
+    expect(zero()).toBe(rest)
+    expect(root).toHaveAttribute('data-pulled')
+    host.moved(0, [], null)
+    expect(root).not.toHaveAttribute('data-pulled')
   })
 })

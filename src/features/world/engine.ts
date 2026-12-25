@@ -59,6 +59,8 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
   let natal = isNatal()
   let breath = rnd.between(4, 9)
   let stale = false
+  /** The frame of the screen in which ours last came. */
+  let turn: CSSNumberish | null = null
   /** A fish was drawn in the last frame: that one took long whatever the screen can do. */
   let busy = false
 
@@ -161,6 +163,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
 
   function frame(now: number): void {
     raf = requestAnimationFrame(frame)
+    turn = document.timeline.currentTime
     const ms = now - last
     if (ms < SHORTEST) return
     last = now
@@ -198,11 +201,19 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
   })
   if (canvas.parentElement) sized.observe(canvas.parentElement)
   document.addEventListener('visibilitychange', wake)
+  /** The ground moved after this frame's picture was made: from the next one on, ours comes after whoever moves it, who by then has asked for its own. */
+  const lifts = () => {
+    if (still) return again()
+    if (raf && turn === document.timeline.currentTime) queueMicrotask(() => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(frame)
+    })
+  }
   const relight = () => {
     goal = lightOf(themeNow())
     again()
   }
-  const off = [subscribeShot(syncShoal), onScroll(again), onLift(again), subscribeScenery(again), onTheme(relight), onFeed((key) => {
+  const off = [subscribeShot(syncShoal), onScroll(again), onLift(lifts), subscribeScenery(again), onTheme(relight), onFeed((key) => {
     const at = still ? null : shoal.feed(key)
     if (at && cam) specks.crumbs(at.x + cam.x, at.y)
   })]

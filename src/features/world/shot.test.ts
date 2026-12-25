@@ -127,7 +127,7 @@ describe('setLift', () => {
     const [news, pulled] = [vi.fn(), vi.fn()]
     const off = [subscribeShot(news), onLift(pulled)]
     expect(liftNow()).toBeNull()
-    setLift(120, hoje.bottom)
+    setLift('shore', 120, hoje.bottom)
     expect(liftNow()).toBe(120)
     expect(news).not.toHaveBeenCalled()
     expect(pulled).toHaveBeenCalledTimes(1)
@@ -138,8 +138,17 @@ describe('setLift', () => {
     expect(liftNow()).toBeNull()
     party.unmount()
     expect(liftNow()).toBe(120)
-    setLift(null)
+    setLift('shore', null)
     expect(liftNow()).toBeNull()
     off.forEach((f) => f())
+  })
+
+  it('a sheet rising over a shore that is up takes over where it is higher, and gives it back', () => {
+    renderHook(() => useShot(hoje))
+    setLift('shore', 90, hoje.bottom)
+    const seen = [0, 60, 200, 60].map((px) => (setLift('sheet', px, hoje.bottom), liftNow()))
+    expect(seen).toEqual([90, 90, 200, 90])
+    setLift('sheet', null)
+    expect(liftNow()).toBe(90)
   })
 })

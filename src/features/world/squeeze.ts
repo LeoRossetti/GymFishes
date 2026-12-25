@@ -11,6 +11,11 @@ const NAME = 26
 /** px between two side by side, half of it each one's. */
 const EDGE = 4
 
+/** px of river that stay in sight, fish and all, however far its ground comes up. */
+export const LEAST = 120
+/** How far the river makes room for ground that would come up by so much. */
+export const roomFor = (px: number, { top, bottom }: Pick<Shot, 'top' | 'bottom'>) => clamp(px, 0, Math.max(0, bottom - top - LEAST))
+
 type Spot = { x: number; y: number }
 export type Squeeze = {
   /** What is left of the river. */
@@ -73,7 +78,11 @@ export function squeezeOf(shot: Shot, lift: number, lanes: readonly string[] = [
       const over = air(at.y - up - shot.top, BRIM)
       const under = air(shot.bottom - at.y - down, BRIM + NAME)
       const k = Math.min(1, sizeOf(s, freeNow) / sizeOf(s, free), Math.max(8, freeNow - over - under) / (up + down))
-      return { k, x: across(s, at.x, length, k), y: Math.max(left.top + over + up * k, Math.min(left.bottom - under - down * k, y(at.y))) }
+      const [highest, lowest] = [left.top + over + up * k, left.bottom - under - down * k]
+      // the more it is squeezed the more the levels share what room there is: held back at the ground, half of them would look the same
+      const level = clamp((y(at.y) - is.full) / (is.zero - is.full), 0, 1)
+      const shared = highest + level * (lowest - highest)
+      return { k, x: across(s, at.x, length, k), y: clamp(y(at.y) + (shared - y(at.y)) * little, highest, Math.max(highest, lowest)) }
     },
   }
 }

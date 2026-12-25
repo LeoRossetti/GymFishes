@@ -16,7 +16,7 @@ afterEach(clearShot)
 function there() {
   renderHook(() => useShot(hoje))
   const pulled = newPulled(shoal, () => null)
-  setLift(0, hoje.bottom)
+  setLift('shore', 0, hoje.bottom)
   pulled.step(hoje, CAM, 393, 1 / 60)
   return pulled
 }
@@ -26,7 +26,7 @@ describe('the pulled shore', () => {
     const pulled = there()
     expect(pulled.now()).toBeNull()
     for (const px of [30, 180, 90]) {
-      setLift(px, hoje.bottom)
+      setLift('shore', px, hoje.bottom)
       pulled.step(hoje, CAM, 393, 1 / 60)
       expect(pulled.now()!.lift).toBeCloseTo(px, 6)
     }
@@ -34,23 +34,23 @@ describe('the pulled shore', () => {
 
   it('glides back once its screen has gone, and at rest is there at once', () => {
     const pulled = there()
-    setLift(200, hoje.bottom)
+    setLift('shore', 200, hoje.bottom)
     pulled.step(hoje, CAM, 393, 1 / 60)
-    setLift(null)
+    setLift('shore', null)
     pulled.step(hoje, CAM, 393, 1 / 60)
     expect(pulled.now()!.lift).toBeGreaterThan(150)
     for (let i = 0; i < 90; i++) pulled.step(hoje, CAM, 393, 1 / 60)
     expect(pulled.now()).toBeNull()
-    setLift(200, hoje.bottom)
+    setLift('shore', 200, hoje.bottom)
     pulled.step(hoje, CAM, 393, Infinity)
-    setLift(null)
+    setLift('shore', null)
     pulled.step(hoje, CAM, 393, Infinity)
     expect(pulled.now()).toBeNull()
   })
 
   it('finds the fish a finger is on where the picture shows it', () => {
     const pulled = there()
-    setLift(230, hoje.bottom)
+    setLift('shore', 230, hoje.bottom)
     pulled.step(hoje, CAM, 393, 1 / 60)
     for (const { swimmer, mind: { s, tall } } of shoal.actors) {
       const p = pulled.now()!.fish(swimmer, { x: s.x - CAM, y: s.y }, tall, s.length)

@@ -57,14 +57,15 @@ export function World() {
   /** Whatever stands over the canvas goes up with the river, without a render. */
   const press = useCallback((to: Squeeze | null) => {
     const was = pressed.current
-    if (!to && !was) return
+    // one frame after the marks are back: with it they would lose what keeps them from gliding there
+    if (!to && !was) return void root.current?.removeAttribute('data-pulled')
     pressed.current = to
     // she swims on under it, and the river goes with her
     pets.current.forEach((pet) => pet.press(to))
     if (to?.lift === was?.lift && !drawn.current) return
     drawn.current = false
     const now = to?.shot ?? currentShot()
-    root.current?.toggleAttribute('data-pulled', to !== null)
+    root.current?.setAttribute('data-pulled', '')
     if (marks.current && now) moveMarks(marks.current, now)
   }, [])
   // a render puts everything where it is in a river nobody pulls
@@ -89,6 +90,7 @@ export function World() {
     const stop = () => {
       water.current?.stop()
       water.current = null
+      press(null)
       press(null)
       setLiving(false)
       setCovered(false)

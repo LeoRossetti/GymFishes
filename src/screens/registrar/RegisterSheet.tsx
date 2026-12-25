@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { motion, useDragControls, useReducedMotion } from 'motion/react'
 import { useLocation } from 'react-router'
 import { useBottles } from '@/features/bottles/queries'
@@ -6,7 +6,8 @@ import { useCelebrations } from '@/features/celebrations/CelebrationProvider'
 import { upsertEntry, type Entry } from '@/features/entries/cache'
 import { useEntryOps } from '@/features/entries/mutations'
 import { useGroupData } from '@/features/group/useGroupData'
-import { currentShot, feed } from '@/features/world/shot'
+import { currentShot, feed, setLift } from '@/features/world/shot'
+import { roomFor } from '@/features/world/squeeze'
 import { GLASS_ML } from '@/lib/calendar'
 import { describeComposition, totalMl } from '@/lib/composition'
 import { dayKey } from '@/lib/dates'
@@ -32,13 +33,15 @@ import { useDraft, type Kept } from './useDraft'
 
 type Props = { entry: Entry | undefined; kept: RefObject<Kept | null>; onClose: () => void }
 
+/** All of the sheet and the wave over it under the screen. */
+const UNDER = '110%'
 const RISE = { duration: 0.42, ease: [0.32, 0.72, 0, 1] } as const
 const LEAVE = { duration: 0.26, ease: [0.32, 0.72, 0, 1] } as const
 const FADE = { duration: 0.12, ease: 'easeOut' } as const
 
 /**
- * The add sheet (Mergulho §4.2): it slides up over the water, which stays as it is, with the placar already counting
- * what you type and your ghost where it will land.
+ * The add sheet (Mergulho §4.2): it comes up from below and the river makes room for it in the same movement, with the
+ * placar already counting what you type and your ghost where it will land.
  */
 export function RegisterSheet({ entry, kept, onClose }: Props) {
   const { userId, groupId, members, entries } = useGroupData()
@@ -48,16 +51,28 @@ export function RegisterSheet({ entry, kept, onClose }: Props) {
   const { draft, dispatch, finish } = useDraft(entry, kept)
   const [developing, setDeveloping] = useState(false)
   const [zone, setZone] = useState<'garrafas' | 'teclado' | 'nota' | 'nova'>('garrafas')
-  const { headRef, top, bottom } = useFreeWater()
-  // the river keeps the floor it had: squeezed into what the sheet leaves, it would fall back into place at every register
+  const { headRef, shoreRef, top, bottom: shore } = useFreeWater()
+  // the river keeps the floor it had: another one would fall into place at every register, long after the sheet has gone
   const [floor] = useState(() => currentShot()?.bottom)
+  const bottom = floor ?? shore
+  const reduced = useReducedMotion() ?? false
+  /** How far the sheet is under its place just now: `motion` says it in px, or in its own heights. */
+  const below = useRef<string | number>(reduced ? 0 : UNDER)
+  const lift = useCallback(() => {
+    const height = shoreRef.current?.offsetHeight ?? 0
+    const px = typeof below.current === 'number' ? below.current : (parseFloat(below.current) / 100) * height
+    setLift('sheet', roomFor(bottom - shore - px, { top, bottom }), bottom)
+  }, [top, bottom, shore, shoreRef])
+  useLayoutEffect(() => {
+    lift()
+    return () => setLift('sheet', null)
+  }, [lift])
   const handle = useRef<HTMLButtonElement>(null)
   // not `autoFocus`: the handle is still under the screen, and the browser would scroll the sheet, water and all, up to it
   useLayoutEffect(() => handle.current?.focus({ preventScroll: true }), [])
   const submitted = useRef(false)
   const dragged = useRef(false)
   const drag = useDragControls()
-  const reduced = useReducedMotion() ?? false
   // On Hoje the same placar is already there; elsewhere it fades in over what it replaces.
   const onHoje = useLocation().pathname === '/hoje'
 
@@ -100,18 +115,22 @@ export function RegisterSheet({ entry, kept, onClose }: Props) {
       }}
       className="absolute inset-0 z-40 flex flex-col overflow-hidden"
     >
-      <Water biome={biome} top={top} bottom={floor ?? bottom} cast={cast} fullMl={Math.max(GLASS_ML, ...cast.map((s) => s.ml ?? 0))} scale />
+      <Water biome={biome} top={top} bottom={bottom} cast={cast} fullMl={Math.max(GLASS_ML, ...cast.map((s) => s.ml ?? 0))} scale />
       <motion.div ref={headRef} initial={{ opacity: onHoje ? 1 : 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2, ease: 'easeOut' }}>
         <Placar people={people} line={line} />
         <p className="mt-1 pb-3 text-center text-[15px] leading-5 font-medium">{when}</p>
       </motion.div>
       <button type="button" data-testid="agua" aria-hidden="true" tabIndex={-1} onClick={onClose} className="min-h-0 flex-1" />
-      <div className="shrink-0">
+      <div ref={shoreRef} data-sheet className="shrink-0">
         <motion.div
-          initial={reduced ? { opacity: 0 } : { y: '110%' }}
+          initial={reduced ? { opacity: 0 } : { y: UNDER }}
           animate={{ y: 0, opacity: 1 }}
-          exit={reduced ? { opacity: 0, transition: FADE } : { y: '110%', transition: LEAVE }}
+          exit={reduced ? { opacity: 0, transition: FADE } : { y: UNDER, transition: LEAVE }}
           transition={reduced ? FADE : RISE}
+          onUpdate={({ y }) => {
+            below.current = y ?? 0
+            lift()
+          }}
           drag="y"
           dragListener={false}
           dragControls={drag}
