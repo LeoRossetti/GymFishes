@@ -73,7 +73,7 @@ void main() {
   float face = step(.001, u_blunt.x) * smoothstep(.25, .6, abs(dir.y)) * smoothstep(u_head.y - max(.01, u_blunt.x), u_head.y - u_blunt.x * .6, drawn.x);
   // the outline ahead of the snout would run down the middle of the face, or from behind stand on the head like a thorn:
   // it goes (below 0), the hull draws the rim there
-  v_calm = fin == 0. ? face * smoothstep(2.6, 5., u_blunt.y - drawn.y) : -smoothstep(.25, .5, abs(dir.y)) * smoothstep(u_head.y - 9., u_head.y - 5., drawn.x);
+  v_calm = fin == 0. ? face * smoothstep(2.6, 5., u_blunt.y - drawn.y) : -max(smoothstep(.25, .5, dir.y), smoothstep(.7, .9, -dir.y)) * smoothstep(u_head.y - 9., u_head.y - 5., drawn.x);
   // under the mouth, where chin, belly and spots all crowd into those columns, it is the belly's one colour
   v_plain = fin == 0. && u_jaw.w == 0. ? min(1., face * 2.5) * smoothstep(.6, 3., drawn.y - u_blunt.y) : 0.;
   // the jaw has no skin beside it to borrow
@@ -126,8 +126,11 @@ void main() {
     v -= (v - axis) * u_soft.y * t;
     // how far the cloth itself is turned here, so that its folds get their line and their shade
     float slope = -u_tail.y * (-11. * u_tail.z * (2. * t * sin(q) + 1.7 * t * t * cos(q)) + 5. * u_fin.x * (2. * t * cos(r) + 2.55 * t * t * sin(r)) + held * (20. * t + 14. * abs(lobe)));
-    turned = (dir.y + slope * dir.x) / sqrt(1. + slope * slope);
+    float flat_ = inversesqrt(1. + slope * slope);
+    turned = (dir.y + slope * dir.x) * flat_;
     v_show = smoothstep(.88, .98, abs(turned));
+    // the zigzag of its hull goes across the cloth, not across the stalk: a lobe seen edge-on is never less than a line
+    du += side * hull * slope * flat_;
   }
 
   // what cloth swings sideways is seen from as high up as the wave of the body, or from the side it would not show
