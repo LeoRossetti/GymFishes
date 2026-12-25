@@ -12,7 +12,7 @@ import { Aquario } from './Aquario'
 import { pageOf, stopOf } from './panorama'
 
 const updateProfile = vi.fn()
-const me = vi.hoisted(() => ({ fish: 'guppy', entries: [] as UnlockEntry[] }))
+const me = vi.hoisted(() => ({ fish: 'guppy', entries: [] as UnlockEntry[] | undefined }))
 const sync = vi.hoisted(() => ({ offline: false, stale: false }))
 vi.mock('@/features/auth/AuthProvider', () => ({ useSession: () => ({ session: { user: { id: 'u1' } }, loading: false }) }))
 vi.mock('@/features/profile/useBootstrap', () => ({
@@ -63,6 +63,13 @@ describe('Aquário', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Aquário' })).toBeInTheDocument()
     expect(screen.getByText('4 de 22 peixes')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('href', '/aquario/ajustes')
+  })
+
+  it('says nothing about them before the registers are here: they would be locked, and then not', () => {
+    me.entries = undefined
+    renderWithProviders(<Aquario />)
+    expect(screen.queryByText(/de 22 peixes/)).toBeNull()
+    expect(currentShot()).toBeNull()
   })
 
   it('every earned fish swims, the older locked ones are shadows, the new ones are not in the water at all', () => {

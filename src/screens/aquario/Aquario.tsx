@@ -28,9 +28,10 @@ import { usePanorama } from './usePanorama'
 const FLOOR_ML = 2000
 
 export function Aquario() {
-  const { userId, groupId, entries } = useGroupData()
+  const { userId, groupId, entries, loaded } = useGroupData()
   const profile = useBootstrap(userId).data?.profile
-  if (!userId || !profile) return null
+  // without the registers every earned fish would be a locked one for a moment
+  if (!userId || !profile || !loaded) return null
   return <Tank userId={userId} groupId={groupId} variant={profile.fish_variant} entries={entries} />
 }
 
