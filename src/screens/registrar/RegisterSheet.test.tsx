@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest'
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@/test/utils'
 import { ToastProvider } from '@/ui/Toast'
 import { RegisterSheet } from './RegisterSheet'
 import type { Kept } from './useDraft'
 import type { Entry } from '@/features/entries/cache'
-import { clearShot, currentShot, onFeed } from '@/features/world/shot'
+import { clearShot, currentShot, onFeed, useShot } from '@/features/world/shot'
 
 const insertMutate = vi.fn()
 const updateMutate = vi.fn()
@@ -67,6 +67,12 @@ const total = () => screen.getByTestId('total').textContent
 const typeDigits = async (...keys: string[]) => {
   await userEvent.click(screen.getByRole('button', { name: 'Teclado' }))
   for (const key of keys) await userEvent.click(screen.getByRole('button', { name: key }))
+}
+
+/** A screen with its water down to 540 px. */
+function Under() {
+  useShot({ biome: 'rio', top: 170, bottom: 540, cast: [], fullMl: 2000 })
+  return null
 }
 
 describe('RegisterSheet', () => {
@@ -339,6 +345,14 @@ describe('RegisterSheet', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+
+  it('slides over the water without squeezing it: the river keeps its size under the sheet', () => {
+    const under = render(<Under />)
+    renderWithProviders(sheet())
+    expect(currentShot()?.cast.map((s) => s.fish)).toEqual(['tambaqui', 'betta'])
+    expect(currentShot()?.bottom).toBe(540)
+    under.unmount()
   })
 
   it('shows over the water what the register would leave, and asks for your ghost there', async () => {

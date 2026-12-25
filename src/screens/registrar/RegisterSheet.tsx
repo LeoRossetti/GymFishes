@@ -6,7 +6,7 @@ import { useCelebrations } from '@/features/celebrations/CelebrationProvider'
 import { upsertEntry, type Entry } from '@/features/entries/cache'
 import { useEntryOps } from '@/features/entries/mutations'
 import { useGroupData } from '@/features/group/useGroupData'
-import { feed } from '@/features/world/shot'
+import { currentShot, feed } from '@/features/world/shot'
 import { GLASS_ML } from '@/lib/calendar'
 import { describeComposition, totalMl } from '@/lib/composition'
 import { dayKey } from '@/lib/dates'
@@ -37,8 +37,8 @@ const LEAVE = { duration: 0.26, ease: [0.32, 0.72, 0, 1] } as const
 const FADE = { duration: 0.12, ease: 'easeOut' } as const
 
 /**
- * The add sheet (Mergulho §4.2): it comes up from below and leaves the water in sight, with the placar already
- * counting what you type and your ghost where it will land.
+ * The add sheet (Mergulho §4.2): it slides up over the water, which stays as it is, with the placar already counting
+ * what you type and your ghost where it will land.
  */
 export function RegisterSheet({ entry, kept, onClose }: Props) {
   const { userId, groupId, members, entries } = useGroupData()
@@ -48,7 +48,9 @@ export function RegisterSheet({ entry, kept, onClose }: Props) {
   const { draft, dispatch, finish } = useDraft(entry, kept)
   const [developing, setDeveloping] = useState(false)
   const [zone, setZone] = useState<'garrafas' | 'teclado' | 'nota' | 'nova'>('garrafas')
-  const { headRef, shoreRef, top, bottom } = useFreeWater()
+  const { headRef, top, bottom } = useFreeWater()
+  // the river keeps the floor it had: squeezed into what the sheet leaves, it would fall back into place at every register
+  const [floor] = useState(() => currentShot()?.bottom)
   const handle = useRef<HTMLButtonElement>(null)
   // not `autoFocus`: the handle is still under the screen, and the browser would scroll the sheet, water and all, up to it
   useLayoutEffect(() => handle.current?.focus({ preventScroll: true }), [])
@@ -98,13 +100,13 @@ export function RegisterSheet({ entry, kept, onClose }: Props) {
       }}
       className="absolute inset-0 z-40 flex flex-col overflow-hidden"
     >
-      <Water biome={biome} top={top} bottom={bottom} cast={cast} fullMl={Math.max(GLASS_ML, ...cast.map((s) => s.ml ?? 0))} scale />
+      <Water biome={biome} top={top} bottom={floor ?? bottom} cast={cast} fullMl={Math.max(GLASS_ML, ...cast.map((s) => s.ml ?? 0))} scale />
       <motion.div ref={headRef} initial={{ opacity: onHoje ? 1 : 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2, ease: 'easeOut' }}>
         <Placar people={people} line={line} />
         <p className="mt-1 pb-3 text-center text-[15px] leading-5 font-medium">{when}</p>
       </motion.div>
       <button type="button" data-testid="agua" aria-hidden="true" tabIndex={-1} onClick={onClose} className="min-h-0 flex-1" />
-      <div ref={shoreRef} className="shrink-0">
+      <div className="shrink-0">
         <motion.div
           initial={reduced ? { opacity: 0 } : { y: '110%' }}
           animate={{ y: 0, opacity: 1 }}
