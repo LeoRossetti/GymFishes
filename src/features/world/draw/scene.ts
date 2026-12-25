@@ -5,6 +5,7 @@ import { skinOf } from '../light'
 import { isDrawn } from '@/features/fish/svg'
 import type { Actor } from '../shoal'
 import type { Biome } from '../shot'
+import type { Squeeze } from '../squeeze'
 import { bendSpine, newSpine } from '../swim/spine'
 import { shapeAt } from './animal'
 import type { Animals } from './animals'
@@ -16,10 +17,13 @@ import { drawBody } from './paint'
 import { drawSpeck, type Scene, type Speck } from './parts'
 import { waterPrograms, type Sight } from './water'
 
+/** The shore goes up over some of the bed, too: of a small river it would be nothing but sand. */
+const RISES = 0.68
+
 /** The water and what stands far off need no more than this. */
 const BEHIND = 2
 
-export type Frame = { cam: Camera; width: number; height: number; bottom: number; ratio: number; time: number; dt: number; light: Float32Array; scenery: number; actors: readonly Actor[]; specks: readonly Speck[]; now: number; /** Santa hats on. */ natal: boolean }
+export type Frame = { cam: Camera; width: number; height: number; bottom: number; ratio: number; time: number; dt: number; light: Float32Array; scenery: number; actors: readonly Actor[]; specks: readonly Speck[]; now: number; /** Santa hats on. */ natal: boolean; /** The river while the shore is pulled up. */ squeeze: Squeeze | null }
 
 /** `arrived`: one more piece of the scenery is ready. */
 export function newScene(g: Gl, animals: Animals, arrived: () => void) {
@@ -49,10 +53,12 @@ export function newScene(g: Gl, animals: Animals, arrived: () => void) {
   }
 
   function drawFish(scene: Scene, f: Frame, a: Actor): void {
-    const { s, sp } = a.mind
-    const x = s.x - f.cam.x
+    const { s: real, sp, tall } = a.mind
+    const at = f.squeeze?.fish(a.swimmer, { x: real.x - f.cam.x, y: real.y }, tall, real.length)
+    const s = at ? { ...real, y: at.y, size: real.size * at.k, length: real.length * at.k } : real
+    const x = at?.x ?? real.x - f.cam.x
     if (a.shown <= 0 || x + s.length * 0.8 < 0 || x - s.length * 0.8 > f.width) return
-    const animal = animals.get(a.swimmer.fish, a.swimmer.colour, (s.size * f.ratio) / 160, f.now)
+    const animal = animals.get(a.swimmer.fish, a.swimmer.colour, (real.size * f.ratio) / 160, f.now)
     if (!animal) return
     const { body, frame } = shapeAt(animal, s)
     bendSpine(spine, frame, sp.gait, s.pose)
@@ -64,13 +70,14 @@ export function newScene(g: Gl, animals: Animals, arrived: () => void) {
 
   /** `w`, `h`: the canvas in device px. */
   function draw(f: Frame, w: number, h: number): void {
-    const { cam, width, height, ratio } = f
+    const { width, height, ratio, squeeze } = f
+    const cam = squeeze ? { ...f.cam, floor: f.cam.floor - squeeze.lift * RISES, pad: f.cam.pad * squeeze.pad } : f.cam
     const sight: Sight = { width, height, x: cam.x, surface: cam.surface, floor: cam.floor, pad: cam.pad, ink: cam.ink, time: f.time, mouth: MOUTH }
     if (cam.x < MOUTH + 160) void backdrops.want('rio', f.now)
     if (cam.x + width > MOUTH - 160) void backdrops.want('mar', f.now)
     backdrops.forget(f.now)
     const biome: Biome = cam.x + width / 2 < MOUTH ? 'rio' : 'mar'
-    const { back, front } = backdrops.planes({ cam, bottom: f.bottom, width, height, time: f.time, light: f.light, on: f.scenery }, f.dt)
+    const { back, front } = backdrops.planes({ cam, bottom: f.bottom - (squeeze?.lift ?? 0), width, height, time: f.time, light: f.light, on: f.scenery }, f.dt)
     const [far, light] = [Math.min(BEHIND, ratio), skinOf(f.light, biome)]
     gl.activeTexture(gl.TEXTURE1)
     gl.bindTexture(gl.TEXTURE_2D, null)
@@ -96,7 +103,7 @@ export function newScene(g: Gl, animals: Animals, arrived: () => void) {
     for (const a of order) if (!worn(a)) drawFish(scene, f, a)
     water.planes(sight, ratio, front)
     for (const a of order) if (worn(a)) drawFish(scene, f, a)
-    for (const speck of f.specks) if (speck.kind !== 'ring') drawSpeck(scene, inPx(speck, ratio))
+    for (const speck of f.specks) if (speck.kind !== 'ring') drawSpeck(scene, inPx(squeeze ? { ...speck, y: squeeze.y(speck.y) } : speck, ratio))
     for (const speck of f.specks) if (speck.kind === 'ring') drawSpeck(scene, inPx(speck, ratio))
   }
 

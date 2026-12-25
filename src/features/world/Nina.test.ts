@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { RAIL } from './marks'
-import { insideOf, waterOf } from './Nina'
+import { insideOf, pressOf, waterOf } from './Nina'
 import type { Shot, Swimmer } from './shot'
+import { squeezeOf } from './squeeze'
 
 const nina: Swimmer = { key: 'me', fish: 'nina', ml: 1000 }
 const hoje: Shot = { biome: 'rio', top: 210, bottom: 640, fullMl: 2000, cast: [nina] }
@@ -76,5 +77,19 @@ describe('the water Nina gets', () => {
   it('takes the size a screen gives, unless the water is too small for it', () => {
     expect(waterOf(hoje, { ...nina, size: 110 }, 393).size).toBe(110)
     expect(waterOf({ ...hoje, bottom: 300 }, { ...nina, size: 250 }, 393).size).toBeLessThan(110)
+  })
+})
+
+describe('Nina while the shore is pulled up', () => {
+  it('goes up with the river, whole, and is back as she was', () => {
+    for (const ml of [0, 1000, 2000])
+      for (const lift of [0, 60, 200, 310]) {
+        const swimmer = { ...nina, ml }
+        const { size, target } = waterOf(hoje, swimmer, 393)
+        const p = pressOf(squeezeOf(hoje, lift), swimmer, size, target)
+        if (!lift) expect(p).toEqual({ k: 1, ...target })
+        expect(p.y - size * p.k * 0.4).toBeGreaterThanOrEqual(210)
+        expect(p.y + size * p.k * 0.4).toBeLessThanOrEqual(640 - lift)
+      }
   })
 })

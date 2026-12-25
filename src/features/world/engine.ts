@@ -12,18 +12,20 @@ import type { Finger } from './glass'
 import { lightOf, skinOf } from './light'
 import type { Place } from './NameTags'
 import { newPace, paced } from './pace'
+import { newPulled } from './pulled'
 import { newShoal } from './shoal'
 import type { Cat } from './sides'
-import { currentShot, onFeed, onScroll, scrollNow, subscribeShot, type Shot, type Swimmer } from './shot'
+import { currentShot, onFeed, onLift, onScroll, scrollNow, subscribeShot, type Shot, type Swimmer } from './shot'
 import { sizeOf } from './size'
 import { newSpecks } from './specks'
+import type { Squeeze } from './squeeze'
 import { random } from './swim/random'
 import { onTheme, themeNow } from './theme'
 
 export type Water = { tap: (x: number, y: number) => string | null; hold: (at: Finger | null) => void; stop: () => void }
 export type Host = {
-  /** Where the camera is now, x of the panorama, and where whoever has a name is, on the screen: null until the canvas shows. */
-  moved: (x: number, fish: readonly Place[] | null) => void
+  /** Where the camera is now, x of the panorama, where whoever has a name is, on the screen: null until the canvas shows, and the river as it is while the shore is pulled up. */
+  moved: (x: number, fish: readonly Place[] | null, squeeze: Squeeze | null) => void
   /** Everybody is in the picture: the still one can go. */
   living: () => void
   cat: () => Cat | null
@@ -48,6 +50,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
   g.prime()
   const pace = newPace(dpr)
   const shoal = newShoal(measured, undefined, specks.blow)
+  const pulled = newPulled(shoal, host.cat)
   const light = lightOf(themeNow())
   let goal: Float32Array = light.slice()
   let [width, height, time, scenery, raf, last, started] = [0, 0, rnd.between(0, 200), sceneryOn() ? 1 : 0, 0, 0, 0]
@@ -109,10 +112,15 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
 
   /** What stands over the canvas follows it. */
   function tell({ x }: Camera): void {
-    if (!shown) return host.moved(x, null)
+    if (!shown) return host.moved(x, null, null)
+    const squeeze = pulled.now()
     const named = shoal.actors.filter((a) => a.swimmer.name && !a.swimmer.ghost && !a.leaving)
     // hanging feelers may swing over the name: it belongs to the body
-    host.moved(x, named.map(({ key, mind: { s, tall } }) => ({ key, x: s.x - x, y: s.y, down: Math.min(tall[1], s.length * 0.3) })))
+    host.moved(x, named.map(({ key, swimmer, mind: { s, tall } }) => {
+      const at = { x: s.x - x, y: s.y }
+      const { k, ...seen } = squeeze?.fish(swimmer, at, tall, s.length) ?? { k: 1, ...at }
+      return { key, ...seen, down: Math.min(tall[1], s.length * 0.3) * k }
+    }), squeeze)
   }
 
   function paint(dt: number, shot: Shot, camera: Camera): void {
@@ -120,7 +128,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
     if (busy) again()
     const biome = camera.x + width / 2 < MOUTH ? 'rio' : 'mar'
     scene.draw(
-      { cam: camera, width, height, bottom: shot.bottom, ratio: pace.ratio, time, dt, light, scenery, actors: shoal.actors, specks: specks.shown(camera.x, skinOf(light, biome)), now: time, natal },
+      { cam: camera, width, height, bottom: shot.bottom, ratio: pace.ratio, time, dt, light, scenery, actors: shoal.actors, specks: specks.shown(camera.x, skinOf(light, biome)), now: time, natal, squeeze: pulled.now() },
       canvas.width, canvas.height,
     )
     if (shown) return
@@ -137,6 +145,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
     const shot = shotNow()
     if (!shot || !cam || !width) return
     settleCamera(cam, aimAt(shot))
+    pulled.step(shot, cam.x, width, Infinity)
     shoal.rest(cam, width)
     light.set(goal)
     scenery = sceneryOn() ? 1 : 0
@@ -159,6 +168,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
     // the body of a fish wants small steps
     const steps = Math.ceil(dt / 0.021)
     for (let i = 0; i < steps; i++) step(dt / steps, shot, cam)
+    pulled.step(shot, cam.x, width, dt)
     paint(dt, shot, cam)
     tell(cam)
   }
@@ -184,7 +194,7 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
     goal = lightOf(themeNow())
     again()
   }
-  const off = [subscribeShot(syncShoal), onScroll(again), subscribeScenery(again), onTheme(relight), onFeed((key) => {
+  const off = [subscribeShot(syncShoal), onScroll(again), onLift(again), subscribeScenery(again), onTheme(relight), onFeed((key) => {
     const at = still ? null : shoal.feed(key)
     if (at && cam) specks.crumbs(at.x + cam.x, at.y)
   })]
@@ -194,11 +204,12 @@ export async function startWater(canvas: HTMLCanvasElement, host: Host, still = 
 
   return {
     tap(x, y) {
-      if (still) return shoal.under(x, y)?.key ?? null
+      const at = pulled.through(x, y, cam?.x ?? 0)
+      if (still) return shoal.under(at.x, at.y)?.key ?? null
       specks.ring(x, y)
-      return shoal.tap(x, y)
+      return shoal.tap(at.x, at.y)
     },
-    hold: still ? () => {} : shoal.hold,
+    hold: still ? () => {} : (at) => shoal.hold(at && pulled.through(at.x, at.y, cam?.x ?? 0)),
     stop() {
       cancelAnimationFrame(raf)
       off.forEach((f) => f())

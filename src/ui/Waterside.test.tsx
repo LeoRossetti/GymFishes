@@ -1,12 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { clearShot, currentShot, subscribeShot } from '@/features/world/shot'
+import { clearShot, currentShot, liftNow, subscribeShot } from '@/features/world/shot'
 import { Waterside } from './Waterside'
 
 const water = { biome: 'mar', cast: [{ key: 'u1', fish: 'guppy', ml: 500 }], fullMl: 2000 } as const
 
 function setup(onSwipe?: (delta: -1 | 1) => void) {
-  render(
+  return render(
     <Waterside head={<p>Placar</p>} water={water} shorePx={300} onSwipe={onSwipe}>
       <p>Calendário</p>
     </Waterside>,
@@ -40,17 +40,26 @@ describe('Waterside', () => {
     expect(currentShot()?.fullMl).toBe(2000)
   })
 
-  it('slides over the river and leaves it alone: nothing in the water follows the finger', () => {
+  it('takes the river up with it pixel by pixel, without a new view, and never all of it', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       return this.getAttribute('aria-hidden') ? new DOMRect(0, 700, 393, 76) : new DOMRect(0, 59, 393, 141)
     })
-    setup()
+    const { unmount } = setup()
     const news = vi.fn()
     const off = subscribeShot(news)
     const scroller = screen.getByText('Calendário').closest('[data-ashore]')!.parentElement!
-    for (const scrollTop of [40, 200, 900, 0]) fireEvent.scroll(scroller, { target: { scrollTop } })
+    const pull = (scrollTop: number) => {
+      fireEvent.scroll(scroller, { target: { scrollTop } })
+      return liftNow()
+    }
+    expect([pull(1), pull(41), pull(200)]).toEqual([1, 41, 200])
+    expect(currentShot()!.bottom - currentShot()!.top - pull(900)!).toBeGreaterThanOrEqual(120)
+    // iOS bounces past the end
+    expect(pull(-30)).toBe(0)
     expect(news).not.toHaveBeenCalled()
-    expect(currentShot()).toMatchObject({ top: 200, bottom: 700 })
+    pull(90)
+    unmount()
+    expect(liftNow()).toBeNull()
     off()
   })
 

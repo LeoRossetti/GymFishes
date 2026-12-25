@@ -61,6 +61,8 @@ let shot: Shot | null = null
 let written = ''
 /** Where the finger has scrolled the panorama to, until a shot says something new about it. */
 let panned: number | null = null
+/** How far the ground at `bottom` is pulled up. */
+let lifted: { px: number; bottom: number } | null = null
 
 export const currentShot = () => shot
 export const subscribeShot = shots.on
@@ -87,6 +89,7 @@ export function clearShot(): void {
   shot = null
   written = ''
   panned = null
+  lifted = null
 }
 
 /** The panorama under a finger: straight from the scroll event, without a render. The shot's own `scroll` only has to be right when it changes. */
@@ -98,6 +101,18 @@ const pans = channel<[]>()
 export const onScroll = pans.on
 /** Where the panorama is now; nothing for a screen that stands still. */
 export const scrollNow = () => (shot?.scroll === undefined ? undefined : (panned ?? shot.scroll))
+
+/** The shore under a finger, px over the `bottom` of its shot: straight from the scroll event, like `setScroll`. Null when its screen leaves. */
+export function setLift(px: null): void
+export function setLift(px: number, bottom: number): void
+export function setLift(px: number | null, bottom = 0): void {
+  lifted = px === null ? null : { px, bottom }
+  lifts.say()
+}
+const lifts = channel<[]>()
+export const onLift = lifts.on
+/** How far up the ground of this view is; null for one whose ground nobody pulls. A sheet that keeps the ground of its screen has it, too. */
+export const liftNow = () => (lifted && shot?.bottom === lifted.bottom ? lifted.px : null)
 
 /** The screen's only way in. The last view stays when a screen leaves, so the next one glides from it. */
 export function useShot(next: Shot): void {

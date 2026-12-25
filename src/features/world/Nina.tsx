@@ -11,6 +11,7 @@ import { leanApart, type Cat } from './sides'
 import { onFeed, type Shot, type Swimmer } from './shot'
 import { PAIR, sizeOf } from './size'
 import { acrossOf, slotOf } from './slot'
+import type { Squeeze } from './squeeze'
 import { speciesOf } from './swim/species'
 
 /** px of water between them and the side of the screen. */
@@ -43,7 +44,17 @@ export function waterOf(shot: Shot, s: Swimmer, width: number) {
   return { page: tank?.left ?? null, size, water: { left: EDGE, top, right, bottom }, target: { x: wide * (tank ? 0.5 : acrossOf(shot, s.ghost ?? s.key)), y: Math.min(bottom - half, Math.max(top + half, y)) } }
 }
 
-export type Pets = Map<string, { tap: (x: number, y: number) => boolean; /** Where the screen holds her; null while she is on her way or roams. */ at: () => Cat | null }>
+/** The two of them while the shore is pulled up: their middle and their size, 1 for as they were. */
+export const pressOf = (squeeze: Squeeze, s: Swimmer, size: number, at: { x: number; y: number }) => squeeze.fish(s, at, [(size * PAIR) / 2, (size * PAIR) / 2], size * ACROSS)
+
+export type Pets = Map<string, {
+  tap: (x: number, y: number) => boolean
+  /** Where the screen holds her; null while she is on her way or roams. */
+  at: () => Cat | null
+  /** The same on a screen whose shore is pulled up, which `press` tells her. */
+  seen: () => Cat | null
+  press: (squeeze: Squeeze | null) => void
+}>
 
 /** `pan` holds what moves with the panorama; `x` is where the camera is now. */
 export function Nina({ shot, swimmer, width, still, pets, x, onReady }: { shot: Shot; swimmer: Swimmer; width: number; still: boolean; pets: RefObject<Pets>; x: () => number; /** She is there: her file came later than the others. */ onReady: () => void }) {
@@ -54,6 +65,7 @@ export function Nina({ shot, swimmer, width, still, pets, x, onReady }: { shot: 
   const next = shot.cast.find((s) => s.ghost === key)
   const to = next && waterOf(shot, next, width).target.y
   const roams = page !== null
+  const [tx, ty] = [target.x, target.y]
   const [asleep, setAsleep] = useState(false)
   const { left, right } = water
   const arrive = useCallback((handle: NinaHandle | null) => {
@@ -63,12 +75,33 @@ export function Nina({ shot, swimmer, width, still, pets, x, onReady }: { shot: 
 
   useEffect(() => {
     const all = pets.current
+    const at = () => (roams || !nina.current ? null : { ...nina.current.at(), tall: size * PAIR, to })
+    /** Where the river just now has her, wherever in it she is, and what puts the picture of her there. */
+    let squeeze: Squeeze | null = null
+    const pressed = () => {
+      const cat = squeeze && at()
+      return cat && { cat, to: pressOf(squeeze!, swimmer, size, cat) }
+    }
     all.set(key, {
-      tap: (px, py) => nina.current?.tap(px + (page === null ? 0 : x() - page), py) ?? false,
-      at: () => (roams || !nina.current ? null : { ...nina.current.at(), tall: size * PAIR, to }),
+      tap(px, py) {
+        const p = pressed()
+        const [ax, ay] = p ? [(px - p.to.x) / p.to.k + p.cat.x, (py - p.to.y) / p.to.k + p.cat.y] : [px + (page === null ? 0 : x() - page), py]
+        return nina.current?.tap(ax, ay) ?? false
+      },
+      at,
+      seen() {
+        const p = pressed()
+        return p ? { ...p.cat, x: p.to.x, y: p.to.y, tall: p.cat.tall * p.to.k } : at()
+      },
+      press(now) {
+        squeeze = now
+        const p = pressed()
+        if (!root.current) return
+        root.current.style.transform = p ? `translate(${(p.to.x - tx - (p.cat.x - tx) * p.to.k).toFixed(2)}px, ${(p.to.y - ty - (p.cat.y - ty) * p.to.k).toFixed(2)}px) scale(${p.to.k.toFixed(4)})` : ''
+      },
     })
     return () => void all.delete(key)
-  }, [key, page, roams, size, to, pets, x])
+  }, [key, page, roams, size, to, pets, x, tx, ty, swimmer])
 
   useEffect(() => onFeed((who) => who === key && nina.current?.eat()), [key])
 
@@ -82,15 +115,14 @@ export function Nina({ shot, swimmer, width, still, pets, x, onReady }: { shot: 
   }, [page, width, x])
 
   const { top, bottom } = water
-  const [tx, ty] = [target.x, target.y]
   const area = useMemo(() => ({ left, top, right, bottom }), [left, top, right, bottom])
   const goal = useMemo(() => ({ x: tx, y: ty }), [tx, ty])
   return (
     <div
       ref={root}
       data-swimmer={key}
-      className="absolute inset-y-0 transition-opacity duration-300 starting:opacity-0"
-      style={{ left: page ?? 0, width, opacity: shadow ? 0.34 : undefined, filter: shadow ? 'brightness(0)' : undefined }}
+      className="absolute inset-y-0 transition-opacity duration-300 will-change-transform starting:opacity-0"
+      style={{ left: page ?? 0, width, transformOrigin: `${tx}px ${ty}px`, opacity: shadow ? 0.34 : undefined, filter: shadow ? 'brightness(0)' : undefined }}
     >
       {to === undefined ? null : <Landing own={root} at={() => nina.current?.at().y ?? ty} off={to - ty} half={(size * PAIR) / 2} water={water} still={still} />}
       <Suspense>

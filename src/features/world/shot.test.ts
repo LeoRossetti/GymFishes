@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { clearShot, currentShot, emitTap, feed, onFeed, scrollNow, setScroll, subscribeShot, useShot, useWorldTap, type Shot } from './shot'
+import { clearShot, currentShot, emitTap, feed, liftNow, onFeed, onLift, scrollNow, setLift, setScroll, subscribeShot, useShot, useWorldTap, type Shot } from './shot'
 
 const hoje: Shot = {
   biome: 'rio',
@@ -118,5 +118,28 @@ describe('setScroll', () => {
     renderHook(() => useShot({ biome: 'mar', top: 90, bottom: 700, fullMl: 2000, cast: [] }))
     setScroll(300)
     expect(scrollNow()).toBeUndefined()
+  })
+})
+
+describe('setLift', () => {
+  it('pulls the ground up without a render, for the shot it belongs to and a sheet over it, and nobody else', () => {
+    renderHook(() => useShot(hoje))
+    const [news, pulled] = [vi.fn(), vi.fn()]
+    const off = [subscribeShot(news), onLift(pulled)]
+    expect(liftNow()).toBeNull()
+    setLift(120, hoje.bottom)
+    expect(liftNow()).toBe(120)
+    expect(news).not.toHaveBeenCalled()
+    expect(pulled).toHaveBeenCalledTimes(1)
+    const sheet = renderHook(() => useShot({ ...hoje, cast: [] }))
+    expect(liftNow()).toBe(120)
+    sheet.unmount()
+    const party = renderHook(() => useShot({ ...hoje, bottom: 400 }))
+    expect(liftNow()).toBeNull()
+    party.unmount()
+    expect(liftNow()).toBe(120)
+    setLift(null)
+    expect(liftNow()).toBeNull()
+    off.forEach((f) => f())
   })
 })

@@ -1,16 +1,17 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { depthsOf } from './depth'
+import { depthsOf, depthY } from './depth'
 import type { Shot, Swimmer } from './shot'
-import { Thermometer } from './Thermometer'
+import { moveMarks, Thermometer } from './Thermometer'
 
 const me: Swimmer = { key: 'u1', fish: 'betta', ml: 0, name: 'Você', accent: 'blue' }
 const ana: Swimmer = { key: 'u2', fish: 'guppy', ml: 1500, name: 'Ana', accent: 'pink' }
 const shot = (...cast: Swimmer[]): Shot => ({ biome: 'rio', top: 200, bottom: 640, fullMl: 2000, scale: true, cast })
 const show = (s: Shot) => {
   const { container } = render(<Thermometer shot={s} still />)
+  const root = container.firstElementChild as HTMLElement
   const all = (what: string) => [...container.querySelectorAll<HTMLElement>(what)]
-  return { all, shares: (what: string) => all(what).map((b) => Number(b.dataset.share)) }
+  return { root, all, shares: (what: string) => all(what).map((b) => Number(b.dataset.share)) }
 }
 
 describe('the thermometer', () => {
@@ -46,5 +47,16 @@ describe('the thermometer', () => {
     const { shares } = show(shot({ ...me, ml: 1000 }, ana, { ...me, key: 'pouso', ml: 500, ghost: me.key }))
     expect(shares('[data-fill]')).toEqual([0.25, 0.75])
     expect(shares('[data-landing]')).toEqual([0.5])
+  })
+  it('goes up with the ground, bars and numbers and the marks between, without being drawn again', () => {
+    const [there, squeezed] = [show(shot(me, ana)), { ...shot(me, ana), bottom: 400 }]
+    moveMarks(there.root, squeezed)
+    const drawn = show(squeezed)
+    const { zero, full } = depthsOf(squeezed)
+    expect(there.all('[data-label]')[0]!.style.transform).toBe(`translateY(${zero}px)`)
+    expect(there.all('[data-label]')[4]!.style.transform).toBe(`translateY(${full}px)`)
+    expect(there.all('[data-mark]')[0]!.style.transform).toBe(`translateY(${depthY(250, squeezed)}px)`)
+    const bar = (w: typeof there) => [w.all('[data-bar]')[1]!.style.transform, w.all('[data-bar]')[1]!.style.height]
+    expect(bar(there)).toEqual(bar(drawn))
   })
 })

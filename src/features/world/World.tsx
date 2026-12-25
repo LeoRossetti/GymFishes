@@ -6,7 +6,8 @@ import { moveTags, NameTags, type Place } from './NameTags'
 import { Nina, type Pets } from './Nina'
 import { currentShot, emitTap, onScroll, scrollNow, subscribeShot } from './shot'
 import { StillWater } from './StillWater'
-import { Thermometer } from './Thermometer'
+import type { Squeeze } from './squeeze'
+import { moveMarks, Thermometer } from './Thermometer'
 import { onGlass } from './touch'
 
 /** What the living water needs. Without it (and in tests) the still picture stays. */
@@ -20,6 +21,9 @@ export function World() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const strip = useRef<HTMLDivElement>(null)
   const tags = useRef<HTMLDivElement>(null)
+  const marks = useRef<HTMLDivElement>(null)
+  const pressed = useRef<Squeeze | null>(null)
+  const drawn = useRef(false)
   const places = useRef<readonly Place[]>([])
   // asking the window on every frame makes the page lay everything out; a new width is a new shot anyway
   const wide = useRef(0)
@@ -39,21 +43,38 @@ export function World() {
   /** The names go along with their fish, and with Nina, who swims over the canvas. */
   const name = useCallback((fish: readonly Place[] = places.current) => {
     places.current = fish
-    const now = currentShot()
+    const now = pressed.current?.shot ?? currentShot()
     if (!tags.current || !now?.scale) return
     const cats = [...pets.current].flatMap(([key, pet]) => {
-      const cat = pet.at()
+      const cat = pet.seen()
       return cat ? [{ key, x: cat.x, y: cat.y, down: cat.tall * 0.34 }] : []
     })
     moveTags(tags.current, [...fish, ...cats], now, wide.current)
   }, [])
 
+  /** Whatever stands over the canvas goes up with the river, without a render. */
+  const press = useCallback((to: Squeeze | null) => {
+    const was = pressed.current
+    if (!to && !was) return
+    pressed.current = to
+    // she swims on under it, and the river goes with her
+    pets.current.forEach((pet) => pet.press(to))
+    if (to?.lift === was?.lift && !drawn.current) return
+    drawn.current = false
+    const now = to?.shot ?? currentShot()
+    root.current?.toggleAttribute('data-pulled', to !== null)
+    if (marks.current && now) moveMarks(marks.current, now)
+  }, [])
+  // a render puts everything where it is in a river nobody pulls
+  useEffect(() => void (drawn.current = true))
+
   useEffect(() => {
     const el = canvas.current
     if (!el || !canLive()) return
     let gone = false
-    const moved = (to: number, fish: readonly Place[] | null) => {
+    const moved = (to: number, fish: readonly Place[] | null, squeeze: Squeeze | null) => {
       pan(to)
+      press(squeeze)
       if (fish) name(fish)
     }
     const start = async () => {
@@ -66,6 +87,7 @@ export function World() {
     const stop = () => {
       water.current?.stop()
       water.current = null
+      press(null)
       setLiving(false)
     }
     const lost = (e: Event) => {
@@ -83,7 +105,7 @@ export function World() {
       el.removeEventListener('webglcontextrestored', back)
       stop()
     }
-  }, [reduced, pan, name])
+  }, [reduced, pan, name, press])
 
   // who is not on the canvas follows the panorama without it, too
   useEffect(() => {
@@ -133,7 +155,7 @@ export function World() {
         )}
       </div>
       {shot ? <NameTags ref={tags} shot={shot} /> : null}
-      {shot?.scale ? <Thermometer shot={shot} still={reduced} /> : null}
+      {shot?.scale ? <Thermometer ref={marks} shot={shot} still={reduced} /> : null}
     </div>
   )
 }

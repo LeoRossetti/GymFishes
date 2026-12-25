@@ -1,0 +1,79 @@
+// The river while the shore is pulled up over it: the same water, less high, so that nobody in it is ever covered. Only
+// the picture is squeezed. The fish know nothing of it and go on as they were, so nothing has to catch up with the finger.
+import { depthsOf } from './depth'
+import type { Shot, Swimmer } from './shot'
+import { sizeOf } from './size'
+
+/** px of water a fish keeps over and under it: the wave of the shore is 11 high. */
+const BRIM = 12
+/** px more under it in little water, for its name (`tagAt`). */
+const NAME = 26
+/** px between two side by side, half of it each one's. */
+const EDGE = 4
+
+type Spot = { x: number; y: number }
+export type Squeeze = {
+  /** What is left of the river. */
+  shot: Shot
+  /** px the ground is higher, and how much there is of the light water at the surface. */
+  lift: number
+  pad: number
+  /** Where on the screen something of the river at rest is, and the other way round. */
+  y: (y: number) => number
+  back: (y: number) => number
+  /** Where the middle of a fish goes that reaches `tall` px over and under it and is so long, and its size there, 1 for as it was. */
+  fish: (s: Swimmer, at: Spot, tall: readonly [up: number, down: number], length: number) => Spot & { k: number }
+}
+
+/** Straight from mark to mark, as far on either side of them. */
+function along(from: readonly number[], to: readonly number[]) {
+  return (y: number) => {
+    const last = from.length - 1
+    if (y <= from[0]!) return y + to[0]! - from[0]!
+    if (y >= from[last]!) return y + to[last]! - from[last]!
+    const i = from.findIndex((mark) => y < mark)
+    const [a, b, c, d] = [from[i - 1]!, from[i]!, to[i - 1]!, to[i]!]
+    return c + ((y - a) / (b - a)) * (d - c)
+  }
+}
+
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
+
+/**
+ * `lanes`: who swims at a level, from left to right. One over the other at rest, there is no room for that in little
+ * water, so by then each has its own part of the `wide` px.
+ */
+export function squeezeOf(shot: Shot, lift: number, lanes: readonly string[] = [], wide = 0): Squeeze {
+  const left = { ...shot, bottom: shot.bottom - lift }
+  const [was, is] = [depthsOf(shot), depthsOf(left)]
+  const marks = ({ surface, full, zero, floor }: typeof was) => [surface, full, zero, floor]
+  const y = along(marks(was), marks(is))
+  const [free, freeNow] = [shot.bottom - shot.top, left.bottom - left.top]
+  const t = clamp(lift / (free * 0.55), 0, 1)
+  const little = t * t * (3 - 2 * t)
+  const aside = lanes.length > 1 ? little : 0
+
+  function across(s: Swimmer, x: number, length: number, k: number): number {
+    const [lane, part] = [lanes.indexOf(s.ghost ?? s.key), wide / lanes.length]
+    if (!aside || lane < 0) return x
+    const [half, small] = [length / 2 + EDGE, Math.min(part / 2, (length * k) / 2 + EDGE)]
+    const along = wide > 2 * half ? clamp((x - half) / (wide - 2 * half), 0, 1) : 0.5
+    return x + (part * lane + small + along * (part - 2 * small) - x) * aside
+  }
+
+  return {
+    shot: left,
+    lift,
+    pad: is.pad / was.pad,
+    y,
+    back: along(marks(is), marks(was)),
+    fish(s, at, [up, down], length) {
+      // no more air than it had at rest, or the first pixel would be a jump
+      const air = (had: number, needs: number) => Math.min(BRIM, had) * (1 - little) + needs * little
+      const over = air(at.y - up - shot.top, BRIM)
+      const under = air(shot.bottom - at.y - down, BRIM + NAME)
+      const k = Math.min(1, sizeOf(s, freeNow) / sizeOf(s, free), Math.max(8, freeNow - over - under) / (up + down))
+      return { k, x: across(s, at.x, length, k), y: Math.max(left.top + over + up * k, Math.min(left.bottom - under - down * k, y(at.y))) }
+    },
+  }
+}
