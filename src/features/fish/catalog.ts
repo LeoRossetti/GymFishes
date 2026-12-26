@@ -39,7 +39,7 @@ export type FishId = (typeof FISH_IDS)[number]
  * The day version 2 goes live: set it at the release. The new fish count registers from this day on, so nobody
  * opens the app and finds them already earned.
  */
-export const SINCE: DayKey = '2026-12-24'
+export const SINCE: DayKey = '2026-12-25'
 
 /**
  * An achievement: every kind is an all-time fact of your own registers, so a fish never re-locks.
