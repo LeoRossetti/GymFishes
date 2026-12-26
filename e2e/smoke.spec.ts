@@ -36,6 +36,8 @@ test('entrar → registrar 500 ml → Hoje → Ranking → recarregar → limpar
   await page.getByLabel('Senha').fill(password!)
   const day = page.waitForResponse((r) => r.request().method() === 'GET' && r.url().includes('/rest/v1/entries'))
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  // a browser that never opened the app gets the welcome first
+  await page.getByRole('button', { name: 'Pular' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Hoje' })).toBeVisible()
   // the day arrives after the screen does; counting earlier would miss registers already there
   await (await day).finished()

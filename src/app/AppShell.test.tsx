@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitForElementToBeRemoved, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes, useOutletContext } from 'react-router'
 import { pinToday } from '@/features/natal/natal.fixture'
+import { isWelcomed, rememberWelcome } from '@/features/welcome/seen'
 import { renderWithProviders } from '@/test/utils'
 import { useToast } from '@/ui/Toast'
 import { AppShell, type ShellContext } from './AppShell'
@@ -11,7 +12,7 @@ vi.mock('@/features/auth/AuthProvider', () => ({
   useSession: () => ({ session: { user: { id: 'u1' } }, loading: false }),
 }))
 vi.mock('@/features/profile/useBootstrap', () => ({
-  useBootstrap: () => ({ data: { profile: { id: 'u1' }, groupId: 'g1' } }),
+  useBootstrap: () => ({ data: { profile: { id: 'u1', fish_variant: 'tambaqui' }, groupId: 'g1' } }),
 }))
 vi.mock('@/features/entries/realtime', () => ({ useRealtimeEntries: () => {} }))
 vi.mock('@/features/group/queries', () => ({ useMembers: () => ({ data: [] }) }))
@@ -33,6 +34,41 @@ function Boom(): never {
 }
 
 describe('AppShell', () => {
+  beforeEach(rememberWelcome)
+
+  const tabs = (
+    <Routes>
+      <Route element={<AppShell />}>
+        <Route path="/hoje" element={<p>hoje ok</p>} />
+        <Route path="/aquario" element={<p>aquario ok</p>} />
+      </Route>
+    </Routes>
+  )
+
+  it('welcomes you the first time, and never again', async () => {
+    localStorage.clear()
+    const { unmount } = renderWithProviders(tabs, { route: '/hoje' })
+    expect(screen.getByRole('dialog', { name: 'Novidades' })).toBeInTheDocument()
+    expect(screen.queryByText('hoje ok')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Registrar água' }).closest('[inert]')).not.toBeNull()
+    expect(isWelcomed()).toBe(false)
+    await userEvent.click(screen.getByRole('button', { name: 'Pular' }))
+    expect(screen.getByText('hoje ok')).toBeInTheDocument()
+    await waitForElementToBeRemoved(() => screen.queryByRole('dialog'))
+    expect(screen.getByRole('button', { name: 'Registrar água' }).closest('[inert]')).toBeNull()
+    unmount()
+    renderWithProviders(tabs, { route: '/hoje' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('the welcome ends where the new fish are', async () => {
+    localStorage.clear()
+    renderWithProviders(tabs, { route: '/hoje' })
+    for (let i = 0; i < 3; i++) await userEvent.click(screen.getByRole('button', { name: 'Próximo' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ir para o Aquário' }))
+    expect(screen.getByText('aquario ok')).toBeInTheDocument()
+  })
+
   afterEach(() => {
     vi.useRealTimers()
     update.ready = false
